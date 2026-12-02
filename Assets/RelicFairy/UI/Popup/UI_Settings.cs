@@ -4,7 +4,8 @@ using UnityEngine;
 using UnityEngine.UI;
 
 /// <summary>
-/// 설정 화면 — 오디오(마스터/배경음/효과음/UI) + 화면(해상도/창모드) + 그래픽(품질 7항목).
+/// 설정 화면 — 오디오(마스터/배경음/효과음 · 바로 적용) + 화면(해상도/창모드) + 카메라 + 그래픽(프리셋 · 수직 동기화 · 프레임 상한) + 언어.
+/// 12-03 덜어냄 — UI 볼륨 · 렌더 스케일 · 안티앨리어싱 · 그림자 · 포스트프로세싱 줄은 뺐다(품질 프리셋이 정한다 · 저장값은 그대로 쓰인다).
 ///
 /// <para><b>기존 시스템에 붙기만 한다.</b> 볼륨은 <see cref="SoundManager"/>의 채널 API(믹서 있으면 믹서,
 /// 없으면 폴백 곱셈)로, 화면은 <see cref="ScreenSettings"/>, 그래픽은 <see cref="GraphicsQualitySettings"/>로
@@ -83,17 +84,16 @@ public sealed class UI_Settings : MonoBehaviour
     private bool _builtWithSkin;   // Build() 시점에 UISkin.Settings가 있었는가
     private RectTransform _panelRt;   // 열고 닫을 때 살짝 커지는 판(UIFader)
 
-    private Slider _masterSlider, _bgmSlider, _sfxSlider, _uiSlider;
-    private TMP_Text _masterValue, _bgmValue, _sfxValue, _uiValue;
+    private Slider _masterSlider, _bgmSlider, _sfxSlider;
+    private TMP_Text _masterValue, _bgmValue, _sfxValue;
 
     private TMP_Dropdown _resolutionDropdown;
     private TMP_Text     _windowModeLabel;
     private TMP_Text     _languageLabel;          // 11-02 Q11 「언어」 줄
     private Loc.Language _pendingLang;            // 완료 시 적용 — 취소면 그대로
 
-    private TMP_Dropdown _presetDropdown, _aaDropdown, _shadowDropdown, _postDropdown, _fpsDropdown;
-    private Slider       _renderScaleSlider;
-    private TMP_Text     _renderScaleValue, _vsyncLabel;
+    private TMP_Dropdown _presetDropdown, _fpsDropdown;
+    private TMP_Text     _vsyncLabel;
     private Slider       _camDistanceSlider, _camHeightSlider;
     private TMP_Text     _camDistanceValue, _camHeightValue;
 
@@ -107,14 +107,11 @@ public sealed class UI_Settings : MonoBehaviour
     // 열 때의 값. 「취소」로 여기까지 되돌린다 — 소리·그래픽은 조절하는 동안 미리보기로 살아 있어서
     // 되돌릴 기준이 있어야 한다.
     private GraphicsQualitySettings.Snapshot _entryGraphics;
-    private float _entryMaster, _entryBgm, _entrySfx, _entryUi;
     private float _entryCamDistance = 1f, _entryCamHeight = 1f;
     private bool  _entryCaptured;
     private bool _suppressCallbacks;   // 값 복원 중 onValueChanged가 되먹임되는 것을 막는다
     private bool _volumeDirty;         // 드래그 중 미뤄 둔 볼륨 저장이 남아 있는가
-    private bool _graphicsDirty;       // 렌더 스케일 드래그 중 미뤄 둔 저장이 남아 있는가
     private bool _previewSfx;          // 효과음 슬라이더를 움직였다 — 놓을 때 효과음 채널로 한 번 미리듣기(10-12 D3)
-    private bool _previewUi;           // UI 슬라이더를 움직였다 — 놓을 때 UI 채널로 한 번 미리듣기
 
     // ── Properties ───────────────────────────────────────────
     public bool IsOpen => _root != null && (_root.TryGetComponent<UIFader>(out var f) ? f.Visible : _root.activeSelf);
@@ -128,23 +125,16 @@ public sealed class UI_Settings : MonoBehaviour
     /// </summary>
     private void Update()
     {
-        if (!_volumeDirty && !_graphicsDirty) return;
+        if (!_volumeDirty) return;
         if (Input.GetMouseButton(0)) return;
 
         if (_volumeDirty)
         {
             _volumeDirty = false;
             Managers.Sound?.SaveVolumePrefs();
-            // 놓는 순간 그 채널 볼륨으로 한 번 — 효과음은 효과음 채널(PlayEvent), UI는 UI 채널(PlayUiEvent)로 같은 클릭음을 낸다.
+            // 놓는 순간 효과음 채널 볼륨으로 한 번 미리듣기
             if (_previewSfx) Managers.Sound?.PlayEvent(SoundEvent.UiClick);
-            if (_previewUi)  Managers.Sound?.PlayUiEvent(SoundEvent.UiClick);
-            _previewSfx = _previewUi = false;
-        }
-
-        if (_graphicsDirty)
-        {
-            _graphicsDirty = false;
-            GraphicsQualitySettings.SavePrefs();
+            _previewSfx = false;
         }
     }
 
@@ -200,15 +190,7 @@ public sealed class UI_Settings : MonoBehaviour
         if (_root == null) Build();
 
         _entryGraphics = GraphicsQualitySettings.Capture();
-        var sound0 = Managers.Sound;
-        if (sound0 != null)
-        {
-            sound0.Init();
-            _entryMaster = sound0.MasterVolume;
-            _entryBgm    = sound0.BgmVolume;
-            _entrySfx    = sound0.EffectVolume;
-            _entryUi     = sound0.UiVolume;
-        }
+        Managers.Sound?.Init();
         _entryCamDistance = CameraUserSettings.Distance;
         _entryCamHeight   = CameraUserSettings.Height;
         _entryCaptured = true;
@@ -231,21 +213,15 @@ public sealed class UI_Settings : MonoBehaviour
             // 되돌림도 저장까지 해야 다음 부팅에 만져 본 값이 살아 돌아오지 않는다.
             GraphicsQualitySettings.RestoreSnapshot(_entryGraphics, save: true);
 
-            var sound = Managers.Sound;
-            if (sound != null)
-            {
-                sound.SetMasterVolume(_entryMaster, save: false);
-                sound.SetBgmVolume   (_entryBgm,    save: false);
-                sound.SetEffectVolume(_entrySfx,    save: false);
-                sound.SetUiVolume    (_entryUi,     save: false);
-                sound.SaveVolumePrefs();
-            }
+            // 소리는 되돌리지 않는다(12-03) — 움직이는 즉시 들리는 값이 곧 설정이다. 예전엔 ESC · 취소가 열 때 값으로 되돌려
+            // 「0으로 내렸는데 보스 곡이 크게 난다 · 설정이 처음 값으로 돌아갔다」가 됐다. 드래그 중 미뤄 둔 저장만 마저 한다.
+            Managers.Sound?.SaveVolumePrefs();
 
             CameraUserSettings.SetDistance(_entryCamDistance);
             CameraUserSettings.SetHeight(_entryCamHeight);
 
-            _volumeDirty = _graphicsDirty = false;
-            _previewSfx = _previewUi = false;
+            _volumeDirty = false;
+            _previewSfx = false;
             _entryCaptured = false;
         }
 
@@ -260,8 +236,8 @@ public sealed class UI_Settings : MonoBehaviour
     /// </summary>
     private void ConfirmInternal()
     {
-        _volumeDirty = _graphicsDirty = false;
-        _previewSfx = _previewUi = false;
+        _volumeDirty = false;
+        _previewSfx = false;
         _entryCaptured = false;   // 아래 닫기가 되돌리지 않도록 먼저 끈다
 
         Managers.Sound?.SaveVolumePrefs();
@@ -299,7 +275,6 @@ public sealed class UI_Settings : MonoBehaviour
             SetSlider(_masterSlider, _masterValue, sound.MasterVolume);
             SetSlider(_bgmSlider,    _bgmValue,    sound.BgmVolume);
             SetSlider(_sfxSlider,    _sfxValue,    sound.EffectVolume);
-            SetSlider(_uiSlider,     _uiValue,     sound.UiVolume);
         }
 
         SetSlider(_camDistanceSlider, _camDistanceValue, CameraUserSettings.Distance);
@@ -340,12 +315,8 @@ public sealed class UI_Settings : MonoBehaviour
     private void RefreshGraphicsFromSystems()
     {
         SetDropdown(_presetDropdown, GraphicsQualitySettings.PresetIndex);
-        SetDropdown(_aaDropdown,     GraphicsQualitySettings.Antialiasing);
-        SetDropdown(_shadowDropdown, GraphicsQualitySettings.Shadows);
-        SetDropdown(_postDropdown,   GraphicsQualitySettings.PostProcessing);
         SetDropdown(_fpsDropdown,    GraphicsQualitySettings.FrameRateIndex);
 
-        SetSlider(_renderScaleSlider, _renderScaleValue, GraphicsQualitySettings.RenderScale);
         UpdateVSyncRow();
     }
 
@@ -458,11 +429,10 @@ public sealed class UI_Settings : MonoBehaviour
 
         // ── 왼쪽 열 — 오디오 4 + 화면 2 (총 418) ──
         float y = top;
-        y = AddSectionLabel(panel.transform, ColLeftX, y, "오디오");
+        y = AddSectionLabel(panel.transform, ColLeftX, y, "오디오  (바로 적용)");
         y = AddVolumeRow(panel.transform, ColLeftX, y, "마스터", out _masterSlider, out _masterValue, OnMasterChanged);
         y = AddVolumeRow(panel.transform, ColLeftX, y, "배경음", out _bgmSlider,    out _bgmValue,    OnBgmChanged);
         y = AddVolumeRow(panel.transform, ColLeftX, y, "효과음", out _sfxSlider,    out _sfxValue,    OnSfxChanged);
-        y = AddVolumeRow(panel.transform, ColLeftX, y, "UI",     out _uiSlider,     out _uiValue,     OnUiChanged);
 
         y -= SectionGap;
         y = AddSectionLabel(panel.transform, ColLeftX, y, "화면  (완료 시 적용)");
@@ -482,15 +452,6 @@ public sealed class UI_Settings : MonoBehaviour
         y = AddSectionLabel(panel.transform, ColRightX, y, "그래픽");
         y = AddDropdownRow(panel.transform, ColRightX, y, "품질 프리셋", "Preset",
                            GraphicsQualitySettings.PresetNames, OnPresetChanged, out _presetDropdown);
-        y = AddSliderRow(panel.transform, ColRightX, y, "렌더 스케일",
-                         GraphicsQualitySettings.MinRenderScale, GraphicsQualitySettings.MaxRenderScale,
-                         out _renderScaleSlider, out _renderScaleValue, OnRenderScaleChanged);
-        y = AddDropdownRow(panel.transform, ColRightX, y, "안티앨리어싱", "Antialiasing",
-                           GraphicsQualitySettings.AaNames, OnAntialiasingChanged, out _aaDropdown);
-        y = AddDropdownRow(panel.transform, ColRightX, y, "그림자 품질", "Shadow",
-                           GraphicsQualitySettings.ShadowNames, OnShadowChanged, out _shadowDropdown);
-        y = AddDropdownRow(panel.transform, ColRightX, y, "포스트프로세싱", "Post",
-                           GraphicsQualitySettings.PostNames, OnPostProcessingChanged, out _postDropdown);
         y = AddToggleRow(panel.transform, ColRightX, y, "수직 동기화", "VSync",
                          OnToggleVSync, out _vsyncLabel);
         y = AddDropdownRow(panel.transform, ColRightX, y, "프레임 상한", "FrameCap",
@@ -945,15 +906,6 @@ public sealed class UI_Settings : MonoBehaviour
         _previewSfx  = true;
     }
 
-    private void OnUiChanged(float v)
-    {
-        if (_suppressCallbacks) return;
-        Managers.Sound?.SetUiVolume(v, save: false);
-        SetValueText(_uiValue, v);
-        _volumeDirty = true;
-        _previewUi   = true;
-    }
-
     // 화면은 여기서 적용하지 않는다 — 고른 값만 담고, 실제 전환은 ConfirmInternal(「완료」)이 한다.
     private void OnResolutionChanged(int index)
     {
@@ -999,40 +951,6 @@ public sealed class UI_Settings : MonoBehaviour
         if (_suppressCallbacks) return;
         CameraUserSettings.SetHeight(v);
         SetValueText(_camHeightValue, v);
-    }
-
-    private void OnRenderScaleChanged(float v)
-    {
-        if (_suppressCallbacks) return;
-
-        GraphicsQualitySettings.SetRenderScale(v, save: false);
-        SetValueText(_renderScaleValue, v);
-        _graphicsDirty = true;
-        SyncPresetLabel();
-    }
-
-    private void OnAntialiasingChanged(int index)
-    {
-        if (_suppressCallbacks) return;
-        Managers.Sound?.PlayUiEvent(SoundEvent.UiSelect);   // 10-29 UI 소리 — 고르기
-        GraphicsQualitySettings.SetAntialiasing(index);
-        SyncPresetLabel();
-    }
-
-    private void OnShadowChanged(int index)
-    {
-        if (_suppressCallbacks) return;
-        Managers.Sound?.PlayUiEvent(SoundEvent.UiSelect);   // 10-29 UI 소리 — 고르기
-        GraphicsQualitySettings.SetShadows(index);
-        SyncPresetLabel();
-    }
-
-    private void OnPostProcessingChanged(int index)
-    {
-        if (_suppressCallbacks) return;
-        Managers.Sound?.PlayUiEvent(SoundEvent.UiSelect);   // 10-29 UI 소리 — 고르기
-        GraphicsQualitySettings.SetPostProcessing(index);
-        SyncPresetLabel();
     }
 
     private void OnToggleLanguage()

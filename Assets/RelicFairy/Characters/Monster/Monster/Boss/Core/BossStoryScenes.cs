@@ -355,7 +355,7 @@ public static class BossStoryScenes
     {
         var spec = Find(bossId);
         if (spec == null || !IsStoryFight(spec)) return;
-        Managers.Sound?.CrossfadeBgmAsync($"Ch{spec.Chapter}_Boss", 0.05f).Forget();
+        Managers.Sound?.CrossfadeBgmAsync(SoundKey.Bgm.BossFight(spec.Chapter), 0.05f).Forget();
         Debug.Log($"[BossStory] 음악 — 2페이지 포효 · 보스 곡을 처음부터({bossId})");
     }
 
@@ -736,8 +736,10 @@ public static class BossStoryScenes
             if (player != null) LichCinematics.ReturnToPlayerAsync(player, CancellationToken.None).Forget();
             pc?.SetInputEnabled(true);
             // 정적 뒤 — 이 챕터 길 곡(드래프트 · 계단은 잔잔하게 · 계단을 지나면 다음 챕터 곡)
-            Managers.Sound?.CrossfadeBgmAsync($"Ch{spec.Chapter}_Map", 0.1f).Forget();
-            Debug.Log($"[BossStory] 음악 — 끝 장면 뒤 Ch{spec.Chapter}_Map");
+            // 12-03 챕터 곡 — 처치 뒤 다음 챕터 전까지 Boss Road · 4챕터는 Ending
+            string after = spec.Chapter >= 4 ? SoundKey.Bgm.Ending : SoundKey.Bgm.BossRoad(spec.Chapter);
+            Managers.Sound?.CrossfadeBgmAsync(after, 0.1f).Forget();
+            Debug.Log($"[BossStory] 음악 — 끝 장면 뒤 {after}");
         }
     }
 

@@ -86,6 +86,7 @@ public sealed partial class UI_RefineryPanel : UI_Popup
 
     private RefineryService _svc;
     private bool _busy;
+    private string _returnBgm;   // 12-03 정제소 곡 — 닫을 때 되돌릴 곡(방 곡)
     private bool _built;
 
     [SerializeField] private Transform _root;
@@ -128,6 +129,8 @@ public sealed partial class UI_RefineryPanel : UI_Popup
     {
         base.Init();
         ShopUIStyle.PlaySfx(SoundEvent.UiOpen);
+        _returnBgm = Managers.Sound?.CurrentBgmKey;
+        Managers.Sound?.CrossfadeBgmAsync(SoundKey.Bgm.Refinery, 0.5f).Forget();   // 12-03 정제소 화면 곡
         _svc = GameRunBootstrapper.Instance?.Run?.Refinery;
         BuildUI();
         EnsureRuntimeLayout();
@@ -139,6 +142,8 @@ public sealed partial class UI_RefineryPanel : UI_Popup
     protected override void OnDestroy()
     {
         StopAmbient();
+        if (!string.IsNullOrEmpty(_returnBgm) && Managers.Sound?.CurrentBgmKey == SoundKey.Bgm.Refinery)
+            Managers.Sound.CrossfadeBgmAsync(_returnBgm, 0.5f).Forget();   // 12-03 — 방 곡으로 되돌린다(그사이 다른 곡으로 넘어갔으면 두고)
         base.OnDestroy();
         OnClosed?.Invoke();
     }

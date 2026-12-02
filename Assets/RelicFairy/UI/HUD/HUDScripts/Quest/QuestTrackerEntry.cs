@@ -135,7 +135,7 @@ public sealed class QuestTrackerEntry : MonoBehaviour
         if (progressText == null) return;
 
         if (_quest != null && _quest.TimeLimit > 0f && _lastShownSec >= 0)
-            progressText.text = _baseProgress + "  남은 " + _lastShownSec + "초";
+            progressText.text = _baseProgress + Loc.F("  남은 {0}초", _lastShownSec);
         else
             progressText.text = _baseProgress;
     }

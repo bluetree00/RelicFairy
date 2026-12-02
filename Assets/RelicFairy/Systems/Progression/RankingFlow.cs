@@ -79,7 +79,7 @@ public static class RankingFlow
 
     /// <summary>칭호 이름 — 「날랜 해방자」 · 「번개 같은 악몽 사냥꾼」.</summary>
     public static string TitleName(StoryEra era, int tier)
-        => TierWords[Mathf.Clamp(tier, 0, TierWords.Length - 1)] + (era == StoryEra.NightmareMode ? "악몽 사냥꾼" : "해방자");
+        => Loc.T(TierWords[Mathf.Clamp(tier, 0, TierWords.Length - 1)]) + Loc.T(era == StoryEra.NightmareMode ? "악몽 사냥꾼" : "해방자");
 
     /// <summary>한 단계 위 칭호의 시간(분) — 이미 맨 위면 0.</summary>
     public static int NextTierMinutes(StoryEra era, int tier)

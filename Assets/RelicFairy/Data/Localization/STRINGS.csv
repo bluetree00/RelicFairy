@@ -877,8 +877,8 @@ HP 40% 이하 시 치명타 확률 +8%,Crit Chance +8% at or below 40% HP
 모든 피해,All Damage
 공격 피해,Attack Damage
 공격 속도,Attack Speed
-구르기 쿨다운,Roll Cooldown
-구르기 거리,Roll Distance
+구르기 쿨다운,Dodge Cooldown
+구르기 거리,Dodge Distance
 원거리 사거리,Ranged Range
 스킬 쿨다운 감소,Skill Cooldown Reduction
 액티브 쿨다운 감소,Active Cooldown Reduction
@@ -929,7 +929,7 @@ HP 40% 이하 시 치명타 확률 +8%,Crit Chance +8% at or below 40% HP
 보스 추가 드랍,Extra Boss Drop
 보스전 버프 갱신,Boss Fight Buff Refresh
 회피 후 첫 공격,First Attack After Dodge
-구르기 착지 피해,Roll Landing Damage
+구르기 착지 피해,Dodge Landing Damage
 부활 회복,Revive Heal
 죽음 무효,Death Negation
 시너지 회복,Synergy Heal
@@ -1025,12 +1025,12 @@ HP 30% 이하,HP ≤ 30%
 단일 적 시,Against a single enemy
 방 첫 공격 시,First attack in a room
 스킬 쿨다운 중,While skills are on cooldown
-대시 후,After a dash
+대시 후,After a dodge
 치명타 후,After a crit
 처치 후,After a kill
 원거리 무기,Ranged weapon
-대시 끝,Dash end
-대시 후 첫 적중,First hit after a dash
+대시 끝,Dodge end
+대시 후 첫 적중,First hit after a dodge
 저스트 회피,Perfect Dodge
 치명타 누적,Crit count
 스킬 적중,Skill hit
@@ -4507,7 +4507,7 @@ Esc › 랭킹 — 모든 플레이어의 기록,Esc › Rankings — every play
 받는 피해 감소,Damage Reduction
 받는 회복,Healing Received
 상태이상 저항,Status Resistance
-구르기 재사용,Roll Cooldown
+구르기 재사용,Dodge Cooldown
 추가 투사체,Extra Projectiles
 고등급 룬 확률,High-Grade Rune Chance
 소모품 칸,Consumable Slots
@@ -4534,3 +4534,230 @@ Esc › 랭킹 — 모든 플레이어의 기록,Esc › Rankings — every play
 기절한 적 자리,where the stunned enemy stands
 앞 줄의 적 자리,where the previous line's enemy stands
 발동 계열 없음,No trigger families yet
+스킬 재사용 시간 -11%,Skill Cooldown -11%
+"강타 시 대상 자리에 속성 폭발 (반경 2.5m, 공격력 60%)","On Heavy Hit, an elemental explosion at the target (2.5m radius, 60% ATK)"
+같은 적을 3번 맞힐 때마다 속성 일격 (공격력 22.5%),"Every 3 hits on the same enemy, an elemental strike (22.5% ATK)"
+체력 50% 이하일 때 받는 피해 -15%,Damage taken -15% while at or below 50% HP
+방마다 첫 강타 피해 +100%,First Heavy Hit in each room deals +100% damage
+스킬 재사용 시간 -16%,Skill Cooldown -16%
+체력 40% 이하일 때 공격력 +25%,ATK +25% while at or below 40% HP
+체력 40% 이하일 때 치명타 확률 +8%,Crit Chance +8% while at or below 40% HP
+서로 다른 스킬을 4초 안에 이어 쓰면 3초간 공격력 +30%,Using two different skills within 4s grants ATK +30% for 3s
+같은 적을 5번 연속 맞히면 공격력 +20%,ATK +20% after hitting the same enemy 5 times in a row
+같은 적을 5번 연속 맞히면 치명타 피해 +20%,Crit Damage +20% after hitting the same enemy 5 times in a row
+6m 이동할 때마다 다음 공격 피해 +60%,"Every 6m moved, your next attack deals +60% damage"
+4초 동안 피격되지 않으면 다음 치명타 피해 +100% (1회),Crit Damage +100% on your next crit if not hit for 4s (once)
+주변 3m 안에 적이 3마리 이상일 때 공격력 +20%,ATK +20% while 3 or more enemies are within 3m
+정예와 보스에게 주는 피해 +15%,Damage to elites and bosses +15%
+피격 후 3초간 공격력 +22%,ATK +22% for 3s after being hit
+피격 후 3초간 공격속도 +12%,Attack Speed +12% for 3s after being hit
+주변 3m 안에 적이 1마리뿐일 때 공격력 +25%,ATK +25% while only one enemy is within 3m
+"회피가 끝난 자리에 속성 폭발 (반경 2.5m, 공격력 45%)","Elemental explosion where your dodge ends (2.5m radius, 45% ATK)"
+회피 후 1.5초 안의 첫 공격에 속성 일격 (공격력 70%),Your first attack within 1.5s after a dodge deals an elemental strike (70% ATK)
+"정확한 타이밍에 회피하면 주변에 속성 파동 (반경 4m, 공격력 150%)","A perfectly timed dodge releases an elemental wave around you (4m radius, 150% ATK)"
+치명타 시 대상에게 속성 일격 (공격력 35%),"On crit, an elemental strike on the target (35% ATK)"
+"치명타 6번마다 대상 자리에 속성 폭발 (반경 3m, 공격력 160%)","Every 6 crits, an elemental explosion at the target (3m radius, 160% ATK)"
+"스킬이 맞힌 자리에 속성 폭발 (반경 1.5m, 공격력 30%)","Elemental explosion where a skill hits (1.5m radius, 30% ATK)"
+"서로 다른 스킬 2개를 4초 안에 이어 쓰면 주변에 속성 파동 (반경 4m, 공격력 140%)","Using two different skills within 4s releases an elemental wave around you (4m radius, 140% ATK)"
+"스킬을 쓰는 순간 주변에 속성 폭발 (반경 3m, 공격력 60%)","Elemental explosion around you the moment you use a skill (3m radius, 60% ATK)"
+"처치한 자리에 속성 폭발 (반경 2.5m, 공격력 45%)","Elemental explosion where you kill an enemy (2.5m radius, 45% ATK)"
+"2초 안에 적을 3마리 처치하면 주변에 속성 파동 (반경 4.5m, 공격력 175%)","Killing 3 enemies within 2s releases an elemental wave around you (4.5m radius, 175% ATK)"
+"체력이 30% 이하로 떨어진 적에게 속성 일격 (공격력 100%, 적마다 한 번)","Elemental strike on enemies that drop to 30% HP or below (100% ATK, once per enemy)"
+"원거리 공격을 5번 맞힐 때마다 대상 자리에 속성 폭발 (반경 2.5m, 공격력 75%)","Every 5 ranged hits, an elemental explosion at the target (2.5m radius, 75% ATK)"
+같은 적을 5번 연속 맞히면 속성 일격 (공격력 80%),Hitting the same enemy 5 times in a row deals an elemental strike (80% ATK)
+"피격 시 주변에 속성 반격 (반경 3.5m, 공격력 90%)","When hit, an elemental counter around you (3.5m radius, 90% ATK)"
+회피 후 3초간 공격력 +20%,ATK +20% for 3s after a dodge
+회피 후 3초간 치명타 확률 +6%,Crit Chance +6% for 3s after a dodge
+치명타 시 3초간 치명타 피해 +10% (최대 3중첩),"On crit, Crit Damage +10% for 3s (max 3 stacks)"
+격발의 룬 처치 폭발 반경 +20%,Burst rune kill explosion radius +20%
+스며드는 불의 룬,Seeping Rune of Fire
+"적중 시 화상 (3초간 그 공격 피해의 25%, 가장 강한 화상 하나만 적용)","Hits inflict Burn (25% of that hit's damage over 3s, only the strongest Burn applies)"
+되받아치는 불의 룬,Retaliating Rune of Fire
+피격 후 4초간 공격력 +25%,ATK +25% for 4s after being hit
+"그 4초 동안 적중 시 화상 (그 공격 피해에 비례, 6초에 한 번)","During those 4s, hits inflict Burn (scales with hit damage, once every 6s)"
+터지는 불의 룬,Bursting Rune of Fire
+적중 시 12% 확률로 같은 피해를 한 번 더 준다,12% chance on hit to deal the same damage once more
+굳히는 물의 룬,Hardening Rune of Water
+적중 시 서리 1중첩 (같은 적에게 0.5초에 한 번). 서리 2중첩인 적에게 주는 피해 +15%,Hits apply 1 Frost stack (once per 0.5s per enemy). +15% damage to enemies with 2 Frost stacks
+막아서는 물의 룬,Barring Rune of Water
+"피격 시 주변 3m 적에게 서리 2중첩, 3초간 받는 피해 -20% (6초에 한 번)","When hit, enemies within 3m gain 2 Frost stacks and damage taken -20% for 3s (once every 6s)"
+꿰뚫는 물의 룬,Piercing Rune of Water
+관통할 때마다 다음 대상에게 주는 피해 +15%,Each pierce adds +15% damage to the next target
+휘감는 전기의 룬,Coiling Rune of Electricity
+"같은 적을 5번 맞힐 때마다 전기 일격 (공격력 15%, 2명에게 연쇄)","Every 5 hits on the same enemy, an electric strike (15% ATK, chains to 2 enemies)"
+버티는 전기의 룬,Enduring Rune of Electricity
+스킬 사용 후 3초간 공격속도 +20%,Attack Speed +20% for 3s after using a skill
+"스킬이 맞힌 적에게 전기 일격 (공격력 12.5%, 연쇄)","Enemies hit by skills take an electric strike (12.5% ATK, chains)"
+갈라지는 전기의 룬,Forking Rune of Electricity
+스며드는 풀의 룬,Seeping Rune of Grass
+"적중 시 독 1중첩 (최대 8중첩, 중첩당 초당 공격력 4%, 4초간)","Hits apply 1 Poison stack (max 8 stacks, 4% ATK per stack per second, 4s)"
+감싸는 풀의 룬,Enfolding Rune of Grass
+방에 들어서면 보호막 생성 (최대 체력 8%). 보호막이 깨지면 주변 3m에 독 폭발 (공격력 150%),"Gain a shield on entering a room (8% Max HP). When the shield breaks, a poison explosion within 3m (150% ATK)"
+단단한 풀의 룬,Solid Rune of Grass
+중독된 적을 처치하면 그 독이 가까운 적 2마리에게 옮는다 (+1중첩),Killing a poisoned enemy spreads its poison to 2 nearby enemies (+1 stack)
+결투하는 빛의 룬,Dueling Rune of Light
+강타 후 3초간 치명타 피해 +30%,Crit Damage +30% for 3s after a Heavy Hit
+굳건한 빛의 룬,Steadfast Rune of Light
+강타로 정예의 포이즈를 깨면 2초간 취약 (받는 피해 +20%),Breaking an elite's poise with a Heavy Hit makes it Vulnerable for 2s (+20% damage taken)
+감싸는 빛의 룬,Enfolding Rune of Light
+"치명타로 처치하면 그 자리에 빛 폭발 (반경 2.5m, 공격력 50%)","Critical kills cause a light explosion there (2.5m radius, 50% ATK)"
+덮치는 어둠의 룬,Pouncing Rune of Darkness
+회피 직후 첫 공격이 강타로 적용되고 피해 +80%,Your first attack right after a dodge counts as a Heavy Hit and deals +80% damage
+단단한 어둠의 룬,Solid Rune of Darkness
+"피격 시 4초간 받는 피해 -20%, 그동안 적중마다 어둠 추가타 25% (6초에 한 번)","When hit, damage taken -20% for 4s, and meanwhile each hit adds a 25% dark strike (once every 6s)"
+가벼운 어둠의 룬,Weightless Rune of Darkness
+회피한 길에 잔상이 남아 0.5초 뒤 지나간 적에게 공격력 80% 피해,Your dodge path leaves an afterimage that deals 80% ATK to enemies it passed 0.5s later
+"처치: 처치한 적의 자리에 4초간 용암 웅덩이가 생긴다 (반경 2.5m, 최대 4개). 웅덩이 위의 적은 점화되어 초당 35% 피해를 받고, 웅덩이에서 처치된 적도 웅덩이를 남긴다. 존 단계마다 +20%. 각성: 반경 3m, 웅덩이 위의 적이 받는 피해 +15%","Kill: a lava pool appears where an enemy was killed for 4s (2.5m radius, max 4). Enemies on it Ignite and take 35% damage per second, and enemies killed in a pool leave a pool too. +20% per zone tier. Awakened: 3m radius, enemies on a pool take +15% damage"
+"연격: 1.2초 안에 이어서 맞히면 열기 +1 (최대 20, 열기마다 공격력 +1%). 열기가 20이 되면 불사조가 내리꽂혀 반경 3m에 600% 피해를 주고 점화시킨다. 공격이 끊기면 열기가 식는다. 존 단계마다 +20%. 각성: 내리꽂힌 뒤 열기 10이 남는다","Combo: hits chained within 1.2s add +1 Heat (max 20, +1% ATK per Heat). At 20 Heat, a phoenix dives down, dealing 600% damage in a 3m radius and Igniting. Heat cools when the chain breaks. +20% per zone tier. Awakened: 10 Heat remains after the dive"
+"기동: 회피로 지나간 길이 2초간 불탄다 (폭 1.6m, 지나간 적은 3초간 초당 20% 점화). 회피 후 1초 안의 첫 공격 피해 ×1.3, 반경 2m에 25% 추가 피해. 존 단계마다 +20%. 각성: 불길 4초, 불길 위에서 이동속도 +15%","Mobility: your dodge path burns for 2s (1.6m wide, enemies crossing it Ignite for 20% per second for 3s). Your first attack within 1s after a dodge deals ×1.3 damage and 25% extra damage in a 2m radius. +20% per zone tier. Awakened: flames last 4s, +15% Move Speed on the flames"
+"주문: E·R 스킬이 맞힌 적을 즉시 1.5초간 빙결시킨다 (같은 적에게 6초에 한 번). 빙결을 깨는 공격은 피해 ×2, 반경 2.5m에 파편 80% 피해. 보스는 받는 피해 +15%. 존 단계마다 +20%. 각성: 파편에 맞은 적도 빙결된다",Spell: enemies hit by E·R skills Freeze instantly for 1.5s (once every 6s per enemy). The attack that breaks a Freeze deals ×2 damage and 80% shard damage in a 2.5m radius. Bosses take +15% damage. +20% per zone tier. Awakened: enemies hit by shards Freeze too
+필살: 치명타나 강타가 체력 15% 이하인 적을 바로 처치한다 (보스 제외). 처치하지 못하면 얼음 창이 같은 피해로 한 번 더 찌른다 (같은 적에게 6초에 한 번). 존 단계마다 처치 기준 +2%p. 각성: 처치된 적이 터지며 반경 3m에 100% 피해,"Lethal: crits or Heavy Hits instantly kill enemies at 15% HP or below (not bosses). If not killed, an ice spear stabs once more for the same damage (once every 6s per enemy). Kill threshold +2%p per zone tier. Awakened: killed enemies explode for 100% damage in a 3m radius"
+"기동: 회피가 끝난 자리에 5초간 빙판이 생긴다 (반경 2.5m, 최대 2개). 빙판 위의 적은 이동속도 -40%, 받는 피해 +20%. 빙판 위의 적이 빙결되면 빙판째 깨지며 150% 피해, 정확한 타이밍에 회피하면 바로 깨진다. 존 단계마다 +20%. 각성: 반경 3.5m, 최대 3개","Mobility: an ice floor forms where your dodge ends for 5s (2.5m radius, max 2). Enemies on it get -40% Move Speed and take +20% damage. If an enemy on it Freezes, the floor shatters for 150% damage, and a perfectly timed dodge shatters it at once. +20% per zone tier. Awakened: 3.5m radius, max 3"
+"연격: 15번 맞힐 때마다 6m 안의 적 3마리를 3초간 사슬로 잇는다. 묶인 적 하나가 맞으면 나머지도 그 피해의 4%를 받고, 혼자 묶인 적은 4초간 받는 피해 +20%. 존 단계마다 +1.5%p. 각성: 사슬이 끝나면 묶인 적마다 낙뢰 100%","Combo: every 15 hits, chain 3 enemies within 6m for 3s. When one chained enemy is hit, the others take 4% of that damage, and a lone chained enemy takes +20% damage for 4s. +1.5%p per zone tier. Awakened: when the chain ends, lightning strikes each bound enemy for 100%"
+필살: 치명타나 강타 시 1.5초간 속박한다 (6초에 한 번). 그동안 받은 피해의 40%를 모아 속박이 끝날 때 반경 3m에 폭발시킨다 (그 공격 피해 ×1.5 추가). 존 단계마다 +5%p. 각성: 폭발에 맞은 적도 0.75초간 속박,"Lethal: on crit or Heavy Hit, Bind for 1.5s (once every 6s). Stores 40% of the damage taken meanwhile and explodes in a 3m radius when the Bind ends (plus that hit's damage ×1.5). +5%p per zone tier. Awakened: enemies hit by the explosion are Bound for 0.75s"
+"주문: E·R 스킬을 쓸 때마다 구체 +1 (최대 3개). 평타가 적을 맞히면 구체가 그 적에게 날아가 120% 피해를 주고, 3초간 받는 피해 +10%. 다 쓰면 다음 스킬까지 구체가 없다. 존 단계마다 +20%. 각성: 최대 5개, 구체가 반경 2m로 터진다","Spell: each E·R skill adds +1 orb (max 3). When a basic attack hits, an orb flies to that enemy, dealing 120% damage and +10% damage taken for 3s. Once all are used, no orbs until your next skill. +20% per zone tier. Awakened: max 5, orbs burst in a 2m radius"
+"연격: 적중마다 독 1중첩 (최대 8중첩, 초당 4%). 8중첩인 적은 포자를 터뜨려 반경 3m에 독 4중첩을 옮기고 40% 피해를 4번 준다. 8중첩인 적에게 주는 피해 +12%. 존 단계마다 +20%. 각성: 옮기는 중첩 8","Combo: each hit applies 1 Poison stack (max 8 stacks, 4% per second). Enemies at 8 stacks burst spores, spreading 4 Poison stacks within 3m and dealing 40% damage 4 times. +12% damage to enemies at 8 stacks. +20% per zone tier. Awakened: spreads 8 stacks"
+"사격: 원거리 공격을 8번 맞힐 때마다 덩굴 표적을 건다 (1.5초 속박, 4초간 유지). 표적을 맞힌 화살은 독 2중첩을 쌓고 주변 3m에 그 피해의 35%를 준다. 존 단계마다 +5%p. 각성: 표적이 쓰러지면 가까운 적에게 옮겨 간다","Shooting: every 8 ranged hits places a vine mark (1.5s Bind, lasts 4s). Arrows hitting the mark add 2 Poison stacks and deal 35% of that damage within 3m. +5%p per zone tier. Awakened: when the marked enemy falls, the mark moves to a nearby enemy"
+"사격: 원거리 공격을 6번 맞힐 때마다 맞은 자리에 5초간 독안개가 생긴다 (반경 2.5m, 최대 2개). 안개 안의 적을 맞힌 화살은 피해 +35%, 독 2중첩. 존 단계마다 +20%. 각성: 안개 최대 3개, 안개 안의 적이 받는 피해 +10%","Shooting: every 6 ranged hits leaves poison mist where it lands for 5s (2.5m radius, max 2). Arrows hitting enemies in the mist deal +35% damage and add 2 Poison stacks. +20% per zone tier. Awakened: up to 3 mists, enemies in the mist take +10% damage"
+"위기: 피격 시 최대 체력 12%의 보호막을 얻고 반경 3.5m에 빛 파동을 4번 보낸다 (50%, 6초에 한 번). 보호막이 있는 동안 공격력 +15%. 체력 40% 이하면 6초마다 발동한다. 존 단계마다 보호막 +2%p. 각성: 보호막이 깨지면 파동이 한 번 더 나간다","Crisis: when hit, gain a shield of 12% Max HP and send 4 light waves in a 3.5m radius (50%, once every 6s). ATK +15% while shielded. Triggers every 6s while at or below 40% HP. Shield +2%p per zone tier. Awakened: one more wave when the shield breaks"
+"필살: 치명타나 강타 시 빛 표식 1개 (같은 적에게 0.4초에 한 번, 최대 5개, 8초간). 표식이 5개가 되면 심판 광선이 그 공격 피해의 ×1.6으로 내리꽂히고 반경 2.5m에 절반 피해. 필살 각인마다 필요한 표식 -1. 존 단계마다 +0.3. 각성: 광선 뒤 표식 2개가 남는다","Lethal: crits or Heavy Hits add 1 light mark (once every 0.4s per enemy, max 5, lasts 8s). At 5 marks, a judgment beam strikes for ×1.6 of that hit's damage, plus half damage in a 2.5m radius. Each Lethal engraving needs 1 fewer mark. +0.3 per zone tier. Awakened: 2 marks remain after the beam"
+"사격: 방에 들어서면 성검 2자루가 생긴다 (원거리 8번 명중마다 +1, 최대 6자루). 화살이 적을 맞히면 쉬고 있는 성검이 그 적에게 꽂혀 60% 피해를 주고 2초 뒤 돌아온다. 존 단계마다 +20%. 각성: 꽂힌 1초 뒤 반경 2m에 빛 폭발 40%","Shooting: gain 2 holy swords on entering a room (+1 every 8 ranged hits, max 6). When an arrow hits an enemy, an idle sword strikes it for 60% damage and returns after 2s. +20% per zone tier. Awakened: 1s after striking, a 40% light explosion in a 2m radius"
+"위기: 받은 피해의 60%를 어둠으로 모은다 (최대 체력 30%까지, 체력 50% 이하면 ×2). 다음 공격이 모은 어둠 ×3을 반경 2.5m에 실어 보낸다. 존 단계마다 +0.3. 각성: 그 적이 4초간 받는 피해 +20%","Crisis: store 60% of damage taken as darkness (up to 30% Max HP, ×2 at 50% HP or below). Your next attack unleashes the stored darkness ×3 in a 2.5m radius. +0.3 per zone tier. Awakened: that enemy takes +20% damage for 4s"
+"기동: 정확한 타이밍에 회피하면 피한 적의 등 뒤에 그림자 분신 3체가 나타나 벤다 (한 체당 80%, 8초에 한 번). 1.5초 안의 다음 공격 피해 ×2.5, 1.5초간 멈춤 (보스는 받는 피해 +20%). 존 단계마다 +20%. 각성: 5초에 한 번","Mobility: a perfectly timed dodge summons 3 shadow clones behind the dodged enemy that slash it (80% each, once every 8s). Your next attack within 1.5s deals ×2.5 damage and staggers for 1.5s (bosses take +20% damage instead). +20% per zone tier. Awakened: once every 5s"
+"처치: 처치할 때마다 영혼 1개 (최대 8개, 다음 방까지 유지). 영혼은 주변을 도는 낫이 되어 40% 피해를 준다. E·R 스킬을 쓰면 낫을 모두 날린다 (낫마다 80%). 존 단계마다 +20%. 각성: 날린 낫으로 처치하면 영혼 1개 더","Kill: each kill grants 1 soul (max 8, kept until the next room). Souls become orbiting scythes that deal 40% damage. Using an E·R skill hurls every scythe (80% each). +20% per zone tier. Awakened: kills by hurled scythes grant 1 more soul"
+"방을 비우면 보호막 생성 (최대 체력 5%), 다음 방까지 유지","Clearing a room grants a shield (5% Max HP), kept until the next room"
+근접 무기를 들면 최대 체력 +6% (2개까지 중첩),Max HP +6% while holding a melee weapon (stacks up to 2)
+근접 콤보 마지막 공격 후 1초간 받는 피해 -20% (4초에 한 번),Damage taken -20% for 1s after the last attack of a melee combo (once every 4s)
+"4초 동안 피격되지 않으면 보호막 생성 (최대 체력 4%, 4%를 넘지 않음)","If not hit for 4s, gain a shield (4% Max HP, never exceeds 4%)"
+응축된 불의 룬,Condensed Rune of Fire
+적중 시 6% 확률로 같은 피해를 한 번 더 준다,6% chance on hit to deal the same damage once more
+응축된 물의 룬,Condensed Rune of Water
+적중 시 서리 1중첩 (같은 적에게 0.5초에 한 번). 서리 2중첩인 적에게 주는 피해 +8%,Hits apply 1 Frost stack (once per 0.5s per enemy). +8% damage to enemies with 2 Frost stacks
+응축된 전기의 룬,Condensed Rune of Electricity
+"같은 적을 5번 맞힐 때마다 전기 일격 (공격력 7.5%, 2명에게 연쇄)","Every 5 hits on the same enemy, an electric strike (7.5% ATK, chains to 2 enemies)"
+응축된 풀의 룬,Condensed Rune of Grass
+"적중 시 독 1중첩 (최대 8중첩, 중첩당 초당 공격력 2%, 4초간)","Hits apply 1 Poison stack (max 8 stacks, 2% ATK per stack per second, 4s)"
+응축된 빛의 룬,Condensed Rune of Light
+강타 후 3초간 치명타 피해 +15%,Crit Damage +15% for 3s after a Heavy Hit
+응축된 어둠의 룬,Condensed Rune of Darkness
+회피 직후 첫 공격이 강타로 적용되고 피해 +40%,Your first attack right after a dodge counts as a Heavy Hit and deals +40% damage
+회피가 끝난 자리의 바닥이 1.5초 동안 불탄다,The ground where your dodge ends burns for 1.5s
+회피로 스친 적은 정오가 열려 태양흔이 터질 때 한 번 더 터진다,Enemies you brushed past while dodging burst once more when Noon opens and erupts
+해 게이지가 80%에 닿는 순간 5m 안의 적을 내 쪽으로 끌어당긴다,"The moment the Sun gauge hits 80%, pull enemies within 5m toward you"
+끌려온 적에게 태양흔이 1개 쌓인다,Pulled enemies gain 1 Sunmark
+정오가 열리면 적을 끌어당긴 자리에 작은 해가 떨어진다,"When Noon opens, a small sun falls where you pulled them in"
+"여명에 받은 피해를 모아 두었다가, 정오가 열리면 모은 피해가 클수록 강한 폭발을 내 발밑 3m에서 일으킨다","Store damage taken during Dawn, then release it within 3m of you when Noon opens (stronger the more damage taken)"
+이 폭발에 맞은 적에게 태양흔이 1개 쌓인다,Enemies hit by the blast gain 1 Sunmark
+한 번의 여명 동안 최대 체력의 30%만큼 피해를 받으면 바로 정오가 열린다,Taking damage equal to 30% of Max HP in one Dawn opens Noon immediately
+한 번의 여명 동안 이 효과가 3번 발동하면 그 정오에는 태양흔이 두 번 터진다,"If this triggers 3 times in one Dawn (Noon pulled 6s earlier), Sunmarks burst twice that Noon"
+이때 6m 안의 모든 적에게 태양흔이 가장 많은 적과 같은 수만큼 태양흔이 쌓인다,"At that moment, every enemy within 6m is filled to match the enemy with the most Sunmarks"
+"정오가 열리고 1.2초 안에 쓴 Q는 해가 떨어지는 0.6초만 남기고 준비 동작 없이 나가며, 정오의 Q에 맞은 적에게는 태양흔이 2개 쌓인다",Q pressed within the first 1.2s of Noon fires with no wind-up (the sun still takes 0.6s to fall). Enemies hit by Noon Q get 2 Sunmarks
+작은 해에 맞은 적에게 태양흔이 2개 쌓인다,Enemies hit by the small sun gain 2 Sunmarks
+"정오마다 한 번, Q(낙일) 한 번으로 적 3마리 이상을 맞히면 정오가 2초 늘어난다",Hitting 3+ enemies with a single Q (Sunfall) at Noon extends Noon by 2s (once per Noon)
+늘어난 정오의 마지막 2초 동안 맞힌 적에게 태양흔이 쌓인다,"During the last 2s of an extended Noon, hits stack Sunmarks"
+"정오마다 한 번, 늘어난 정오에 낙일로 적을 처치하면 정오가 2초 더 늘어난다",Killing an enemy with Sunfall during an extended Noon extends Noon by 2s more (once per Noon)
+정오가 열리면 내 발밑 3m의 바닥이 4초 동안 불탄다,"When Noon begins, the ground within 3m beneath you burns for 4s"
+불타는 바닥 위의 적에게 2초마다 태양흔이 1개 쌓인다,Enemies on the burning ground gain 1 Sunmark every 2s
+황혼에 적을 맞히면 맞힌 자리 1.5m의 바닥이 2.5초 동안 불탄다,Hitting an enemy at Dusk sets the ground where it was hit ablaze for 2.5s (1.5m)
+불타는 바닥 위의 적에게는 황혼에도 태양흔이 1개씩 쌓인다,"Enemies on burning ground gain 1 Sunmark each time, even at Dusk"
+불이 꺼질 때 그 자리에서 작은 폭발이 일어난다,"When the fire dies out, that spot bursts in a small explosion"
+황혼에도 절반 크기의 Q(낙일)를 한 번 쓸 수 있다,You can use Q (Sunfall) once even at Dusk (half size)
+그 Q가 떨어진 자리 4m 안으로 황혼 내내 4초마다 적을 끌어당기고 태양흔을 1개 쌓는다,"Where that Q lands (4m), enemies are pulled in every 4s throughout Dusk and gain 1 Sunmark"
+불타거나 태양흔이 남은 적이 죽으면 4m 안의 적 1마리에게 불과 태양흔이 옮는다,"When a burning or Sunmarked enemy dies, its fire and Sunmarks spread to 1 enemy within 4m"
+불과 태양흔이 옮는 적이 2마리로 늘어난다,Fire · Sunmarks spread to 2 enemies instead
+불과 태양흔이 옮겨 붙은 적의 자리에서 작은 폭발이 일어난다,A small explosion bursts where the fire spreads
+황혼에 태양흔이 2개 이상이고 체력이 15% 이하인 적을 맞히면 바로 처치한다,"At Dusk, hitting an enemy with 2+ Sunmarks and 15% HP or less kills it instantly"
+처치한 적의 태양흔 수만큼 5m 안의 적들에게 태양흔이 1개씩 쌓인다,The fallen enemy's Sunmarks spread 1 each to enemies within 5m
+보스는 바로 처치되지 않고 대신 태양흔이 가득 찬다,Bosses have their Sunmarks filled instead of being killed
+정오 폭발 때 태양흔이 2개 이상인 적에게는 태양흔을 1개씩 남겨 둔다,"On the Noon burst, 1 Sunmark is left on each enemy (enemies with only 1 still burst)"
+정오에 태양흔이 남은 적을 맞히면 태양흔이 1개씩 터진다,"At Noon, hitting an enemy with remaining Sunmarks bursts them one at a time"
+"정오가 끝날 때 정오 동안 처치한 수만큼, 최대 6곳까지 내 주변 바닥에 3초 동안 불을 붙인다","When Noon ends, the ground around you catches fire, one spot per Noon kill (max 6 · 3s)"
+불 위에 선 적에게 1초마다 태양흔이 1개 쌓인다,Enemies standing in the fire gain 1 Sunmark every second
+불이 모두 꺼지면 그 가운데에 작은 해가 떨어진다,"When all the fires die out, a small sun falls in their center"
+물 룬의 서리가 2개 쌓인 적에게 태양흔이 쌓이면 서리가 녹으면서 태양흔이 두 배로 터진다,"When a Sunmark stacks on an enemy with 2 Water rune Frost, the Frost melts and the Sunmark bursts at double power"
+이때 3m 안에서 서리가 쌓인 적에게 태양흔이 1개 쌓인다,"At that moment, Frosted enemies within 3m gain 1 Sunmark"
+빙결(물 2단계)된 적은 서리가 없어도 녹으면서 터진다,Frozen enemies (Water tier 2 Freeze) melt and burst even without Frost
+전기 룬의 정전기가 10개일 때 태양흔이 터지면 5m 안의 적 3마리에게 절반의 피해를 주는 번개가 튄다,"At 10 Electric rune Static, bursting Sunmarks arc as lightning to 3 enemies within 5m (half damage)"
+번개에 맞은 적에게 태양흔이 1개 쌓인다,Enemies struck by the lightning gain 1 Sunmark
+방전(전기 2단계)이 켜져 있으면 스킬을 쓸 때 8m 안의 태양흔이 바로 터진다,"While Electric tier 2 (Discharge) is active, using a skill instantly bursts Sunmarks within 8m"
+"풀 룬의 독안개 근처에서 태양흔이 터지면 안개에 불이 붙고, 안개 안의 적에게 2초마다 태양흔이 1개 쌓인다","When a Sunmark bursts near Grass rune Toxic Mist, the mist catches fire, and enemies inside gain 1 Sunmark every 2s"
+불붙은 안개가 두 배 오래 남는다,The burning mist lasts twice as long
+불 룬의 잔불이 켜져 있으면 여명이 아니어도 태양흔이 있는 적을 맞힐 때 태양흔이 1개 쌓인다,While Fire rune Ember is active — hitting a Sunmarked enemy stacks 1 Sunmark even outside Dawn
+점화(불 2단계)된 적의 태양흔이 터지면 점화가 바로 끝나고 작열 폭발이 함께 터진다,"When Sunmarks burst on an Ignited enemy (Fire tier 2), Ignite ends at once and a Scorch explosion bursts with it"
+빛 룬의 광채가 켜져 있으면 태양흔이 있는 적을 치명타로 맞힐 때 그 적의 태양흔 1개가 바로 터진다,While Light rune Radiance is active — critting a Sunmarked enemy instantly bursts 1 of its Sunmarks
+태양흔이 터질 때마다 빛 룬의 광채가 1개 쌓인다,Each Sunmark burst adds 1 Light rune Radiance
+태양흔 폭발에도 치명타가 터진다. 광폭발(빛 2단계)에 맞은 적의 태양흔은 바로 터진다,Sunmark bursts can also crit. Sunmarks on enemies hit by Light Burst (Light tier 2) burst instantly
+"어둠 룬의 잠식 게이지가 50 이상이면 태양흔 대신 흑점이 제한 없이 쌓이고, 정오에 쌓인 수만큼 터진다","At 50+ Dark rune Corruption gauge, Sunspots stack instead of Sunmarks with no cap, and burst at Noon once per stack"
+흑점이 터지면 2m 안의 적에게 흑점이 1개 번진다,"When they burst, 1 Sunspot spreads to enemies within 2m"
+"암흑 해방(어둠 2단계) 동안 해 게이지가 멈추고, 해방이 끝나면 흑점이 한꺼번에 터진다","During Dark Release (Dark tier 2), the Sun Gauge stops, and all Sunspots burst at once when it ends"
+"정오에 원거리 공격으로 적을 맞힐 때마다, 같은 적을 연달아 맞혀도 태양흔이 1개씩 쌓인다",Each ranged hit at Noon stacks 1 Sunmark on that enemy (stacks even on repeated hits to the same enemy)
+원거리 공격이 치명타면 태양흔이 2개 쌓인다,Ranged crits stack 2 Sunmarks
+정오에 태양흔이 가득 찬 적을 원거리로 맞히면 같은 적에게 2초에 한 번 태양흔이 바로 터진다,"At Noon, a ranged hit on an enemy full of Sunmarks bursts them instantly (once per 2s per enemy)"
+황혼에 원거리 공격으로 적을 처치하면 그 자리 2m의 바닥이 3초 동안 불탄다,A ranged kill at Dusk sets the ground there ablaze for 3s (2m)
+처치한 적의 태양흔이 4m 안의 적 1마리에게 옮는다,The slain enemy's Sunmarks spread to 1 enemy within 4m
+불타는 바닥 위의 적을 원거리로 맞히면 태양흔이 1개 쌓인다,Ranged hits on enemies on burning ground stack 1 Sunmark
+"광기가 10 이상이면 회피로 지나간 적을 베고, 벤 적마다 광기가 2 오른다","At Madness 10+, dodging cuts enemies you pass through, and each one cut raises Madness by 2"
+회피로 벤 적에게는 광기가 20 미만이어도 낙인이 1개 쌓인다,Enemies cut by dodges gain 1 Brand even below Madness 20
+한 번에 3마리 이상 베면 회피 1번만큼의 스태미나가 돌아온다,Cutting 3+ enemies at once restores stamina for 1 dodge
+광기가 10 이상일 때 체력 30% 이하인 적을 처치하면 5초 동안 광기가 줄지 않는다,"At Madness 10+, killing an enemy at 30% HP or less stops Madness from decaying for 5s"
+처치한 적의 낙인이 6m 안의 가장 가까운 적에게 옮는다,The slain enemy's Brands jump to the nearest enemy within 6m
+광기가 20 이상일 때 3초 넘게 쉬지 않고 평타를 3번 맞힐 때마다 0.5초 뒤 검은 그림자가 같은 적을 한 번 더 벤다,"At Madness 20+, every 3 basic attack hits, a black shadow cuts the same enemy once more 0.5s later (resets after 3s without attacking)"
+그림자에 베인 적에게도 낙인이 1개 쌓인다,Enemies cut by the shadow also gain 1 Brand
+광란 중에는 그림자가 두 번 벤다,"During Frenzy, the shadow cuts twice"
+광기가 20 이상일 때 적의 공격을 정확한 타이밍에 회피하면 광기가 8 오르고 그 적의 낙인이 가득 찬다,"At Madness 20+, dodging right before an enemy attack lands (Perfect Dodge) grants +8 Madness and fills that enemy's Brands"
+0.8초 안에 그 적을 공격하면 공격력 100%로 한 번 더 벤다,Strike that enemy within 0.8s to cut once more (100% ATK)
+광란 중이면 광란마다 한 번 Q(심판)를 더 쓸 수 있다,"During Frenzy, you can use Q (Judgment) 1 more time (once per Frenzy)"
+"광기가 30 이상일 때 3초 넘게 쉬지 않고 평타를 4번 맞힐 때마다 앞쪽 4m를 베고, 맞은 적의 낙인을 1개씩 터뜨린다","At Madness 30+, every 4 basic attack hits, cut 4m ahead, detonating 1 Brand on each enemy hit (resets after 3s without attacking)"
+원한이 1개라도 있으면 이 베기가 내 주변 3m를 벤다,"With at least 1 Grudge, that cut sweeps 3m all around you"
+광기가 30 이상이면 적 하나에 쌓이는 낙인 최대치가 3에서 5로 오른다,"At Madness 30+, max Brands per enemy rise from 3 to 5"
+광기가 40이거나 광란 중이면 낙인 최대치가 7이 된다,"At Madness 40 (including Frenzy), max Brands become 7"
+"낙인이 가득 찬 적은 붉게 빛나고, 다음 공격에 맞으면 밀려나지 않고 그 자리에 잠깐 굳는다",Enemies with full Brands glow red and briefly stiffen on the next hit (no knockback)
+"광기가 40이 되어도 공격받지 않고 계속 적을 맞히는 동안에는 광란 시작을 최대 3초 미루고, 미룬 만큼 광란이 길어진다","At Madness 40, while you keep hitting enemies without being hit, Frenzy is delayed by up to 3s and lasts that much longer"
+광란을 미루는 동안 적을 맞히면 원한이 쌓인다,Hitting enemies while delaying builds Grudge
+3초를 모두 미루면 광란이 시작될 때 30m 안에서 낙인이 있는 적의 낙인이 가득 찬다,"If you hold the full 3s, Branded enemies within 30m have their Brands filled when Frenzy begins"
+광란이 시작되는 순간 6m 안의 적에게 낙인을 2개씩 쌓는다,"The moment Frenzy begins, enemies within 6m gain 2 Brands each"
+원한 1개마다 범위가 1m 넓어진다,Each Grudge widens that range by 1m
+광란이 시작될 때 원한 2개를 써서 Q(심판)의 마지막 일격을 바로 한 번 떨어뜨린다,"When Frenzy begins, spend 2 Grudge to instantly drop Q (Judgment)'s final blow once"
+이어지는 광란도 처음과 같은 길이가 된다,The continued Frenzy lasts as long as the first
+이어지는 광란에서 Q(심판)를 한 번 더 쓸 수 있다,You can use Q (Judgment) 1 more time in the continued Frenzy
+광란 중에 맞힌 적은 3초 동안 낙인이 많을수록 강한 출혈을 입는다,Enemies hit during Frenzy Bleed for 3s (stronger per Brand on them)
+출혈 중인 적이 죽으면 남은 출혈이 5m 안의 적에게 옮는다,"When a Bleeding enemy dies, its remaining Bleed spreads to enemies within 5m"
+"광란 중에는 회피에 스태미나가 들지 않고, 회피로 지나간 적을 벤다","During Frenzy, dodging costs no stamina and cuts enemies you pass through"
+회피로 벤 적에게 낙인이 1개 쌓인다,Enemies cut by dodges gain 1 Brand
+광란이 끝날 때 광란 중에 회피로 지나간 길이 한꺼번에 베인다,"When Frenzy ends, every path you dodged along during it is cut all at once"
+광란 중 적을 처치하면 그 적의 낙인이 5m 안의 적 2마리에게 옮는다,Killing an enemy during Frenzy spreads its Brands to 2 enemies within 5m
+낙인이 옮는 적이 3마리로 늘어난다,Brands spread to 3 enemies instead
+"Q(심판)의 마지막 일격이 2마리 이상의 낙인을 터뜨리면 그 적들이 붉은 실로 이어지고, 실에 닿은 적은 모두 베인다","When Q (Judgment)'s final blow detonates Brands on 2+ enemies, they're linked by red threads that cut every enemy they touch"
+실에 베인 적에게 낙인이 1개 쌓인다,Enemies cut by the threads gain 1 Brand
+앞쪽 6m에 낙인이 있는 적이 4마리 이상이면 마지막 일격의 범위가 2배가 된다,"With 4+ Branded enemies within 6m ahead, the final blow's range doubles"
+원한을 최대 8개까지 모은다(기본 5개). 원한이 가득 찬 상태로 Q(심판)를 쓰면 마지막 일격이 30m 안의 낙인이 있는 적 모두에게 떨어진다,Hold up to 8 Grudge (normally 5). Using Q (Judgment) at full Grudge drops the final blow on every Branded enemy within 30m
+"마지막 일격이 낙인을 터뜨릴 때 낙인 수와 원한 수를 곱한 만큼, 최대 12번까지 X자 베기가 나간다","When the final blow detonates Brands, X-slashes fire Brands × Grudge times (max 12)"
+"Q(심판)에 맞은 적의 체력이 20% 이하면 바로 처치하고, 그 적의 낙인은 원한이 된다","Enemies hit by Q (Judgment) at 20% HP or less are killed instantly, and their Brands become Grudge"
+"그 자리에 4초 동안 붉은 균열이 남고, 균열을 밟은 적의 낙인이 가득 찬다",A red fissure remains there for 4s; enemies who step on it have their Brands filled
+보스는 바로 처치되지 않고 대신 마지막 일격이 낙인을 두 배로 센다,"Against bosses, the final blow counts Brands double instead"
+"광란마다 한 번, Q(심판)의 마지막 일격에 맞은 적들의 낙인이 합쳐서 6개 이상이면 0.35초 뒤 심판 피해의 45%로 일격이 한 번 더 떨어진다","If enemies hit by Q (Judgment)'s final blow have 6+ Brands combined, another blow falls 0.35s later (45% of Judgment damage · once per Frenzy)"
+전기 룬의 정전기가 10개일 때 적을 맞혀 낙인을 쌓으면 5m 안의 적 2마리에게도 낙인이 1개씩 튄다,"At 10 Electric rune Static, Brands you stack by hitting also jump 1 each to 2 enemies within 5m"
+감전(전기 3단계)된 적은 낙인이 터질 때 X자 베기가 두 배로 나간다,Shocked enemies (Electric tier 3) take double X-slashes when their Brands detonate
+광기가 20 이상일 때 물 룬의 서리가 쌓인 적을 맞히면 서리가 같은 수의 낙인으로 바뀐다,"At Madness 20+, hitting an enemy with Water rune Frost turns that Frost into the same number of Brands"
+낙인이 가득 찬 서리 상태의 적은 거의 멈출 만큼 느려진다,Frosted enemies with full Brands are slowed almost to a halt
+빙결(물 2단계)된 적에게는 Q(심판)의 마지막 일격이 낙인을 두 배로 센다,"Against Frozen enemies (Water tier 2 Freeze), Q (Judgment)'s final blow counts Brands double"
+풀 룬의 독안개 안에 있는 적은 낙인 수만큼 출혈을 입는다,Enemies inside Grass rune Toxic Mist Bleed based on their Brand count
+독안개가 겹친 곳(풀 2단계)에서는 적을 맞힐 때 낙인이 2개씩 쌓인다,"Where Toxic Mist overlaps (Grass tier 2), hits stack 2 Brands"
+불 룬의 잔불이 켜져 있으면 광기가 20 미만이어도 낙인이 있는 적을 맞힐 때 낙인이 1개 쌓인다,While Fire rune Ember is active — hitting a Branded enemy stacks 1 Brand even below Madness 20
+낙인이 있는 적의 점화(불 2단계)가 끝날 때마다 원한이 1개 쌓인다,Gain 1 Grudge for each Branded enemy whose Ignite (Fire tier 2) ends
+빛 룬의 광채가 켜져 있으면 낙인이 있는 적을 치명타로 맞힐 때 8초 동안 그 적의 낙인 최대치가 2 오른다,While Light rune Radiance is active — critting a Branded enemy raises its max Brands by 2 for 8s
+그동안 그 적의 낙인이 터지면 X자 베기가 두 배로 나간다,"Meanwhile, X-slashes double when that enemy's Brands detonate"
+광폭발(빛 2단계)에 맞은 적의 낙인이 가득 찬다,Enemies hit by Light Burst (Light tier 2) have their Brands filled
+어둠 룬의 잠식 게이지가 50 이상이면 원한을 3개 더 모을 수 있다,"At 50+ Dark rune Corruption gauge, you can hold 3 more Grudge"
+암흑 해방(어둠 2단계)이 시작되면 30m 안의 적이 가진 낙인이 모두 원한으로 바뀐다,"When Dark Release (Dark tier 2) begins, all Brands on enemies within 30m turn into Grudge"
+광기가 10 이상일 때 같은 적을 원거리로 3번 연속 맞히면 낙인이 1개 쌓인다,"At Madness 10+, 3 ranged hits in a row on the same enemy stack 1 Brand"
+세 번째 공격이 치명타면 낙인이 2개 쌓인다,"If the third is a crit, stack 2 Brands"
+낙인이 가득 찬 적을 원거리로 맞히면 1초에 한 번 낙인 1개가 터진다,Ranged hits on enemies with full Brands detonate 1 Brand (once per second)
+Q(심판)의 마지막 일격 뒤 바라보는 방향으로 원한 참격 1줄과 같은 피해를 주는 12m 화살 줄기가 1줄 나간다,"After Q (Judgment)'s final blow, a line of arrows fires in the direction you face (12m · damage equals 1 Grudge slash line)"
+화살 줄기에 맞은 적에게 낙인이 1개 쌓인다,Enemies hit by the arrow line gain 1 Brand
+같은 조각을 다시 고르면 +1줄,Pick the same piece again for +1 line
+같은 조각을 다시 고르면 +1줄(최대 +2줄),Pick the same piece again for +1 line (max +2 lines)
+고르면,If chosen
+오디오  (바로 적용),Audio  (applies instantly)
+사면 특가 {0}({1})는 못 산다</color>,Buying this leaves too little for the deal {0} ({1})</color>
+"  남은 {0}초","  {0}s left"

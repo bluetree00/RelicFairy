@@ -38,6 +38,7 @@ public sealed class SoundManager
     private int _bgmRequestVersion;
     private int _effectPoolVersion;
     private System.Threading.CancellationTokenSource _bgmFadeCts;
+    private string _currentBgmKey;   // 지금 틀었거나 틀려는 BGM 주소 — 같은 곡 요청이면 처음부터 다시 틀지 않는다(12-03 방 종류별 곡)
     private int _nextPoolId;
     private float _bgmVolume    = 1f;
     private float _effectVolume = 1f;
@@ -55,6 +56,8 @@ public sealed class SoundManager
     public float UiVolume     => _uiVolume;
     /// <summary>믹서(Resources/GameAudioMixer)가 연결됐는가 — false면 채널 볼륨은 폴백(곱셈)으로 간다.</summary>
     public bool  HasMixer     => _mixer != null;
+    /// <summary>지금 틀었거나 틀려는 BGM 주소 — 꺼졌으면 null. 잠깐 다른 곡을 튼 화면이 닫힐 때 되돌릴 곡.</summary>
+    public string CurrentBgmKey => _currentBgmKey;
 
     private sealed class PooledAudioSource
     {
@@ -232,6 +235,7 @@ public sealed class SoundManager
         _bgmFadeCts = null;
         _bgmRequestVersion++;
         _effectPoolVersion++;
+        _currentBgmKey = null;
         _availableEffects.Clear();
 
         for (int i = 0; i < _audioSources.Length; i++)
@@ -261,6 +265,7 @@ public sealed class SoundManager
     public async UniTask FadeOutBgmAsync(float duration = 1.5f, System.Threading.CancellationToken ct = default)
     {
         _bgmRequestVersion++;
+        _currentBgmKey = null;
         _bgmFadeCts?.Cancel();
         _bgmFadeCts?.Dispose();
         _bgmFadeCts = new System.Threading.CancellationTokenSource();
@@ -288,8 +293,12 @@ public sealed class SoundManager
     public async UniTask CrossfadeBgmAsync(string key, float fadeOutDuration = 1.5f, System.Threading.CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(key)) return;
+        // 같은 곡이 이미 흐르거나 그 곡으로 넘어가는 중이면 그대로 둔다 — 전투방마다 곡이 처음부터 다시 시작하지 않게(12-03)
+        var playing = GetAudioSource(Define.Sound.Bgm);
+        if (key == _currentBgmKey && playing != null && playing.isPlaying) return;
 
         _bgmRequestVersion++;
+        _currentBgmKey = key;
         _bgmFadeCts?.Cancel();
         _bgmFadeCts?.Dispose();
         _bgmFadeCts = new System.Threading.CancellationTokenSource();
@@ -372,6 +381,7 @@ public sealed class SoundManager
         {
             _bgmFadeCts?.Cancel(); // 진행 중인 페이드아웃 중단
             requestVersion = ++_bgmRequestVersion;
+            _currentBgmKey = key;
         }
         else
         {

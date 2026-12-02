@@ -2496,7 +2496,7 @@ public sealed partial class UI_CruciblePanel : UI_Popup
             bool afford = have >= legend.promoteCost;
             var pick = BuildEngraveCard(d, x, out var nameText, out var descText, "눌러서 승급한다");
             nameText.text = Loc.T(legend.displayName);
-            descText.text = UIKeywordInk.Values(Loc.F("공격력 +{0:0}%", (legend.attackBonusMult - 1f) * 100f)) + "\n승급 재료 "   // 효과 수치만 Noto 500(10-15)
+            descText.text = UIKeywordInk.Values(Loc.F("공격력 +{0:0}%", (legend.attackBonusMult - 1f) * 100f)) + Loc.T("\n승급 재료 ")   // 효과 수치만 Noto 500(10-15)
                           + Loc.F("<color={0}>{1}</color>  (보유 {2})", (afford ? "#E8D9B0" : "#FF7A6E"), legend.promoteCost, have);
             pick.onClick.AddListener(() => { HideLegendPanel(); OnPromoteClicked(id); });
             Halo(pick, afford);   // 재료가 되면 은은한 불 — 재화를 쓰는 버튼 공통(10-01) · 8px(10-11)
@@ -4074,7 +4074,7 @@ public sealed partial class UI_CruciblePanel : UI_Popup
             : NoneMark;
         _detailJackpot.text = hasHom
             ? $"{req.homingStrength:F0}°/s"
-              + (req.returnOnPierce ? " <size=85%><color=#9A98A0>· 관통 후 복귀</color></size>" : "")
+              + (req.returnOnPierce ? Loc.T(" <size=85%><color=#9A98A0>· 관통 후 복귀</color></size>") : "")
             : NoneMark;
         _milestoneLabel.text = Loc.F("피해 ×{0:F2} · 크기 ×{1:F2}", req.damageMult, req.sizeMult);   // 스킬 단계 안내 = 성장 길 「다음」(10-08)
         _streakText.text     = "2번 키(원거리)로 쏠 때만 적용된다";

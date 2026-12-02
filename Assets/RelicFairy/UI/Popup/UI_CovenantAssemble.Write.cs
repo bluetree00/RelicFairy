@@ -461,13 +461,13 @@ public partial class UI_CovenantAssemble
         // 10-23: 지금 할 단계만 수치색(Now), 지난 단계 ✓ · 남은 단계는 라벨 잉크(Dim) — 어디까지 왔는지가 보인다.
         SetText(_guideText, _editIndex switch
         {
-            -2 => IsFull ? Now("① 고칠 줄을 누른다") + Dim(" — 서약서가 가득 찼다")
-                         : Now("① 고칠 줄을 누른다") + Dim("  →  ② 오른쪽 바꿀 말  →  ③ [쓰기]"),
+            -2 => IsFull ? Now("① 고칠 줄을 누른다") + Dim(Loc.T(" — 서약서가 가득 찼다"))
+                         : Now("① 고칠 줄을 누른다") + Dim(Loc.T("  →  ② 오른쪽 바꿀 말  →  ③ [쓰기]")),
             -1 => n == 0  ? "이을 말이 없다 — 위 [고쳐 쓰기]로 한 줄을 바꾼다"
-                : hasPick ? Dim("① 이을 말 ✓  →  ") + Now(Loc.F("② 아래 [쓰기] — {0}번째 줄로 붙는다", _sentence.ResultCount + 1))
-                          : Now("① 오른쪽 이을 말 한 장") + Dim("  →  ② 아래 [쓰기]"),
-            _  => hasPick ? Dim("① ✓  →  ② 바꿀 말 ✓  →  ") + Now("③ 아래 [쓰기]") + Dim("  · 그만두려면 [취소]")
-                          : Dim("① ✓  →  ") + Now("② 오른쪽에서 바꿀 말 한 장") + Dim("  →  ③ [쓰기]  · 그만두려면 [취소]"),
+                : hasPick ? Dim(Loc.T("① 이을 말 ✓  →  ")) + Now(Loc.F("② 아래 [쓰기] — {0}번째 줄로 붙는다", _sentence.ResultCount + 1))
+                          : Now("① 오른쪽 이을 말 한 장") + Dim(Loc.T("  →  ② 아래 [쓰기]")),
+            _  => hasPick ? Dim(Loc.T("① ✓  →  ② 바꿀 말 ✓  →  ")) + Now("③ 아래 [쓰기]") + Dim(Loc.T("  · 그만두려면 [취소]"))
+                          : Dim("① ✓  →  ") + Now("② 오른쪽에서 바꿀 말 한 장") + Dim(Loc.T("  →  ③ [쓰기]  · 그만두려면 [취소]")),
         });
         SetText(_forgeSummary, string.Empty);   // 안내는 지면 머리로 옮겼다 — 아래 띠는 「교체 n」 + [새긴다]만
         SetText(_rerollCountText, Loc.F("다시 뽑기 {0}회", _board.RerollsLeft));   // 10-30 C-06 조립 창 「리롤」과 한 이름으로

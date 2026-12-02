@@ -69,7 +69,7 @@ public sealed class AltarConfirmCard : MonoBehaviour
         int after    = Mathf.Max(0, essence - m.Cost);
         _cost.text   = Loc.F("정수 <color=#FFCC4D>◆ {0:N0}</color> 사용     →     남는 정수 ◆ {1:N0}", m.Cost, after);
         _condition.text = m.Condition ?? "";
-        _next.text   = string.IsNullOrEmpty(m.NextNames) ? "" : "이어서 열 수 있는 것 · " + m.NextNames;
+        _next.text   = string.IsNullOrEmpty(m.NextNames) ? "" : Loc.T("이어서 열 수 있는 것 · ") + m.NextNames;
         _confirmLabel.text = string.IsNullOrEmpty(m.LevelLine) ? Loc.F("해금한다   ◆ {0:N0}", m.Cost) : Loc.F("강화한다   ◆ {0:N0}", m.Cost);
 
         var icon = UISkin.Achievement != null ? UISkin.Achievement.NodeIcon(m.NodeId) : null;

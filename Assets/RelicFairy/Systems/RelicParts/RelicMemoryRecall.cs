@@ -124,13 +124,15 @@ public static class RelicMemoryRecall
     public static string MemoryLineFor(RelicPartEntry entry, RelicMemoryGrade grade)
     {
         if (entry == null || string.IsNullOrEmpty(entry.memory_line)) return string.Empty;
+        // 12-03 영어 — 자르기(흐릿) 전에 번역한다. 잘린 한국어는 번역표에 없어 영어 화면에 한글로 남았다
+        string line = Loc.T(entry.memory_line);
         return grade switch
         {
             RelicMemoryGrade.Radiant => string.IsNullOrEmpty(entry.memory_line_radiant)
-                                        ? entry.memory_line
-                                        : entry.memory_line + "\n" + entry.memory_line_radiant,
-            RelicMemoryGrade.Clear   => entry.memory_line,
-            _                        => FaintLine(entry.memory_line),
+                                        ? line
+                                        : line + "\n" + Loc.T(entry.memory_line_radiant),
+            RelicMemoryGrade.Clear   => line,
+            _                        => FaintLine(line),
         };
     }
 

@@ -242,7 +242,7 @@ public sealed class UI_RelicMemoryPage : MonoBehaviour
     {
         var grade = loadout.GetRelicPartGrade(e.part_id);
         var row = new Row { Name = e.part_name, Grade = grade };
-        for (int n = 1; n <= 3; n++) row.Lines[n - 1] = e.Line(n);
+        for (int n = 1; n <= 3; n++) row.Lines[n - 1] = Loc.T(e.Line(n));   // 12-03 영어 — ①② 표시를 붙이기 전에 번역(붙인 뒤엔 표에서 못 찾았다)
         if (e.IsReaction)
         {
             string key = RelicDraftComposer.RuneTier1Key(e.rune_element);

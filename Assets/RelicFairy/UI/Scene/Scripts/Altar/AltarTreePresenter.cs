@@ -133,14 +133,14 @@ public sealed class AltarTreePresenter
     private static string NextLine(MemoryAltarNode node)
     {
         string names = NextNames(node);
-        return names.Length > 0 ? "이어서 열 수 있다 · " + names : "";
+        return names.Length > 0 ? Loc.T("이어서 열 수 있다 · ") + names : "";
     }
 
     private static string NextNames(MemoryAltarNode node)
     {
         var names = new System.Collections.Generic.List<string>();
         foreach (var c in MemoryAltarCatalog.Children(node))
-            if (!MemoryAltarService.IsUnlocked(c.Id)) names.Add($"「{c.DisplayName}」");
+            if (!MemoryAltarService.IsUnlocked(c.Id)) names.Add($"「{Loc.T(c.DisplayName)}」");
         return string.Join(" ", names);
     }
 

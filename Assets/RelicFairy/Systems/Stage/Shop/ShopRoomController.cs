@@ -428,7 +428,7 @@ public class ShopRoomController : MonoBehaviour
     private void HandleRoomRevealed(GameObject room)
     {
         if (room == null || !transform.IsChildOf(room.transform) || _event == ShopEvent.None) return;
-        RoomEventNotice.Raise(EventTitle, Loc.F("{0} — 이 방에서만", EventLine));
+        RoomEventNotice.Raise(EventTitle, Loc.F("{0} — 이 방에서만", Loc.T(EventLine)));   // 12-03 영어 — 정제소 · 재련소처럼 한 줄도 번역
         if (_chatter != null) _chatter.ShoutFirst(EventShout);
     }
 

@@ -65,13 +65,13 @@ public sealed class SacrificeAltarChallenge : WorldInteractionChallenge
         if (potion)
         {
             Vector3 p = StageSpot(-AltarYaw, AltarDist);
-            AddMarker(p, RoomTitle + " · 물약", altarColor, Loc.F("<color=#FF9668>[F]</color> 물약 1개 내기 → {0}", RewardText), TagPotion);
+            AddMarker(p, RoomTitle + Loc.T(" · 물약"), altarColor, Loc.F("<color=#FF9668>[F]</color> 물약 1개 내기 → {0}", RewardText), TagPotion);
             SpawnPropAsync(AltarProp, p, FacingEntry(p), AltarHeight, ct).Forget();
         }
         if (gold)
         {
             Vector3 p = StageSpot(0f, AltarDist);
-            AddMarker(p, RoomTitle + " · 금화", altarColor, Loc.F("<color=#FF9668>[F]</color> 금화 {0} 내기 → {1}", cost, RewardText), TagGold);
+            AddMarker(p, RoomTitle + Loc.T(" · 금화"), altarColor, Loc.F("<color=#FF9668>[F]</color> 금화 {0} 내기 → {1}", cost, RewardText), TagGold);
             SpawnPropAsync(AltarProp, p, FacingEntry(p), AltarHeight, ct).Forget();
         }
         AddMarker(StageSpot(AltarYaw, AltarDist), "떠난다", new Color(0.7f, 0.72f, 0.78f),

@@ -266,7 +266,7 @@ public sealed partial class UI_CruciblePanel
         var (tag, tint, line) = Persona(so);
         // 성격은 색이 아니라 모양으로(10-11 · 파랑 · 주황 글자 → 무채) — ◇ 빠른 검 · ◆ 묵직한 검 · 계열은 같은 한 줄(10-15 — 칩 둘을 걷었다)
         bool heavy = f != null ? f.FormId == "weight" : so.weaponType == WeaponType.Greatsword;
-        card.meta.text = $"{(heavy ? "◆" : "◇")} {tag}" + (f == null ? "" : f.FormId == "weight" ? " · 필살 계열" : " · 연격 계열");
+        card.meta.text = $"{(heavy ? "◆" : "◇")} {tag}" + (f == null ? "" : f.FormId == "weight" ? Loc.T(" · 필살 계열") : Loc.T(" · 연격 계열"));
 
         if (card.banner != null)   // 10-26 머리 그림 — 대검이면 대검, 아니면 카타나
         {
@@ -407,7 +407,7 @@ public sealed partial class UI_CruciblePanel
             {
                 char on = weight ? '●' : '◆';
                 return Head("②", "가득") + $"{f.DisplayName} <color=#{hex}>{new string(on, f.MaxStacks)}</color> "
-                     + UIKeywordInk.Values(Loc.F("{0}칸", f.MaxStacks)) + (weight ? " · 잉걸빛 칼날" : " · 바람을 두른 칼날");
+                     + UIKeywordInk.Values(Loc.F("{0}칸", f.MaxStacks)) + (weight ? Loc.T(" · 잉걸빛 칼날") : Loc.T(" · 바람을 두른 칼날"));
             }
             default:
                 return Head("③", "발동") + UIKeywordInk.Values(weight

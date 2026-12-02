@@ -328,6 +328,8 @@ public sealed class GameRunBootstrapper : MonoBehaviour
             try
             {
                 await RelicMemoryRecall.WaitBossEndSceneAsync(_run, ct);
+                // 12-03 보스 처치 뒤 다음 챕터로 넘어가기 전까지 Boss Road(이야기 전투는 끝 장면이 이미 틀었다 — 같은 곡이면 그대로)
+                Managers.Sound?.CrossfadeBgmAsync(SoundKey.Bgm.BossRoad((int)ResolveCurrentChapter()), 1f).Forget();
                 var boss = Object.FindFirstObjectByType<BossSpawner>()?.SpawnedBoss;
                 Vector3 fallAt = boss != null ? boss.transform.position : center;
                 // 기억의 빛 세기 · 색은 그 드래프트 최고 등급이 정한다(흐릿 바랜 빛 0.8 · 선명 1.0 · 찬란 금빛 1.35 — d6 RelicMemoryRecall)
@@ -368,6 +370,7 @@ public sealed class GameRunBootstrapper : MonoBehaviour
         if (isFinal)
         {
             if (_runEnding) return;   // 드래프트 · 연출을 기다리는 사이 쓰러졌다 — 랭킹 · 엔딩을 올리지 않는다(11-02 Q32 ④)
+            Managers.Sound?.CrossfadeBgmAsync(SoundKey.Bgm.Ending, 2f).Forget();   // 12-03 4챕터 보스 처치 뒤 — Ending
             // 10-29 랭킹 — 해방기 · 악몽 리치를 쓰러뜨린 순간의 클리어 시간을 올리고, 귀환 뒤 그 시기 랭킹방을 예약한다
             RankingFlow.OnFinalBossCleared(_run);
 
@@ -696,10 +699,10 @@ public sealed class GameRunBootstrapper : MonoBehaviour
 
         var mapBgmKey = SceneManager.GetActiveScene().name switch
         {
-            "GameScene_Ch1" => "Ch1_Map",
-            "GameScene_Ch2" => "Ch2_Map",
-            "GameScene_Ch3" => "Ch3_Map",
-            "GameScene_Ch4" => "Ch3_Map",   // 10-30 사용자 「챕터4는 챕터3 곡을 쓰자」(예전엔 조용했다)
+            "GameScene_Ch1" => SoundKey.Bgm.Field(1),   // 12-03 챕터 곡 — 맵 곡(Ch*_Map) → 전투방 곡 · Ch4도 제 곡
+            "GameScene_Ch2" => SoundKey.Bgm.Field(2),
+            "GameScene_Ch3" => SoundKey.Bgm.Field(3),
+            "GameScene_Ch4" => SoundKey.Bgm.Field(4),
             _               => (string)null,
         };
         if (mapBgmKey != null) Managers.Sound.PlayBgmAsync(mapBgmKey).Forget();
@@ -1851,7 +1854,7 @@ public sealed class GameRunBootstrapper : MonoBehaviour
     }
 
     /// <summary>세션 챕터가 미설정(기본 0, 유효하지 않음)이면 활성 씬 이름(GameScene_ChN)에서 챕터를 유추한다.</summary>
-    private ChapterId ResolveCurrentChapter()
+    public ChapterId ResolveCurrentChapter()
     {
         var ch = _run?.CurrentChapter ?? ChapterId.Chapter1;
         if (System.Enum.IsDefined(typeof(ChapterId), ch)) return ch;
@@ -3568,7 +3571,7 @@ public sealed class GameRunBootstrapper : MonoBehaviour
     /// </summary>
     private async UniTask StartWaitingRoomAsync()
     {
-        Managers.Sound?.PlayBgmAsync("Ch1_Map").Forget();
+        Managers.Sound?.PlayBgmAsync(SoundKey.Bgm.Field(1)).Forget();
 
         // 둘러보기 · 도착 대사 동안 HUD 억제 — 대사 뒤 다시 켠다(10-18, 아래 RevealHudAsync).
         UIRootBootstrapper.Instance?.SetHudStartRoomSuppressed(true);
@@ -3846,10 +3849,10 @@ public sealed class GameRunBootstrapper : MonoBehaviour
 
         var combatMapKey = ResolveCurrentChapter() switch
         {
-            ChapterId.Chapter1 => "Ch1_Map",
-            ChapterId.Chapter2 => "Ch2_Map",
-            ChapterId.Chapter3 => "Ch3_Map",
-            ChapterId.Chapter4 => "Ch3_Map",   // 10-30 사용자 「챕터4는 챕터3 곡」
+            ChapterId.Chapter1 => SoundKey.Bgm.Field(1),   // 12-03 챕터 곡
+            ChapterId.Chapter2 => SoundKey.Bgm.Field(2),
+            ChapterId.Chapter3 => SoundKey.Bgm.Field(3),
+            ChapterId.Chapter4 => SoundKey.Bgm.Field(4),
             _                  => (string)null,
         };
         if (combatMapKey != null) Managers.Sound?.PlayBgmAsync(combatMapKey).Forget();

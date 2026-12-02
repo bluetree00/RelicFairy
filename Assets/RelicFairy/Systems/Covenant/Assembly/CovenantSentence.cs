@@ -162,8 +162,8 @@ public sealed class CovenantSentence : CovenantBase, ICovenantClauseHost
         get
         {
             if (!_resolved) return Prefix;
-            var sb = new StringBuilder(_cause.name);
-            foreach (var s in _specs) sb.Append(" → ").Append(s.def.name);
+            var sb = new StringBuilder(Loc.T(_cause.name));
+            foreach (var s in _specs) sb.Append(" → ").Append(Loc.T(s.def.name));
             return sb.ToString();
         }
     }
@@ -177,8 +177,8 @@ public sealed class CovenantSentence : CovenantBase, ICovenantClauseHost
             var sb = new StringBuilder();
             for (int i = 0; i < _specs.Count; i++)
             {
-                if (i > 0) sb.Append(LinkWord(_specs[i].link));
-                sb.Append(_specs[i].def.name);
+                if (i > 0) sb.Append(Loc.T(LinkWord(_specs[i].link)));
+                sb.Append(Loc.T(_specs[i].def.name));
             }
             return sb.ToString();
         }

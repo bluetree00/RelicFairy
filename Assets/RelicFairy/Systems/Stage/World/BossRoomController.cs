@@ -133,10 +133,10 @@ public class BossRoomController : MonoBehaviour
 
         var bossBgmKey = SceneManager.GetActiveScene().name switch
         {
-            "GameScene_Ch1" => "Ch1_Boss",
-            "GameScene_Ch2" => "Ch2_Boss",
-            "GameScene_Ch3" => "Ch3_Boss",
-            "GameScene_Ch4" => "Ch3_Boss",   // 10-29 임시 — 리치 전용 곡이 오기 전까지 Ch3 보스 곡
+            "GameScene_Ch1" => SoundKey.Bgm.BossFight(1),   // 12-03 챕터 곡 — Ch4도 제 보스 곡
+            "GameScene_Ch2" => SoundKey.Bgm.BossFight(2),
+            "GameScene_Ch3" => SoundKey.Bgm.BossFight(3),
+            "GameScene_Ch4" => SoundKey.Bgm.BossFight(4),
             _               => (string)null,
         };
         if (bossBgmKey != null) Managers.Sound.CrossfadeBgmAsync(bossBgmKey).Forget();

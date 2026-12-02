@@ -159,7 +159,7 @@ public sealed class TreasureVaultChallenge : WorldInteractionChallenge
             _timerLabel = MakeText(string.Empty, _center + Vector3.up * 3.2f, 4f, UIPalette.Gold, 12);
             // 10-30 할 일을 첫 줄에, 장치 뜻을 둘째 줄에(알림 칸이 하나라 두 줄 한 번에)
             Notice(Loc.F("{0} — 상자 {1}개를 1번부터 차례로 <color={2}>{3:0}초</color> 안에 [F]로 연다 · 움직이면 시간이 흐른다\n", RoomTitle, ChestCount, UIPalette.GoldHex, _timeLimit) +
-                   "달리기만으론 모자란다 — <color=#73E5FF>바람 문양</color>을 밟으면 두 배로 빨라진다 · <color=#B08A5A>진흙</color>은 느려지고 <color=#F26A55>가시</color>는 비틀거린다");
+                   Loc.T("달리기만으론 모자란다 — <color=#73E5FF>바람 문양</color>을 밟으면 두 배로 빨라진다 · <color=#B08A5A>진흙</color>은 느려지고 <color=#F26A55>가시</color>는 비틀거린다"));
             var first = MarkerAt(_next);
             if (first != null) RunFx.Play(RunFxSlot.Ring, first.Pos, 0.5f, UIPalette.Gold);   // 1번 상자 자리 한 번 — 눈길
         }

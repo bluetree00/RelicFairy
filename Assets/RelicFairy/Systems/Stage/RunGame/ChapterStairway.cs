@@ -292,14 +292,8 @@ public sealed class ChapterStairway : MonoBehaviour
         return (ChapterId)Mathf.Clamp(n, 1, 4);
     }
 
-    /// <summary>다음 층 맵 곡 — Ch4는 Ch3 곡(10-30 사용자).</summary>
-    private string NextMapBgm() => NextChapter() switch
-    {
-        ChapterId.Chapter2 => "Ch2_Map",
-        ChapterId.Chapter3 => "Ch3_Map",
-        ChapterId.Chapter4 => "Ch3_Map",
-        _ => null,
-    };
+    /// <summary>회랑 곡 — 막 깬 챕터의 Boss Road(12-03 「보스 처치 후 다음 챕터 넘어가기 전까지」). 다음 챕터 곡은 그 씬이 튼다.</summary>
+    private string NextMapBgm() => SoundKey.Bgm.BossRoad((int)NextChapter() - 1);
 
     /// <summary>
     /// 계단 자리 안에 플레이어가 서 있으면 밖으로 옮긴다(11-05 사용자 「계단이 올라올 때 그 자리에 있으면 갇힌다」 —
@@ -578,7 +572,7 @@ public sealed class ChapterStairway : MonoBehaviour
             // 들어설 때 분출은 뺐다 — 0.35초 와이프가 바로 덮어 화면에 남지 않았다(10-11 톤 점검)
             Vector2 dir = new Vector2(_rise.x, _rise.z);   // 걸어 들어가는 쪽으로 덮는다
             await ScreenFade.CoverAsync(dir, WipeColor, WipeDuration, WipeCurve, ct);
-            // 보스 곡이 회랑까지 이어졌다 — 다음 층 맵 곡으로(10-10). Ch4로 가는 길은 Ch3 맵 곡(10-29 임시).
+            // 보스 곡이 회랑까지 이어지지 않게 — 막 깬 챕터의 Boss Road(같은 곡이 흐르고 있으면 그대로 · 12-03)
             var bgm = NextMapBgm();
             if (bgm != null) Managers.Sound?.PlayBgmAsync(bgm).Forget();
             if (player != null)

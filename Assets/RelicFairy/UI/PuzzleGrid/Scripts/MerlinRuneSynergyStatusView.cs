@@ -747,7 +747,7 @@ public sealed class MerlinRuneSynergyStatusView : MonoBehaviour
         }
 
         // 머리 — 존 이름 · 지금 몇 칸 · 다음 단계까지(한 줄, 가장 먼저 읽히게)
-        string next = nextThr > 0 ? Loc.F("   <color=#9A93A6>다음 단계까지</color> <color=#FFD98A><b>{0}칸</b></color>", nextThr - count) : "   <color=#6BE08A>모든 단계 달성</color>";
+        string next = nextThr > 0 ? Loc.F("   <color=#9A93A6>다음 단계까지</color> <color=#FFD98A><b>{0}칸</b></color>", nextThr - count) : Loc.T("   <color=#6BE08A>모든 단계 달성</color>");
         sb.AppendLine(Loc.F("<size=19><b><color=#{0}>{1} {2}</color></b></size>   <color=#9A93A6>채움</color> <b>{3}칸</b>{4}", zoneHex, ZONE_ICONS[idx], ZONE_NAMES[idx], count, next));
         int amp = AmpOf(zoneId);
         if (amp > 0) sb.AppendLine(Loc.F("<color=#FFCB5A>◆ 핵 증폭 +{0}%</color>  <color=#9A93A6>이 존의 시너지 효과가 커진다</color>", amp));

@@ -891,10 +891,10 @@ public sealed partial class UI_CruciblePanel
     /// <summary>비용 호버 — 규칙 전부(방문 안에서 오름 · 방을 나가면 처음 값 · 단계 띠 · 반값).</summary>
     private static string CostTip(bool ranged)
         => Loc.F("이번 방문 1번째 {0} · 2번째 {1} · 3번째부터 {2}\n", WeaponReforgeService.BaseCost(1), WeaponReforgeService.BaseCost(2), WeaponReforgeService.BaseCost(3))   // 10-30 옛 5 · 10 · 15가 남아 있었다
-         + "방을 나가면 처음 값으로 돌아간다 · 근접과 원거리가 같은 횟수를 나눠 쓴다\n"
+         + Loc.T("방을 나가면 처음 값으로 돌아간다 · 근접과 원거리가 같은 횟수를 나눠 쓴다\n")
          + (ranged ? Loc.F("원거리 재련 {0}~{1}번째 ×{2:0} · {3}번째부터 ×{4:0}", WeaponReforgeService.RangedBandCount1, WeaponReforgeService.RangedBandCount2 - 1, WeaponReforgeService.BandMult1, WeaponReforgeService.RangedBandCount2, WeaponReforgeService.BandMult2)
                    : Loc.F("근접 재련 {0}~{1}번째 ×{2:0} · {3}번째부터 ×{4:0}", Reforges(WeaponReforgeService.MeleeBandLevel1) + 1, Reforges(WeaponReforgeService.MeleeBandLevel2), WeaponReforgeService.BandMult1, Reforges(WeaponReforgeService.MeleeBandLevel2) + 1, WeaponReforgeService.BandMult2))
-         + "\n반값 화로 ×0.5";
+         + Loc.T("\n반값 화로 ×0.5");
 
     /// <summary>
     /// 연속 성공 자리(10-18부터 비어 있다) = 지금 무기에 붙은 것 — 근접 = 가진 증강(무형검 환영 몫 표시) · 원거리 = 켠 파츠.
@@ -942,7 +942,7 @@ public sealed partial class UI_CruciblePanel
                     var d = MeleeAugmentCatalog.Get(id);
                     if (d == null) continue;
                     string name = d.IsLegend || d.IsGrowth ? Loc.T(d.Name) : $"{Loc.T(d.Name)} {RomanRank(rank)}";   // 전설 · 자람(10-26 재련으로 자람)은 단계가 없다
-                    if (MeleeAugmentCatalog.RunsAsPhantom(d, w)) name += " <color=#C9D3E6>(환영)</color>";
+                    if (MeleeAugmentCatalog.RunsAsPhantom(d, w)) name += Loc.T(" <color=#C9D3E6>(환영)</color>");
                     string eff = d.IsGrowth ? d.TextFor(w) : d.Text(rank);
                     s_ownedRows.Add((name, eff, eff));
                 }
@@ -1062,8 +1062,8 @@ public sealed partial class UI_CruciblePanel
         foreach (var b in CurrentBranches)
         {
             if (b == null || !b.IsValid) continue;
-            if (sb.Length > 0) sb.Append(" 또는 ");
-            sb.Append(Persona(b.target).tag).Append('(').Append(Loc.T(b.target.displayName)).Append(')');   // 10-30 — 「빠른 검(칼리번)」
+            if (sb.Length > 0) sb.Append(Loc.T(" 또는 "));
+            sb.Append(Loc.T(Persona(b.target).tag)).Append('(').Append(Loc.T(b.target.displayName)).Append(')');   // 10-30 — 「빠른 검(칼리번)」
         }
         return Loc.F("<color={0}>◆</color>  재련 {1}회째에 진화 — {2}", HexForm, Reforges(at), sb);
     }
@@ -1394,10 +1394,10 @@ public sealed partial class UI_CruciblePanel
         var req = ProjectileRequest.Create("preview", Vector3.zero, Vector3.forward, 100f, null, RangedParts.RangedSlot);
         RangedParts.Apply(ref req);
         var sb = new StringBuilder(Loc.F("<color={0}>지금 조합</color>  {1}발", HexMute, Mathf.Max(1, req.count)));
-        if (req.pierce > 0) sb.Append(" · 관통 ").Append(req.pierce);
-        if (req.explodeRadius > 0f) sb.Append(" · 폭발 ").Append(req.explodeRadius.ToString("0.#")).Append("m");
-        if (req.homingStrength > 0f) sb.Append(" · 유도");
-        if (!Mathf.Approximately(req.damageMult, 1f)) sb.Append(" · 피해 ×").Append(req.damageMult.ToString("0.00"));
+        if (req.pierce > 0) sb.Append(Loc.T(" · 관통 ")).Append(req.pierce);
+        if (req.explodeRadius > 0f) sb.Append(Loc.T(" · 폭발 ")).Append(req.explodeRadius.ToString("0.#")).Append("m");
+        if (req.homingStrength > 0f) sb.Append(Loc.T(" · 유도"));
+        if (!Mathf.Approximately(req.damageMult, 1f)) sb.Append(Loc.T(" · 피해 ×")).Append(req.damageMult.ToString("0.00"));
         return sb.ToString();
     }
 

@@ -182,9 +182,9 @@ public static class CovenantGrammar
     /// </summary>
     public static string Lead(ClauseLink link, string prevEffectId) => link switch
     {
-        ClauseLink.OnDeath => Loc.F("{0}이 쓰러지면 ", TouchedNoun(prevEffectId)),
+        ClauseLink.OnDeath => Loc.F("{0}이 쓰러지면 ", Loc.T(TouchedNoun(prevEffectId))),   // 12-03 영어 — 끼워 넣기 전에 번역
         ClauseLink.During  => Loc.F("{0} 동안 적을 쓰러뜨리면 ", WindowWhat(prevEffectId)),
-        ClauseLink.Endure  => Normalize(prevEffectId) == "aegis" ? "무적이 끝나면 " : "보호막이 깨지면 ",
+        ClauseLink.Endure  => Loc.T(Normalize(prevEffectId) == "aegis" ? "무적이 끝나면 " : "보호막이 깨지면 "),
         _                  => string.Empty,
     };
 
@@ -261,7 +261,7 @@ public static class CovenantGrammar
             case ClauseLink.OnDeath:
             {
                 float hold = UnityEngine.Mathf.Clamp(prev.duration, CovenantSentence.DeathEarMin, CovenantSentence.DeathEarMax);
-                return Loc.F("{0}이 {1:0.#}초 안에 쓰러지면 ", TouchedNoun(prev.id), hold);
+                return Loc.F("{0}이 {1:0.#}초 안에 쓰러지면 ", Loc.T(TouchedNoun(prev.id)), hold);
             }
             case ClauseLink.During:
             {
@@ -271,7 +271,7 @@ public static class CovenantGrammar
                 return Loc.F("{0} {1:0.#}초 안에 적을 쓰러뜨리면(1번) ", WindowWhat(prev.id), win);
             }
             case ClauseLink.Endure:
-                return prev.kind == EffectKind.Invincible ? "무적이 끝나면 " : Loc.F("보호막이 {0:0}초 안에 깨지면 ", CovenantSentence.ShieldEarSeconds);
+                return prev.kind == EffectKind.Invincible ? Loc.T("무적이 끝나면 ") : Loc.F("보호막이 {0:0}초 안에 깨지면 ", CovenantSentence.ShieldEarSeconds);
             default:
                 return Lead(link, prevEffectId);
         }
@@ -291,13 +291,13 @@ public static class CovenantGrammar
     };
 
     /// <summary>앞 절이 연 창 — 「그동안」의 그동안(격노 · 박차 · 결계).</summary>
-    private static string WindowWhat(string effectId) => Normalize(effectId) switch
+    private static string WindowWhat(string effectId) => Loc.T(Normalize(effectId) switch   // 12-03 영어 — 값으로 끼워 넣기 전에 번역
     {
         "fury"     => "피해가 오른",
         "momentum" => "빨라진",
         "ward"     => "받는 피해가 준",
         _          => "효과가 이어지는",
-    };
+    });
 
     // ── id 기호 ─────────────────────────────────────────
     public static char Code(ClauseLink link) => link switch

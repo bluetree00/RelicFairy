@@ -871,7 +871,7 @@ public sealed partial class UI_CruciblePanel
         }
         int next = f.TemperCost(tier + 1);
         _temperHint.text = Loc.F("보유 강화재료 {0}", fuel) + (next > 0 ? Loc.F(" · 다음 단련 {0}은 강화재료 {1}", RomanTier(tier + 1), next) : "")
-                         + " · 단련하면 망치 연출 뒤 바로 적용된다";   // 10-18 「벼리면」 → 「단련하면」(용어 통일)
+                         + Loc.T(" · 단련하면 망치 연출 뒤 바로 적용된다");   // 10-18 「벼리면」 → 「단련하면」(용어 통일)
         PickTemperCard(-1);
 
         FitOverlayToV3(_temperPanel);   // v3 — 판(1560×880) 안을 덮는다

@@ -702,7 +702,7 @@ public sealed class UI_ShopPanel : UI_Popup
             bool fit = RuneBlockBudget.Fits(RuneBlockBudget.Used) && RuneBlockBudget.FitsSame(rune);
             if (_selShape != null) RuneCardKit.BuildShape(_selShape, rune, 12f, 2f, dim: !fit);
             sb.Append(fit ? Hex(Fit) : Hex(Danger)).Append(RuneBlockBudget.SameLabel(rune) ?? RuneBlockBudget.Label()).Append("</color>")
-              .Append("  ").Append(Hex(Mute)).Append("사면 판이 열린다</color>\n");
+              .Append("  ").Append(Hex(Mute)).Append(Loc.T("사면 판이 열린다</color>\n"));
         }
         else
         {
@@ -713,15 +713,15 @@ public sealed class UI_ShopPanel : UI_Popup
         }
 
         if (_selectedIndex == SpecialIndex && _controller.SpecialOriginalPrice > p.Price)
-            sb.Append(Hex(Amber)).Append("오늘의 특가 — 원래 값 ").Append(_controller.SpecialOriginalPrice).Append("</color>\n");
+            sb.Append(Hex(Amber)).Append(Loc.T("오늘의 특가 — 원래 값 ")).Append(_controller.SpecialOriginalPrice).Append("</color>\n");
         if (_controller.IsLocked(p))
             sb.Append(Hex(Gold)).Append("잠금 — 다음 상점까지 이 값으로 남는다</color>\n");
 
-        if (gold < p.Price) sb.Append(Hex(Danger)).Append(p.Price - gold).Append(" 골드 모자람</color>");
-        else                sb.Append(Hex(Mute)).Append("사면 잔액 ").Append(gold - p.Price).Append("</color>");
+        if (gold < p.Price) sb.Append(Hex(Danger)).Append(p.Price - gold).Append(Loc.T(" 골드 모자람</color>"));
+        else                sb.Append(Hex(Mute)).Append(Loc.T("사면 잔액 ")).Append(gold - p.Price).Append("</color>");
         var deal = _controller.SpecialDeal;
         if (deal != null && deal != p && gold >= p.Price && gold - p.Price < deal.Price)
-            sb.Append('\n').Append(Hex(Mute)).Append("사면 특가 ").Append(deal.DisplayName).Append("(").Append(deal.Price).Append(")는 못 산다</color>");
+            sb.Append('\n').Append(Hex(Mute)).Append(Loc.F("사면 특가 {0}({1})는 못 산다</color>", Loc.T(deal.DisplayName), deal.Price));
 
         _selEffect.text = sb.ToString();
         _selFlavor.text = gold < p.Price ? "골드가 모자라는군." : bless ? "몸에 스미는 힘이야. 런 끝까지 가." : "힘을 살 텐가, 특가를 챙길 텐가.";

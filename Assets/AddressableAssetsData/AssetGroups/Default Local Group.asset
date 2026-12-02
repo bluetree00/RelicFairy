@@ -20,6 +20,11 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 047f9d52756a7c14bbfa1a3fbcc9bbd1
+    m_Address: BGM_Ch1_Rest
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 048d24a7c8c15422e8960ff703790d5e
     m_Address: sfx_covenant_forge
     m_ReadOnly: 0
@@ -154,6 +159,11 @@ MonoBehaviour:
     m_SerializedLabels:
     - Achievement
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 17f161df6793a1b49acab16d4b36a8f7
+    m_Address: BGM_Ch4_Field
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 19b25d745cccc4496ae825dcd7c2cdb4
     m_Address: sfx_rune_take
     m_ReadOnly: 0
@@ -287,6 +297,11 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 30f97ee54523a41459c5e24afb938d53
+    m_Address: BGM_Ch4_Rest
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 3157bab3f7ec79f41a8c993659a7eff1
     m_Address: sfx_item_pickup
     m_ReadOnly: 0
@@ -339,6 +354,11 @@ MonoBehaviour:
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 3c2a12c38afca0148926006ebf1a2deb
     m_Address: '@UIRoot'
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 3c4a584a585446041a9641e897a7a417
+    m_Address: BGM_Ch3_Field
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
@@ -507,6 +527,11 @@ MonoBehaviour:
     m_SerializedLabels:
     - Achievement
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 53ffa16a6e7ae7448962f71df2e5ae8d
+    m_Address: BGM_Ch4_Boss
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 551cf5609aec348ec8d9260945c989a1
     m_Address: sfx_shop_reroll
     m_ReadOnly: 0
@@ -519,6 +544,16 @@ MonoBehaviour:
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 573fc951263aaca4ab0ed43304b89f42
     m_Address: UI/CrucibleSkin
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 577369d295f7d9f45b0e9af3752ccf95
+    m_Address: BGM_Ch2_BossRoad
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 58250c4f78f527246a40143a826c31f8
+    m_Address: BGM_Refinery
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
@@ -545,6 +580,11 @@ MonoBehaviour:
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 5d4744d6eddc1254faa53a0c0633c25d
     m_Address: sfx_player_counter_end
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 5df4de8e2f4ed6340b5d053b66c2ecb4
+    m_Address: BGM_Ch4_MidBoss
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
@@ -621,6 +661,11 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 6832ccc3788b4ea4b814ed00e1674f64
+    m_Address: BGM_Ch2_Boss
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 695ab98ea9e74a147accf27ab542df3f
     m_Address: Assets/RelicFairy/Data/Quest/Generated/Achievements/shop_5.asset
     m_ReadOnly: 0
@@ -688,6 +733,11 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 7a8031b04dc27704d9581ea00cf99c77
+    m_Address: BGM_Ch3_MidBoss
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 7ada66e14a4aec34292b67dabd608e9d
     m_Address: VFX_Teleport
     m_ReadOnly: 0
@@ -711,6 +761,11 @@ MonoBehaviour:
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 7f7f2003f18fd4f6a9b31445986ac291
     m_Address: sfx_stair_rise
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 82d5af846c534ca4b958baf69ba13de9
+    m_Address: BGM_Ending
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
@@ -810,6 +865,11 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 926345c6fba94dd49917095e254c5b13
+    m_Address: BGM_Ch3_Boss
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 92c0b248a622b41af90c3c89a7c895f6
     m_Address: sfx_refine_reveal
     m_ReadOnly: 0
@@ -820,8 +880,18 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 93e72e67d39fe4843bf4522ff968dd39
+    m_Address: BGM_Ch3_Rest
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 943cedb7515504442881bea46323ee66
     m_Address: UI/EffectIconSet
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 95ffe80adf3b6924084a145d4e6a6d9b
+    m_Address: BGM_Ch1_Boss
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
@@ -869,6 +939,11 @@ MonoBehaviour:
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 9ebd67a496e154865b4cb3db7e72cc55
     m_Address: sfx_room_clear
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 9f9bd457829b4de4b839f66c3a87270e
+    m_Address: BGM_Ch2_MidBoss
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
@@ -946,6 +1021,11 @@ MonoBehaviour:
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: b2fc212087f94454595128336e811841
     m_Address: UI/Popup/UI_CovenantAssemble
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: b4576b53ab764f04d86f5c0c8b365545
+    m_Address: BGM_Ch3_BossRoad
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
@@ -1035,11 +1115,21 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: c350429faf416464891b80beb16f40e7
+    m_Address: BGM_Ch4_BossRoad
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: c48a15492982ecc42b88808476882e12
     m_Address: Assets/RelicFairy/Data/Quest/Generated/Achievements/reach_ch3.asset
     m_ReadOnly: 0
     m_SerializedLabels:
     - Achievement
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: c5027db2af4811b4ba0c8b5e200874a0
+    m_Address: BGM_Ch1_Field
+    m_ReadOnly: 0
+    m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: c575851654be140c88ad36e7c7baab06
     m_Address: sfx_rest_forge
@@ -1098,8 +1188,23 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: d35e764dfc8c97341bf33c3f9fd02274
+    m_Address: BGM_Ch1_BossRoad
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: d369480f219a0d64bae9653a85db2e1a
+    m_Address: BGM_Ch2_Field
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: d4380da49cd4618468e9419a8c78e8d9
     m_Address: chest_1
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: d5279c46232a80049b62a111e872adeb
+    m_Address: BGM_Ch2_Rest
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0

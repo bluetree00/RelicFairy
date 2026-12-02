@@ -140,6 +140,8 @@ public class RunFlowController : MonoBehaviour
     /// <summary>챕터 첫 전투방 — 화면이 드러난 뒤 석문이 떨어지기까지 · 떨어진 뒤 웨이브까지(초 · 11-02 부감 대신 짧은 한 박자).</summary>
     private const float RoomSealLead = 0.3f;
     private const float RoomSealHold = 0.7f;
+    /// <summary>방 종류가 바뀔 때 곡을 넘기는 시간(초 · 12-03) — 화면 덮개 · 드러남과 비슷한 길이.</summary>
+    private const float RoomBgmFade = 0.6f;
 
     private Vector3 _baseAnchor;
     private int     _anchorToggle;
@@ -518,6 +520,8 @@ public class RunFlowController : MonoBehaviour
         _current = result;
         MovePlayer(result.entryPos);
         float tBuilt = Time.realtimeSinceStartup;
+        // 12-03 방 종류별 곡 — 화면이 덮인 지금 넘긴다(같은 곡이면 그대로 이어진다). 보스 곡은 보스방 전투 시작(BossRoomController)이 튼다.
+        Managers.Sound?.CrossfadeBgmAsync(RoomBgmKey((int)grb.ResolveCurrentChapter(), plan.kind, result.roomGO), RoomBgmFade).Forget();
 
         // 빠른 입장(10-01 f5 판단 — 방 체류 압축): 챕터 첫 전투방만 부감 팬 · 석문 낙하로 방 모양을 보여 주고,
         // 그 뒤 일반 · 정예 전투방은 화면이 드러나는 즉시(안개 베일이 걷히는 동안) 문을 닫고 웨이브를 연다.
@@ -1691,6 +1695,18 @@ public class RunFlowController : MonoBehaviour
         DoorEdge.West  => Vector2.left,
         DoorEdge.South => Vector2.down,
         _              => Vector2.up,
+    };
+
+    /// <summary>
+    /// 방 종류 → 곡(12-03 「RelicFairy BGM 사용 설명」) — 전투방 Fild · 전투 없는 방 Rest · 정예 보스 Mid-Boss · 보스 앞 · 보스방 Boss Road.
+    /// 이벤트 방은 웨이브가 있으면 전투방 곡.
+    /// </summary>
+    private static string RoomBgmKey(int chapter, RoomPlanKind kind, GameObject room) => kind switch
+    {
+        RoomPlanKind.Normal or RoomPlanKind.Elite => SoundKey.Bgm.Field(chapter),
+        RoomPlanKind.MidBoss                      => SoundKey.Bgm.MidBoss(chapter),
+        RoomPlanKind.PreBoss or RoomPlanKind.Boss => SoundKey.Bgm.BossRoad(chapter),
+        _ => room != null && room.TryGetComponent<RoomWaveController>(out _) ? SoundKey.Bgm.Field(chapter) : SoundKey.Bgm.Rest(chapter),
     };
 
     /// <summary>방 종류 → 전환 커버 색 (전투/정예/상점/보스 단서).</summary>
