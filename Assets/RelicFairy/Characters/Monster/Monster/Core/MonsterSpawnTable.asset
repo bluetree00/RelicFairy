@@ -16,55 +16,55 @@ MonoBehaviour:
   - displayName: FairyBatMonster
     addressableKey: FairyBat/FairyBat
     grade: 0
-    poolTags: 02000000
+    poolTags: 020000000300000004000000
     weight: 1
     enabled: 1
   - displayName: GolemMonster
     addressableKey: Golem/Golem
     grade: 1
-    poolTags: 03000000
+    poolTags: 020000000300000004000000
     weight: 1
     enabled: 1
   - displayName: SkeletonMonster
     addressableKey: Skeleton/Skeleton
     grade: 0
-    poolTags: 03000000
+    poolTags: 0300000004000000
     weight: 1
     enabled: 1
   - displayName: SlimeMonster
     addressableKey: Slime/Slime
     grade: 0
-    poolTags: 02000000
+    poolTags: 010000000200000004000000
     weight: 1
     enabled: 1
   - displayName: SnailMonster
     addressableKey: Snail/Snail
     grade: 0
-    poolTags: 04000000
+    poolTags: 
     weight: 1
     enabled: 1
   - displayName: SpiderMonster
     addressableKey: Spider/Spider
     grade: 0
-    poolTags: 01000000
+    poolTags: 010000000200000003000000
     weight: 1
     enabled: 1
   - displayName: MonsterPlantMonster
     addressableKey: MonsterPlant/MonsterPlant
     grade: 1
-    poolTags: 01000000
+    poolTags: 0100000002000000
     weight: 1
     enabled: 1
   - displayName: EvilMageMonster
     addressableKey: EvilMage/EvilMage
     grade: 2
-    poolTags: 03000000
+    poolTags: 0200000003000000
     weight: 1
     enabled: 1
   - displayName: OrcMonster
     addressableKey: Orc/Orc
     grade: 1
-    poolTags: 03000000
+    poolTags: 0200000003000000
     weight: 1
     enabled: 1
   - displayName: DragonMonster
@@ -76,7 +76,7 @@ MonoBehaviour:
   - displayName: BeholderMonster
     addressableKey: Beholder/Beholder
     grade: 2
-    poolTags: 02000000
+    poolTags: 03000000
     weight: 1
     enabled: 1
   - displayName: ChestMonsterMonster
@@ -84,17 +84,17 @@ MonoBehaviour:
     grade: 0
     poolTags: 
     weight: 1
-    enabled: 1
+    enabled: 0
   - displayName: CrabMonsterMonster
     addressableKey: CrabMonster/CrabMonster
     grade: 0
     poolTags: 
     weight: 1
-    enabled: 1
+    enabled: 0
   - displayName: FlyingDemonMonster
     addressableKey: FlyingDemon/FlyingDemon
     grade: 2
-    poolTags: 04000000
+    poolTags: 02000000
     weight: 1
     enabled: 1
   - displayName: LizardWarriorMonster
@@ -106,13 +106,13 @@ MonoBehaviour:
   - displayName: RatAssassinMonster
     addressableKey: RatAssassin/RatAssassin
     grade: 0
-    poolTags: 03000000
+    poolTags: 0200000003000000
     weight: 1
     enabled: 1
   - displayName: SpecterMonster
     addressableKey: Specter/Specter
     grade: 2
-    poolTags: 02000000
+    poolTags: 01000000
     weight: 1
     enabled: 1
   - displayName: WerewolfMonster
@@ -126,7 +126,7 @@ MonoBehaviour:
     grade: 0
     poolTags: 
     weight: 1
-    enabled: 1
+    enabled: 0
   - displayName: BattleBeeMonster
     addressableKey: BattleBee/BattleBee
     grade: 0
@@ -136,25 +136,25 @@ MonoBehaviour:
   - displayName: BishopKnightMonster
     addressableKey: BishopKnight/BishopKnight
     grade: 2
-    poolTags: 03000000
+    poolTags: 0300000004000000
     weight: 1
     enabled: 1
   - displayName: BlackKnightMonster
     addressableKey: BlackKnight/BlackKnight
     grade: 2
-    poolTags: 03000000
+    poolTags: 04000000
     weight: 1
     enabled: 1
   - displayName: CactusMonster
     addressableKey: Cactus/Cactus
     grade: 1
-    poolTags: 04000000
+    poolTags: 
     weight: 1
     enabled: 1
   - displayName: CyclopsMonster
     addressableKey: Cyclops/Cyclops
     grade: 2
-    poolTags: 04000000
+    poolTags: 010000000200000004000000
     weight: 1
     enabled: 1
   - displayName: DemonKingMonster
@@ -166,13 +166,13 @@ MonoBehaviour:
   - displayName: FishmanMonster
     addressableKey: Fishman/Fishman
     grade: 1
-    poolTags: 02000000
+    poolTags: 01000000
     weight: 1
     enabled: 1
   - displayName: MushroomAngryMonster
     addressableKey: MushroomAngry/MushroomAngry
-    grade: 0
-    poolTags: 04000000
+    grade: 1
+    poolTags: 01000000
     weight: 1
     enabled: 1
   - displayName: MushroomSmileMonster
@@ -184,19 +184,19 @@ MonoBehaviour:
   - displayName: NagaWizardMonster
     addressableKey: NagaWizard/NagaWizard
     grade: 2
-    poolTags: 04000000
+    poolTags: 0300000004000000
     weight: 1
     enabled: 1
   - displayName: SalamanderMonster
     addressableKey: Salamander/Salamander
     grade: 2
-    poolTags: 04000000
+    poolTags: 02000000
     weight: 1
     enabled: 1
   - displayName: StingRayMonster
     addressableKey: StingRay/StingRay
     grade: 1
-    poolTags: 02000000
+    poolTags: 0100000004000000
     weight: 1
     enabled: 1
   - displayName: DragonBossMonster
@@ -210,19 +210,19 @@ MonoBehaviour:
     grade: 0
     poolTags: 
     weight: 1
-    enabled: 1
+    enabled: 0
   - displayName: CrabMonster
     addressableKey: CrabMonster/CrabMonster
     grade: 0
     poolTags: 
     weight: 1
-    enabled: 1
+    enabled: 0
   - displayName: WormMonster
     addressableKey: WormMonster/WormMonster
     grade: 0
     poolTags: 
     weight: 1
-    enabled: 1
+    enabled: 0
   - displayName: ForestGuardianMonster
     addressableKey: ForestGuardian/ForestGuardian
     grade: 3

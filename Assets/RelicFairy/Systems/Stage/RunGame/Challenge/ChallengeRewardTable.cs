@@ -61,12 +61,13 @@ public sealed class ChallengeRewardTable : ScriptableObject
         };
     }
 
+    // 10-22 1 · 1.3 · 1.7 · 2.2 → 1 · 1.15 · 1.2 · 1.2 — 강화는 Ch3에서 상한(+21)에 닿아 그 뒤 수입이 그대로 남았다(재련 개편 시뮬 R: 런 끝 130).
+    //   Ch1(진화 0.78)은 그대로 두고 후반만 낮춘다 — 방 보상 인하와 합쳐 런 끝 82(기획/RelicFairy_재련개편_설계_20261018.md §7-b).
     private static float DefaultChapterScale(int chapter) => chapter switch
     {
         <= 1 => 1f,
-        2    => 1.3f,
-        3    => 1.7f,
-        _    => 2.2f,
+        2    => 1.15f,
+        _    => 1.2f,
     };
 
     // ── 내부 ─────────────────────────────────────────────
@@ -80,11 +81,13 @@ public sealed class ChallengeRewardTable : ScriptableObject
 
     private static GradeReward DefaultFor(ChallengeGrade grade) => grade switch
     {
-        ChallengeGrade.Platinum => Make(grade, ItemRarity.Legendary, 2, 40),
-        ChallengeGrade.Gold     => Make(grade, ItemRarity.Epic,      2, 28),
-        ChallengeGrade.Silver   => Make(grade, ItemRarity.Rare,      1, 18),
-        ChallengeGrade.Bronze   => Make(grade, ItemRarity.Common,    1, 10),
-        _                       => Make(ChallengeGrade.Fail, ItemRarity.Common, 1, 4),
+        // 룬은 등급과 무관하게 1개 — 2개일 때 같은 선택 창이 연달아 떠 「보상이 두 번 받아진다」로 읽혔다(10-01 사용자). 등급은 희귀도 하한으로 가른다.
+        // 강화재료 ×1.4(10-15 사용자 「재련소 재화를 높여 도박하는 재미」 · 확률은 EnhanceTable D3로 낮췄다): 40 · 28 · 18 · 10 · 4 → 56 · 39 · 25 · 14 · 6
+        ChallengeGrade.Platinum => Make(grade, ItemRarity.Legendary, 1, 56),
+        ChallengeGrade.Gold     => Make(grade, ItemRarity.Epic,      1, 39),
+        ChallengeGrade.Silver   => Make(grade, ItemRarity.Rare,      1, 25),
+        ChallengeGrade.Bronze   => Make(grade, ItemRarity.Common,    1, 14),
+        _                       => Make(ChallengeGrade.Fail, ItemRarity.Common, 1, 6),
     };
 
     private static GradeReward Make(ChallengeGrade grade, ItemRarity rarity, int count, int fuel) => new GradeReward

@@ -1,13 +1,13 @@
 using UnityEngine;
 
-public class LocoDodgeState : ILayerState<LocoState>
+public class LocoDodgeState : LayerStateBase<LocoState>
 {
     // 정지 회피 시 "직전 이동 속도방향" 폴백을 인정할 최소 수평 속도(제곱, m²/s²).
     // 이보다 느리면 사실상 정지로 보고 바라보는 방향으로 폴백 → 진짜 정지 상태는 현행과 동일.
     private const float MinVelSqrForDirFallback = 0.25f; // 0.5 m/s
 
-    // 구르기 → 로코모션 복귀 크로스페이드 길이. 기본(0.05s)은 자세 차가 커서 스냅이 보인다.
-    private const float DodgeExitBlend = 0.15f;
+    // 구르기 → 로코모션 복귀 크로스페이드 길이(초, 고정시간). 로코모션 기본(0.14s)은 자세 차가 커서 짧다.
+    private const float DodgeExitBlend = 0.18f;
 
     // 대시 중 허용할 최대 상승 속도(m/s).
     // 경사/계단을 고속으로 타면 호버 스프링(지면이 급히 솟아 error 급증)과 콜라이더 충돌 반발이
@@ -15,10 +15,9 @@ public class LocoDodgeState : ILayerState<LocoState>
     // 잘라내면 원인이 무엇이든 확실히 막힌다(오르막 주행은 그대로 가능).
     private const float MaxDashRiseSpeed = 3f;
 
-    private PlayerController _controller;
-    private ILayerStateChanger<LocoState> _stateChanger;
-
     private Vector3 _dodgeDir;
+    private Vector3 _dodgeStart;    // 회피 시작 자리 — 벽 앞 멈춤 기준
+    private float   _dodgeClear;    // 시작 때 잰 앞길(벽 앞까지 · 10-14)
     private Vector3 _entryHorizVel; // 회피 진입 시점의 수평 속도(모멘텀 블렌드/방향 폴백용)
     private float _moveEndTime;
     private float _recoveryEndTime; // 대시 종료 후 무적 없는 회복창 종료 시각(=moveEndTime+recoveryWindow). window 0이면 moveEndTime과 동일.
@@ -31,10 +30,7 @@ public class LocoDodgeState : ILayerState<LocoState>
     private bool _iframeApplied;     // 이번 회피에서 SetInvincible 이미 호출했는지(중복 방지)
     private bool _iframeOpen;        // OnDodgeIFrame(true) 신호를 보냈고 아직 닫지 않았는지
 
-    public void Init(PlayerController controller, ILayerStateChanger<LocoState> stateChanger)
-    { _controller = controller; _stateChanger = stateChanger; }
-
-    public void Enter()
+    public override void Enter()
     {
         _controller.RotateTowardsInput();
 
@@ -64,6 +60,10 @@ public class LocoDodgeState : ILayerState<LocoState>
         float bonusDuration = baseSpeed > 0f ? distBonus / baseSpeed : 0f;
         _moveEndTime = Time.time + baseDuration + bonusDuration;
 
+        // 벽 앞 멈춤(10-14) — 22 m/s 대시는 벽 클립이 닿은 뒤에야 작동해 벽면을 0.4 m까지 넘었다. 갈 수 있는 길을 시작 때 잰다.
+        _dodgeStart = _controller.transform.position;
+        _dodgeClear = _controller.ClearDistanceAhead(_dodgeStart, _dodgeDir, baseSpeed * (baseDuration + bonusDuration) + 0.5f);
+
         // i-frame 창 계산 — 회피 총 길이를 넘지 않게 클램프(넘으면 회복 구간이 사라질 뿐, 안전).
         float totalDuration = _moveEndTime - Time.time;
         var data = _controller.CharacterData;
@@ -82,21 +82,21 @@ public class LocoDodgeState : ILayerState<LocoState>
         // 저스트 회피 장전 — 대시 중(무적 구간)에 공격을 맞으면 슬로모 + 이동 보너스로 보상. 회피당 1회.
         _controller.ArmPerfectDodge();
 
-        _controller.Anim.CrossFade("Dodge", 0.05f);
+        _controller.Anim.CrossFadeInFixedTime("Dodge", 0.06f);
         _controller.SetMoveScale(0f);
         _controller.FirePassive(PassiveTrigger.OnDodge, new PassiveContext());
 
         // 회피 시작 연출 신호(먼지·트레일). i-frame 창과 무관하게 회피 진입 즉시 1회.
         _controller.RaiseDodgeStart();
 
-        // 대시 펀치 — 진입 순간 짧은 약한 카메라 셰이크로 가속감 부여.
-        HitFeelService.CameraShake(0.05f, 0.1f);
+        // [제거 2026-09-16] 대시 펀치(진입 순간 카메라 셰이크)를 뺐다 — 카메라는 이동·대시 중 흔들리지 않는 것이 원칙.
+        // 대시는 가장 잦은 동작이라 매번 흔들면 화면 전체가 떨려 보인다. 가속감은 먼지·트레일(RaiseDodgeStart)이 맡는다.
 
         // startDelay==0이면 Enter 즉시 무적 적용(아래 헬퍼가 시각 도달 검사).
         TryApplyIFrame();
     }
 
-    public void Update()
+    public override void Update()
     {
         // 무적 창 켜기/시각 피드백 닫기 (이동 처리와 독립).
         TryApplyIFrame();
@@ -125,7 +125,22 @@ public class LocoDodgeState : ILayerState<LocoState>
             if (blend > 0f)
                 dashVel = Vector3.Lerp(dashVel, _entryHorizVel, blend);
 
-            _controller.Rigid.linearVelocity = new Vector3(dashVel.x, vy, dashVel.z);
+            // [벽 파고듦 차단] 로코모션과 같은 규칙 — 접촉 중인 벽을 향하는 성분을 제거한다.
+            // 대시는 매 프레임 속도를 통째로 덮어쓰므로, 벽으로 대시하면 파고듦↔되밀림 진동이 그대로 나온다.
+            // 벽을 따라 미끄러지는 성분은 남아 벽을 스치는 대시는 그대로 된다.
+            Vector2 dashHoriz = _controller.ClipMoveTargetToWalls(new Vector2(dashVel.x, dashVel.z));
+
+            // [벽 앞 멈춤] 시작 때 잰 앞길을 이번 프레임에 넘지 않게 회피 방향 성분을 자른다(10-14 — 닿기 전에 멈춘다).
+            Vector2 along = new Vector2(_dodgeDir.x, _dodgeDir.z);
+            float vAlong = Vector2.Dot(dashHoriz, along);
+            if (vAlong > 0f)
+            {
+                float room = _dodgeClear - Vector3.Dot(_controller.transform.position - _dodgeStart, _dodgeDir);
+                float vMax = Mathf.Max(0f, room) / Mathf.Max(Time.deltaTime, 0.001f);
+                if (vAlong > vMax) dashHoriz -= along * (vAlong - vMax);
+            }
+
+            _controller.Rigid.linearVelocity = new Vector3(dashHoriz.x, vy, dashHoriz.y);
         }
         else
         {
@@ -136,13 +151,21 @@ public class LocoDodgeState : ILayerState<LocoState>
             float vy = _controller.Rigid.linearVelocity.y;
 
             float walkSpd = _controller.CharacterData.baseMoveSpeed;
-            float runSpd  = _controller.CharacterData.baseRunSpeed;
-            float maxSpd  = Mathf.Max(walkSpd, Mathf.Lerp(walkSpd, runSpd, Mathf.Clamp01(_controller.RunBlend01)));
+            float runSpd  = _controller.CharacterData.baseRunSpeed > 0.01f
+                ? _controller.CharacterData.baseRunSpeed
+                : walkSpd;
+            bool hasMoveInput = _controller.MoveDirection.sqrMagnitude > 0.0001f;
+
+            // 이동 입력이 있으면 회피 직전 상태와 무관하게 '달리기 최고속'으로 이어받는다.
+            // 예전엔 회피 이전의 RunBlend01(정지/걷기에서 회피했으면 대개 0)로 걷기속도를 물려줘,
+            // 회피가 끝난 뒤 걷기부터 램프를 다시 타는 재가속 구간이 남았다.
+            // 입력이 없으면 종전대로 현재 최고속으로만 낮춰 넘기고 정지는 Idle의 감속(moveDecel)에 맡긴다.
+            float maxSpd = hasMoveInput
+                ? runSpd
+                : Mathf.Max(walkSpd, Mathf.Lerp(walkSpd, runSpd, Mathf.Clamp01(_controller.RunBlend01)));
             maxSpd *= _controller.RuntimeStats?.MoveSpeedMultiplier ?? 1f;
 
-            Vector3 carryDir = _controller.MoveDirection.sqrMagnitude > 0.0001f
-                ? _controller.MoveDirection.normalized
-                : _dodgeDir;
+            Vector3 carryDir = hasMoveInput ? _controller.MoveDirection.normalized : _dodgeDir;
             Vector3 carry = carryDir * maxSpd;
 
             _controller.Rigid.linearVelocity = new Vector3(carry.x, vy, carry.z);
@@ -154,15 +177,27 @@ public class LocoDodgeState : ILayerState<LocoState>
 
             _controller.SetMoveScale(1f);
             var next = !_controller.IsGrounded() ? LocoState.Air
-                       : (_controller.MoveDirection.sqrMagnitude > 0.0001f ? LocoState.Move
-                                                                           : LocoState.Idle);
+                       : (hasMoveInput ? LocoState.Move : LocoState.Idle);
+
+            // 회피 → 이동 복귀 프라임. 취소/피격 경로(Exit)가 아니라 정상 종료 지점에서만 건다.
+            //  · RotateTowardsInput: 회피 방향과 입력 방향이 다를 때 facing을 입력 쪽으로 즉시 스냅.
+            //    속도(carryDir)는 이미 입력 방향이라, 슬루(720°/s)에 맡기면 반대 방향 회피 후
+            //    최대 0.25s 동안 옆/뒤로 미끄러지는 주행이 보인다.
+            //  · RequestRunAfterDash: LocoMoveState.Enter가 이걸 소비해 _runCharge01/_animFloor를
+            //    풀 달리기로 시작 → 걷기 램프를 다시 타지 않는다.
+            if (next == LocoState.Move)
+            {
+                _controller.RotateTowardsInput();
+                _controller.RequestRunAfterDash();
+            }
+
             _stateChanger.Change(next);
         }
     }
 
-    public void Exit()
+    public override void Exit()
     {
-        // 구르기 자세 → 로코모션 복귀는 자세 차이가 커서 짧은 블렌드(0.05s)면 툭 튀며 선다.
+        // 구르기 자세 → 로코모션 복귀는 자세 차이가 커서 로코모션 기본 블렌드(0.14s)면 아직 짧다.
         // 다음 로코모션 진입의 크로스페이드를 길게 예약해 부드럽게 이어붙인다(다른 전이엔 영향 없음).
         _controller.RequestLocoBlend(DodgeExitBlend);
 
@@ -184,9 +219,9 @@ public class LocoDodgeState : ILayerState<LocoState>
 
         _controller.SetMoveScale(1f);
 
-        // 우클릭 대시 후 — 유물 보유 시 다음 이동을 달리기로 시작(정지 전까지 유지)
-        if (_controller.HasRelic && _controller.IsGrounded())
-            _controller.RequestRunAfterDash();
+        // 다음 이동을 달리기로 시작하는 프라임은 Update의 정상 종료 분기로 옮겼다.
+        // 여기(Exit)는 피격/중단 취소 경로에서도 불리므로 프라임 지점으로 부적절했고,
+        // HasRelic 게이트도 실효가 없었다(LocoMoveState의 걷기→달리기 램프는 이미 무장비 포함).
 
         // 아이템 효과: 구르기 종료 hook
         var mgr = GameRunBootstrapper.Instance?.Run?.EffectManager;

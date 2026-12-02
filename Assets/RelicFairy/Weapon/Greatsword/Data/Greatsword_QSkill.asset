@@ -12,9 +12,49 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 0fe6bb86c17bdbf49b30d604a6cabd56, type: 3}
   m_Name: Greatsword_QSkill
   m_EditorClassIdentifier: Assembly-CSharp::SkillSO
-  skillName: "\uCD5C\uD6C4\uC758 \uC77C\uACA9"
-  description: "\uC81C\uC790\uB9AC\uC5D0\uC11C \uC804\uBC29 3m \uBC18\uC6D0 \uBC94\uC704
-    \uB0B4 \uC801\uC744 1\uD68C \uACF5\uACA9\uD55C\uB2E4."
-  icon: {fileID: 21300000, guid: 48fa0a512f0e58144ab04be80d7e4816, type: 3}
+  skillName: "\uC18D\uC131 \uAC80"
+  description: "\uAC80\uC744 \uBF51\uC544 \uC18D\uC131 \uAC80\uC744 \uB4E4\uACE0
+    \uD06C\uAC8C \uD718\uB450\uB978\uB2E4(\uB458\uB808 \uACF5\uACA9\uB825\uC758 400%).
+    \uC18D\uC131 = \uB8EC\uD310\uC5D0 \uAC00\uC7A5 \uB9CE\uC740 \uC18D\uC131(\uC5C6\uC73C\uBA74
+    \uBD88). \uC18D\uC131 \uAC80 \uB3D9\uC548 \uCE7C\uC774 \uCEE4\uC9C0\uACE0 \uD3C9\uD0C0
+    \uBC94\uC704 \xD71.3 \xB7 \uD3C9\uD0C0 \uD53C\uD574 +30% \xB7 \uD3C9\uD0C0\uC5D0
+    \uB9DE\uC740 \uC801\uC5D0\uAC8C \uC18D\uC131 \uD6A8\uACFC \u2014 6\uCD08 + \uC7AC\uB828\uD560
+    \uB54C\uB9C8\uB2E4 0.5\uCD08 \xB7 \uC7AC\uC0AC\uC6A9 \uB300\uAE30\uB294 \uC18D\uC131
+    \uAC80\uC774 \uB05D\uB09C \uB4A4\uBD80\uD130. \uBD88: \uD654\uC0C1(\uACF5\uACA9\uB825
+    45%/\uCD08) \xB7 \uD0C0\uB294 \uC801\uC744 \uCE58\uBA74 \uC8FC\uC704\uB85C \uBC88\uC9D0
+    / \uC5BC\uC74C: \uB450 \uBC88\uC9F8 \uC801\uC911\uC5D0 \uBE59\uACB0 \xB7 \uC5B8
+    \uC801\uC744 \uCE58\uBA74 \uAE68\uC9D0(\uACF5\uACA9\uB825 120%) / \uC804\uAE30:
+    \uAC10\uC804(\uACF5\uACA9\uB825 20% \xB7 \uBC1B\uB294 \uD53C\uD574 +10%)\uC774
+    \uAC00\uAE4C\uC6B4 \uC801 \uB458\uC5D0\uAC8C \uBC88\uC9D0 / \uD480: \uB3C5\uC774
+    8\uBC88 \uC313\uC774\uBA74 \uD130\uC9D0(\uB0A8\uC740 \uB3C5 \xD71.5) / \uBE5B:
+    \uD45C\uC2DD \uC704 \uD3C9\uD0C0\uC758 80%\uAC00 \uCE58\uBA85 \uD53C\uD574\uB97C
+    \uB354 \uC90C / \uC5B4\uB460: \uBC1B\uB294 \uD53C\uD574 +5%\uC529 \uC313\uC784(\uCD5C\uB300
+    +25%) \xB7 \uC4F0\uB7EC\uC9C0\uBA74 \uD130\uC9D0"
+  icon: {fileID: 21300000, guid: 332892ca495686e48b82e82ef40b9c7a, type: 3}
+  iconTier2: {fileID: 21300000, guid: 1517252a1a6381f4280cecefa24851ff, type: 3}
+  iconTier3: {fileID: 21300000, guid: bfc4c88c103bb154caa181a669e991d9, type: 3}
+  _tier2Change: "\uAC01\uC778 \uD0DD1(\uBC88\uC9D0 \xB7 \uBAA8\uC74C)"
+  _tier3Change: "\uC18D\uC131 \uAC80 \uB3D9\uC548 \uD3C9\uD0C0 \uBC94\uC704 \xD71.3
+    \u2192 \xD71.45"
+  _engravings:
+  - id: element_spread
+    tier: 2
+    displayName: "\uBC88\uC9C0\uB294 \uC18D\uC131"
+    description: "\uD718\uB450\uB984\uC5D0 \uB9DE\uC740 \uC801\uB9C8\uB2E4 \uADF8
+      \uC790\uB9AC\uC5D0\uC11C \uC18D\uC131\uC774 \uD55C \uBC88 \uB354 \uD130\uC9C4\uB2E4(\uB458\uB808
+      3m \xB7 \uACF5\uACA9\uB825\uC758 120%). \uACC1\uC5D0 \uC788\uB358 \uC801\uAE4C\uC9C0
+      \uC18D\uC131\uC5D0 \uAC78\uB9B0\uB2E4."
+    bestFor: "\uC801\uC774 \uBAB0\uB824 \uC788\uC744 \uB54C"
+    illustration: 3
+  - id: element_condense
+    tier: 2
+    displayName: "\uBAA8\uC774\uB294 \uC18D\uC131"
+    description: "\uD718\uB450\uB984\uC5D0 \uB9DE\uC740 \uC801 \uC911 \uCCB4\uB825\uC774
+      \uAC00\uC7A5 \uB9CE\uC740 \uC801\uC5D0\uAC8C \uC18D\uC131\uC744 \uBAA8\uC544
+      \uD55C \uBC88 \uB354 \uB0B4\uB824\uCE5C\uB2E4(\uACF5\uACA9\uB825\uC758 360%
+      \xB7 \uB458\uB808 2m\uAE4C\uC9C0)."
+    bestFor: "\uB2E8\uB2E8\uD55C \uC801 \uD558\uB098\uB97C \uC7A1\uC744 \uB54C"
+    illustration: 2
   cooldown: 9
-  behavior: {fileID: 11400000, guid: ac505e8a632b605409e7d8ececdaf3ea, type: 2}
+  damageIsAtkPercent: 1
+  behavior: {fileID: 11400000, guid: deaa2da0f462f3546bd0af834bb965f4, type: 2}

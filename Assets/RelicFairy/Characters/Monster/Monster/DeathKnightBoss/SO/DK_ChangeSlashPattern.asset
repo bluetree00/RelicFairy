@@ -21,12 +21,16 @@ MonoBehaviour:
   playerStatusEffect: {fileID: 0}
   patternTag: changeslash
   breakOverride: -1
+  followUp: {fileID: 11400000, guid: c8ad4bda6ef5481439ca3147e900a1ff, type: 2}
+  followUpLateOnly: 0
+  followUpCooldown: 10
   whiteTilePrefab: {fileID: 1700000001, guid: 36c704cc48b1a834ba1cff41dbe566e4, type: 3}
   blackTilePrefab: {fileID: 1800000001, guid: 85eb3de68405a0b4f989b56efc491cda, type: 3}
   impactVfxPrefab: {fileID: 1644958980890870, guid: d0ebac18aae7a7349a6feb3ac42cbccd,
     type: 3}
   swingVfxPrefab: {fileID: 1105761162065845526, guid: 28668731d069e9444b9b61a080a17947,
     type: 3}
+  flipVfxPrefab: {fileID: 1586059801500780, guid: ac8484e80858b3c48925e94eb1014dc4, type: 3}
   warningDuration: 0.4
   hitTime: 1.2
   hitDuration: 0.4

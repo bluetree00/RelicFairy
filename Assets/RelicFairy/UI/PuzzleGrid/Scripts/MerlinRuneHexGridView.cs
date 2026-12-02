@@ -18,9 +18,33 @@ using UnityEngine.UI;
 public sealed class MerlinRuneHexGridView : MonoBehaviour
 {
     // ── Constants ──
-    private const float CELL_SIZE = 50f;
-    private const float CELL_GAP  = 4f;
-    private const float CELL_STEP = CELL_SIZE + CELL_GAP;   // 54f — GridManager.GetGap() 기준값
+    // 판은 13열 × 12행이고 CenterPanel(화면 20%~75% = 1052×1010)에 그려진다.
+    // 셀 50일 때 판이 698×648에 그쳐 중앙의 절반 이상이 빈 채로 남았다 —
+    // 화면에서 가장 중요한 요소가 가장 작게 보이는 상태였다.
+    // 폭 (13-1)*STEP+CELL ≤ 1028, 높이 12*STEP ≤ 986을 만족하는 최대치가 72다(→ 1008×936).
+    // Shape는 GridManager.GetGap()=CELL_STEP, 시각 크기는 squareVisualSize=CELL_SIZE를
+    // 따라오므로 이 두 상수만 바꾸면 드래그 조각까지 함께 커진다.
+    // 존맵은 12행 × 최대 13열이다. 셀 크기는 <b>판이 들어갈 자리(CenterPanel)</b>가 정한다 —
+    // 1920×1080에서 자리는 1013×836이라 세로가 좁은 쪽이다. 72+6=78이던 시절 판은 12×78=936으로
+    // 자리보다 100px 커서 위아래 줄이 잘려 나갔다(2026-09-10 런 상태 실측에서 드러남).
+    // 63+5=68 → 12×68=816으로 세로가 20px 여유를 두고 들어간다. 가로는 13×68=884로 넉넉하다.
+    private const float CELL_SIZE = 63f;
+    private const float CELL_GAP  = 5f;
+    private const float CELL_STEP = CELL_SIZE + CELL_GAP;   // 68f — GridManager.GetGap() 기준값
+
+    // 판 외곽선(09-29) — 칸 모양을 따라 바깥 한 줄. 칸 가장자리에서 반 간격 + pad만큼 떨어진다.
+    // 실측(09-29): 빛 12px · 0.16이면 칸과 선 사이가 금빛 띠로 차 두꺼운 액자로 읽혔다 — 선 한 줄이 주인공, 빛은 옅게.
+    private const float OutlinePad   = 4f;
+    // 톤 v2(10-08): 1px 금선 한 줄 — 2px 선 + 6px 빛이 두 줄 액자로 읽혔다.
+    private static readonly float OutlineWidth = UI_GridPanel.ThinGrid ? 1f : 2f;
+    private static readonly float OutlineGlowW = UI_GridPanel.ThinGrid ? 0f : 6f;
+    private static readonly float OutlineGlowA = UI_GridPanel.ThinGrid ? 0f : 0.10f;
+    private static readonly Color OutlineColor = UI_GridPanel.ThinGrid ? UITheme.Thin.WithA(UITheme.Thin.Gold, 0.55f)
+                                                                       : new Color(0.93f, 0.85f, 0.64f, 0.85f);
+
+    /// <summary>판의 칸 간격(px). 브릿지가 존 자산을 만들 때 같은 값을 써야 한다 —
+    /// 예전엔 브릿지가 54를 따로 들고 있어 뷰(78)와 어긋난 채 굳어 있었다.</summary>
+    public const float CellStep = CELL_STEP;
 
     // 한 면만 붙어도 배치 허용: 점유 셀로부터 이 거리 내의 빈 셀을 isPlaceable=true로 표시
     // 값 = 최대 블록 선형 길이(5셀) → 5셀짜리 블록도 한 끝만 닿으면 배치 가능
@@ -33,17 +57,40 @@ public sealed class MerlinRuneHexGridView : MonoBehaviour
     private const float HIGHLIGHT_ALPHA = 1.0f;
     private const float NORMAL_ALPHA    = 0.75f;
 
+    // 빈 칸 = 문양 없는 코드 타일(10-11 v2, 리서치 B §3 P1) — 바탕 존 색 ×0.30 · 알파 0.35 + 1px 테 ×0.45 · 0.5.
+    // 놓인 칸 · 「놓을 수 있음」 힌트 칸 · 드래그 미리보기는 타일 그림 그대로다. 색과 문양은 채워진 칸에만 싣는다(배낭 게임 · Last Epoch).
+    private const float EmptyFillMul = 0.30f, EmptyFillA = 0.35f;
+    private const float EmptyLineMul = 0.45f, EmptyLineA = 0.50f;
+    private const float EmptyFaceRadius = 3f;
+    private const float HintFillMul = 0.75f, HintFillA = 0.55f;   // 10-30 놓을 칸 — 빈 칸보다 바탕 2.5배 · 테 2배 밝게(문양 없이)
+    private const float HintLineMul = 1.10f, HintLineA = 0.95f;
+
     // ── Private fields ──
     private readonly List<GameObject>              _cellObjects       = new();
     private readonly Dictionary<Vector2Int, Image> _cellImages        = new();
     private readonly Dictionary<Vector2Int, Image> _cellFlashImages   = new();
+    private readonly Dictionary<Vector2Int, Image> _cellGlowImages    = new();   // 배치 유도 맥박(고른 룬의 속성 존)
+    private readonly Dictionary<Vector2Int, Image> _cellPreviewImages = new();   // 드래그 미리보기 — 타일 위
     private readonly Dictionary<Vector2Int, Image> _cellBorderImages  = new();   // 점유 셀 상시 테두리
+    private readonly Dictionary<Vector2Int, Image> _cellEmptyFaces    = new();   // 빈 칸 코드 타일(바탕 · 자식 1px 테)
+    private readonly Dictionary<Vector2Int, Image> _cellInnerImages   = new();   // 타일 위 흰 겹판(0.08) — 빈 칸에선 끈다
+    // 조각(룬 하나) 외곽선은 조각이 스스로 그린다(Shape → RunePieceOutline, 10-18). 예전엔 여기서 칸마다 4변을 칸 안쪽에 그었는데
+    // 위에 얹힌 블록 그림에 거의 다 가려, 같은 속성 룬이 붙으면 어디까지가 한 룬인지 안 보였다(10-18 사진 02).
     private readonly Dictionary<Vector2Int, Color>  _cellBaseColors    = new();
     private readonly HashSet<Vector2Int>             _occupiedPositions = new();
     private readonly Dictionary<Vector2Int, char>    _cellZones         = new();
 
     // 배치할 룬의 속성 힌트(매칭 존 강조용). '\0' = 힌트 없음.
     private char _hintElementCode = '\0';
+    private bool _hintNoCenter;   // 그 룬이 중앙에 못 놓이면(레전드리·존핵) 중앙을 밝히지 않는다
+
+    // 배치 유도 맥박 — 고른 룬이 놓일 속성 존 칸이 은은하게 숨 쉰다(흰 겹판 알파).
+    // 10-11 v2 상한 0.20 → 0.12 — 맥박 정점에서 빈 칸이 놓인 룬보다 밝아져 놓은 룬이 묻혔다.
+    private const float GlowMin   = 0.04f;
+    private const float GlowMax   = 0.12f;
+    private const float GlowSpeed = 3.2f;
+    private readonly List<Image> _pulseImages = new();
+    private CancellationTokenSource _pulseCts;
 
     /// <summary>한 존에 존핵이 겹쳤을 때 허용하는 최대 합산 증폭(%). 폭주 방지 상한.</summary>
     private const float MaxZoneAmpBonus = 60f;
@@ -56,6 +103,8 @@ public sealed class MerlinRuneHexGridView : MonoBehaviour
 
     // 존별 그리드 타일(디자이너 제공, 6속성 + 선택 중앙). 있으면 셀에 타일을 찍고 색 대신 명암만 틴트.
     private Dictionary<char, Sprite> _tileByCode;
+
+    private void OnDisable() => StopPulse();
 
     // ── Public API ──
 
@@ -171,7 +220,30 @@ public sealed class MerlinRuneHexGridView : MonoBehaviour
         }
 
         hexGrid.InitFromPrebuiltSquares(_runtimeGridAsset, squares);
+        BuildBoardOutline(globalStartX, startY);
         _isBuilt = true;
+    }
+
+    /// <summary>
+    /// 판 테두리 — 판 뒤 어두운 바탕을 걷고 자연 배경 위에 판을 놓으면서, 「판이 놓여 있다」는 경계를 얇은 선 하나로 준다
+    /// (09-29 사용자). 칸 뒤(첫 자식)에 둬 칸 강조 · 미리보기를 가리지 않는다. ClearGrid가 칸과 함께 지운다.
+    /// </summary>
+    private void BuildBoardOutline(float startX, float startY)
+    {
+        var go = new GameObject("BoardOutline", typeof(RectTransform));
+        go.transform.SetParent(transform, false);
+        go.transform.SetAsFirstSibling();
+        var rt = (RectTransform)go.transform;
+        rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 0.5f);
+        rt.sizeDelta = Vector2.zero;
+        rt.anchoredPosition = Vector2.zero;
+        var line = go.AddComponent<UIRectilinearOutline>();
+        line.raycastTarget = false;   // 테두리가 칸 드롭을 먹으면 배치가 막힌다
+        line.color = OutlineColor;
+        float half = CELL_STEP * 0.5f;
+        line.Build(_cellImages.Keys, (lx, ly) => new Vector2(startX - half + lx * CELL_STEP, startY + half - ly * CELL_STEP),
+                   OutlinePad, OutlineWidth, OutlineGlowW, OutlineGlowA);
+        _cellObjects.Add(go);
     }
 
     /// <summary>
@@ -187,11 +259,11 @@ public sealed class MerlinRuneHexGridView : MonoBehaviour
             if (!_cellImages.TryGetValue(pos, out var img)) continue;
             if (!_cellBaseColors.TryGetValue(pos, out var bc)) continue;
             if (highlight)
-                img.color = NormalColor(bc);
+                PaintTile(pos, img, NormalColor(bc));
             else
             {
-                bool occupied = _occupiedPositions.Contains(pos);
-                img.color = occupied ? OccupiedColor(bc) : EmptyColor(bc);
+                if (_occupiedPositions.Contains(pos)) PaintTile(pos, img, OccupiedColor(bc));
+                else                                  PaintEmpty(pos, img, bc);
             }
         }
     }
@@ -248,44 +320,95 @@ public sealed class MerlinRuneHexGridView : MonoBehaviour
         bool   hintOn    = _hintElementCode != '\0';
         string hintZone  = hintOn ? ElementDef.CodeToId(_hintElementCode) : null;
 
+        _pulseImages.Clear();
         foreach (var kvp in _cellImages)
         {
             if (!_cellBaseColors.TryGetValue(kvp.Key, out var bc)) continue;
+            _cellGlowImages.TryGetValue(kvp.Key, out var glow);
 
-            if (_occupiedPositions.Contains(kvp.Key)) { kvp.Value.color = OccupiedColor(bc); continue; }
+            bool pulse = false;
+            if (_occupiedPositions.Contains(kvp.Key)) PaintTile(kvp.Key, kvp.Value, OccupiedColor(bc));
+            else
+            {
+                _cellZones.TryGetValue(kvp.Key, out var zc);
+                bool canPlace = placeable.Contains(kvp.Key) && RuneZoneRule.Accepts(zc, hintZone, _hintNoCenter);
+                bool match    = hintOn && zc == _hintElementCode;
 
-            _cellZones.TryGetValue(kvp.Key, out var zc);
-            bool canPlace = placeable.Contains(kvp.Key) && RuneZoneRule.Accepts(zc, hintZone);
-            bool match    = hintOn && zc == _hintElementCode;
+                // 10-30 사용자 「룬을 빼곡히 넣으면 어떤 모양들이 들어간지 전혀 알기 힘들다」 — 예전엔 놓을 칸을 타일 그림(속성 문양이 구워져 있다)으로 밝혀
+                // 빈 칸이 흐린 룬처럼 보였다. 이제 빈 칸 틀(코드 타일) 그대로 속성 색만 밝힌다 — 문양은 놓인 룬에만.
+                if (canPlace && match)       { PaintHint(kvp.Key, kvp.Value, bc, true); pulse = true; }   // 매칭 속성칸 — 강조 + 맥박
+                else if (canPlace && hintOn) PaintHint(kvp.Key, kvp.Value, bc, false);   // 중앙(중립 허브) — 한 단계 낮춤
+                // 놓을 룬이 없을 때(보관함이 빔)의 빈 칸도 빈 칸 색 — 예전엔 판 전체가 「놓을 수 있음」 밝기(×1.05 · 0.85)라
+                // 룬 0개인 판이 차 있는 것처럼 보였다(10-11 v2, 리서치 B §3). 놓을 룬이 있으면 힌트가 늘 켜져 있어 안내는 그대로다.
+                else                         PaintEmpty(kvp.Key, kvp.Value, bc);
+            }
 
-            if (canPlace && match)      kvp.Value.color = MatchHighlightColor(bc);   // 매칭 속성칸 — 강조
-            else if (canPlace)          kvp.Value.color = hintOn ? DimPlaceable(bc)   // 중앙(중립 허브) — 한 단계 낮춤
-                                                                 : PlaceableColor(bc);
-            else                        kvp.Value.color = EmptyColor(bc);
+            if (glow == null) continue;
+            if (pulse) _pulseImages.Add(glow);
+            else if (glow.color.a > 0f) glow.color = Color.clear;
         }
 
         RefreshOccupiedBorders();
+        UpdatePulse();
     }
 
-    /// <summary>점유 셀에 상시 금테를 켜고, 빈 셀은 끈다. 색 갱신과 항상 같이 돈다.</summary>
+    /// <summary>
+    /// 고른 룬이 놓일 칸을 숨 쉬게 한다 — 밝기 한 단계 차이만으로는 "어디 놓는지"가 잘 안 읽혔다(09-27).
+    /// 대상 목록(<see cref="_pulseImages"/>)만 바뀌면 도는 루프는 그대로 두고, 목록이 비면 멈춘다.
+    /// </summary>
+    private void UpdatePulse()
+    {
+        if (_pulseImages.Count == 0) { StopPulse(); return; }
+        if (_pulseCts != null || !isActiveAndEnabled) return;
+        _pulseCts = CancellationTokenSource.CreateLinkedTokenSource(this.GetCancellationTokenOnDestroy());
+        PulseLoopAsync(_pulseCts.Token).Forget();
+    }
+
+    private void StopPulse()
+    {
+        _pulseCts?.Cancel();
+        _pulseCts?.Dispose();
+        _pulseCts = null;
+        foreach (var kv in _cellGlowImages)
+            if (kv.Value != null && kv.Value.color.a > 0f) kv.Value.color = Color.clear;
+    }
+
+    private async UniTaskVoid PulseLoopAsync(CancellationToken ct)
+    {
+        try
+        {
+            while (true)
+            {
+                float a = GlowMin + (GlowMax - GlowMin) * (0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * GlowSpeed));
+                var c = new Color(1f, 1f, 1f, a);
+                for (int i = 0; i < _pulseImages.Count; i++)
+                    if (_pulseImages[i] != null) _pulseImages[i].color = c;
+                await UniTask.Yield(PlayerLoopTiming.Update, ct);
+            }
+        }
+        catch (System.OperationCanceledException) { }
+    }
+
+    /// <summary>예전의 칸 단위 링(점유 금테)을 꺼 둔다. 조각 외곽선은 조각이 그린다(RunePieceOutline, 10-18).</summary>
     private void RefreshOccupiedBorders()
     {
+        // 예전의 칸 단위 링은 쓰지 않는다(조각 구분이 안 된다) — 항상 꺼 둔다.
         foreach (var kvp in _cellBorderImages)
         {
-            bool occupied = _occupiedPositions.Contains(kvp.Key);
             var frame = kvp.Value;
             if (frame == null) continue;
-
-            frame.color = occupied ? new Color(1f, 0.86f, 0.42f, 0.95f) : Color.clear;
+            if (frame.color != Color.clear) frame.color = Color.clear;
             var hole = frame.transform.childCount > 0 ? frame.transform.GetChild(0).gameObject : null;
-            if (hole != null && hole.activeSelf != occupied) hole.SetActive(occupied);
+            if (hole != null && hole.activeSelf) hole.SetActive(false);
         }
     }
 
     /// <summary>배치할 룬의 속성 힌트를 설정하고 판을 갱신한다. null/빈값이면 힌트 해제.</summary>
-    public void SetPlacementElementHint(string elementId)
+    /// <param name="noCenter">그 룬이 중앙에 못 놓이는가(<see cref="RuneZoneRule.NoCenter"/>) — 예전엔 전설 룬을 골라도 중앙이 밝았다.</param>
+    public void SetPlacementElementHint(string elementId, bool noCenter = false)
     {
         _hintElementCode = string.IsNullOrEmpty(elementId) ? '\0' : ElementDef.IdToCode(elementId);
+        _hintNoCenter    = noCenter && _hintElementCode != '\0';
         UpdateAdjacencyConstraints();
     }
 
@@ -298,43 +421,6 @@ public sealed class MerlinRuneHexGridView : MonoBehaviour
         if (!_cellZones.ContainsKey(n)) return;
         if (reachable.Add(n))
             frontier.Enqueue((n, depth + 1));
-    }
-
-    /// <summary>
-    /// 주어진 모양(셀 오프셋)을 판 어딘가에 놓을 수 있는지 조회한다. <b>읽기 전용 · 부작용 없음.</b>
-    /// <para>
-    /// GridSquare가 아니라 <see cref="_occupiedPositions"/>·<see cref="_cellZones"/>만 보므로
-    /// 패널이 SetActive(false)여도 동작한다(선택 팝업이 배치 화면 밖에서 판정해야 하기 때문).
-    /// 판정 규칙은 <see cref="UpdateAdjacencyConstraints"/> + GridManager.TryPlaceShape과 동일하다:
-    /// 모든 셀이 판 위에 있고, 비어 있고, (판에 뭔가 있다면) 전부 인접 도달 범위 안이어야 한다.
-    /// </para>
-    /// 회전은 미지원이므로 주어진 방향 그대로만 검사한다.
-    /// <paramref name="elementId"/>를 주면 속성 배치 제약(<see cref="RuneZoneRule"/>)까지 함께 본다 —
-    /// 이게 없으면 "놓을 자리 있음"으로 표시된 룬이 막상 판에서는 어디에도 안 들어간다.
-    /// </summary>
-    public bool CanPlaceAnywhere(IReadOnlyList<Vector2Int> offsets, string elementId = null)
-    {
-        if (offsets == null || offsets.Count == 0) return false;
-        // 판이 아직 빌드된 적 없으면(첫 룬 획득 등) 판정 불가 → 막지 않는다(permissive).
-        // 배치 화면을 한 번도 연 적 없을 때 모든 카드가 '놓을 자리 없음'으로 뜨던 첫 사용 버그 방지.
-        if (_cellZones.Count == 0) return true;
-
-        var placeable = BuildPlaceableSet();
-        if (placeable.Count == 0) return false;
-
-        foreach (var anchor in _cellZones.Keys)
-        {
-            bool fits = true;
-            for (int i = 0; i < offsets.Count; i++)
-            {
-                var cell = anchor + offsets[i];
-                if (!placeable.Contains(cell)) { fits = false; break; }
-                if (!_cellZones.TryGetValue(cell, out var zc) || !RuneZoneRule.Accepts(zc, elementId))
-                { fits = false; break; }
-            }
-            if (fits) return true;
-        }
-        return false;
     }
 
     /// <summary>배치 가능한(판 위 · 비어 있음 · 인접 조건 충족) 셀 집합. UpdateAdjacencyConstraints의 순수 함수 버전.</summary>
@@ -544,7 +630,7 @@ public sealed class MerlinRuneHexGridView : MonoBehaviour
         {
             _occupiedPositions.Remove(pos);
             if (_cellImages.TryGetValue(pos, out var img) && _cellBaseColors.TryGetValue(pos, out var bc))
-                img.color = EmptyColor(bc);
+                PaintEmpty(pos, img, bc);
             // 금테는 점유 해제와 동시에 즉시 끈다(RefreshOccupiedBorders를 기다리지 않게).
             if (_cellBorderImages.TryGetValue(pos, out var frame) && frame != null)
             {
@@ -639,7 +725,7 @@ public sealed class MerlinRuneHexGridView : MonoBehaviour
     {
         foreach (var pos in _occupiedPositions)
             if (_cellImages.TryGetValue(pos, out var img) && _cellBaseColors.TryGetValue(pos, out var bc))
-                img.color = EmptyColor(bc);
+                PaintEmpty(pos, img, bc);
         _occupiedPositions.Clear();
         MerlinRuneBridge.Instance?.OnZoneCellsUpdated(new Dictionary<string, int>());
         MerlinRuneBridge.Instance?.OnZoneAmplifiersUpdated(null);
@@ -662,8 +748,11 @@ public sealed class MerlinRuneHexGridView : MonoBehaviour
         // 타일이 있으면 색은 타일이 소유 → 베이스를 흰색으로 두고 명암(empty/occupied)만 틴트.
         var baseColor     = tile != null ? Color.white : zoneColor;
         if (tile != null) img.sprite = tile;
-        img.color         = EmptyColor(baseColor);
         img.raycastTarget = false;
+
+        // 빈 칸 얼굴(10-11 v2) — 문양 없는 코드 타일. 타일보다 위 · 다른 겹판(테 · 번쩍임 · 맥박 · 미리보기)보다 아래(첫 자식).
+        // 색은 타일 유무와 상관없이 존 색에서 뽑는다(타일이 있으면 baseColor가 흰색이라 존 색을 잃는다).
+        var emptyFace = MakeEmptyFace(cellGO.transform, zoneColor);
 
         // 약간의 둥글기를 위해 배경 위에 내부 하이라이트 추가
         var innerGO = new GameObject("Inner", typeof(RectTransform));
@@ -716,11 +805,118 @@ public sealed class MerlinRuneHexGridView : MonoBehaviour
         flashImg.color         = new Color(1f, 1f, 1f, 0f);
         flashImg.raycastTarget = false;
 
+        // 배치 유도 맥박 겹판 · 드래그 미리보기 겹판 — 둘 다 타일 <b>위</b>. 미리보기는 예전엔 판정 칸(GridSquare) 쪽 이미지였는데,
+        // 판정 칸 레이어가 타일보다 먼저 만들어져 타일(알파 0.55~1) 밑에 깔려 거의 안 보였다(09-27).
+        _cellGlowImages[gridPos] = MakeOverlay(cellGO.transform, "Glow");
+        var previewImg = MakeOverlay(cellGO.transform, "Preview");
+        previewImg.enabled = false;
+        _cellPreviewImages[gridPos] = previewImg;
+
         _cellObjects.Add(cellGO);
         _cellImages[gridPos]      = img;
         _cellFlashImages[gridPos] = flashImg;
         _cellBaseColors[gridPos]  = baseColor;
         _cellZones[gridPos]       = zoneCode;
+        _cellEmptyFaces[gridPos]  = emptyFace;
+        _cellInnerImages[gridPos] = innerImg;
+        PaintEmpty(gridPos, img, baseColor);   // 처음엔 빈 칸
+    }
+
+    private static Image MakeOverlay(Transform cell, string name)
+    {
+        var go = new GameObject(name, typeof(RectTransform));
+        go.transform.SetParent(cell, false);
+        var rt = (RectTransform)go.transform;
+        rt.anchorMin = Vector2.zero; rt.anchorMax = Vector2.one; rt.sizeDelta = Vector2.zero;
+        var img = go.AddComponent<Image>();
+        img.color         = Color.clear;
+        img.raycastTarget = false;
+        return img;
+    }
+
+    /// <summary>
+    /// 빈 칸 코드 타일 — 바탕(존 색 ×0.30 · 0.35, 1px 들임) + 자식 1px 테(×0.45 · 0.5, 칸 가장자리). 꺼진 채로 만든다.
+    /// 스프라이트는 칠할 때 붙인다(<see cref="EnsureEmptyFaceSprites"/>) — 코드로 구운 스프라이트는 직렬화되지 않는다.
+    /// </summary>
+    private static Image MakeEmptyFace(Transform cell, Color zone)
+    {
+        var fill = MakeOverlay(cell, "EmptyFace");
+        fill.color = new Color(zone.r * EmptyFillMul, zone.g * EmptyFillMul, zone.b * EmptyFillMul, EmptyFillA);
+        fill.rectTransform.offsetMin = Vector2.one;
+        fill.rectTransform.offsetMax = -Vector2.one;
+
+        var line = MakeOverlay(fill.transform, "Line");
+        line.color = new Color(zone.r * EmptyLineMul, zone.g * EmptyLineMul, zone.b * EmptyLineMul, EmptyLineA);
+        // RoundedOutline은 선을 스프라이트 가장자리에서 4px 안쪽에 긋는다 — 바탕 들임 1 + 4만큼 벌려 선을 칸 가장자리에 맞춘다.
+        line.rectTransform.offsetMin = -Vector2.one * 5f;
+        line.rectTransform.offsetMax =  Vector2.one * 5f;
+
+        fill.gameObject.SetActive(false);
+        return fill;
+    }
+
+    private static void EnsureEmptyFaceSprites(Image fill)
+    {
+        if (fill.sprite != null) return;
+        fill.sprite = UIProceduralSprites.RoundedRect(radius: EmptyFaceRadius, feather: 1f);
+        fill.type   = Image.Type.Sliced;
+        if (fill.transform.childCount > 0 && fill.transform.GetChild(0).TryGetComponent<Image>(out var line))
+        {
+            line.sprite = UIProceduralSprites.RoundedOutline(radius: EmptyFaceRadius, stroke: 1f);
+            line.type   = Image.Type.Sliced;
+        }
+    }
+
+    /// <summary>
+    /// 빈 칸을 칠한다 — 타일 그림(속성 테 · 문양이 구워져 있다)과 흰 겹판(Inner 0.08)을 끄고 코드 타일만 켠다(10-11 v2).
+    /// 겹판이 빈 칸을 밝히던 몫이 가장 컸다 — 선형 색공간이라 알파 0.08 흰색이 어두운 바탕(≈25)을 ≈80까지 올렸다(10-11 실측 83).
+    /// 코드 타일이 없는 칸(만들기 전)은 예전처럼 타일 명암으로 칠한다.
+    /// </summary>
+    private void PaintEmpty(Vector2Int pos, Image img, Color bc)
+    {
+        if (!_cellEmptyFaces.TryGetValue(pos, out var face) || face == null) { img.color = EmptyColor(bc); return; }
+        img.color = Color.clear;
+        SetEmptyLook(pos, face, true);
+        TintEmptyFace(face, ZoneTint(pos, bc), EmptyFillMul, EmptyFillA, EmptyLineMul, EmptyLineA);   // 힌트가 밝힌 색을 되돌린다
+    }
+
+    /// <summary>
+    /// 고른 룬이 놓일 수 있는 칸(10-30) — 빈 칸 틀을 켠 채 속성 색을 밝힌다(매칭 = 바탕 · 테 모두 밝게, 중앙 = 한 단계 낮게).
+    /// 룬 문양이 없어 「이미 놓인 룬」과 헷갈리지 않는다. 코드 타일이 없는 칸은 예전처럼 타일 명암.
+    /// </summary>
+    private void PaintHint(Vector2Int pos, Image img, Color bc, bool match)
+    {
+        if (!_cellEmptyFaces.TryGetValue(pos, out var face) || face == null) { img.color = match ? MatchHighlightColor(bc) : DimPlaceable(bc); return; }
+        img.color = Color.clear;
+        SetEmptyLook(pos, face, true);
+        var zone = ZoneTint(pos, bc);
+        if (match) TintEmptyFace(face, zone, HintFillMul, HintFillA, HintLineMul, HintLineA);
+        else       TintEmptyFace(face, zone, EmptyFillMul * 1.6f, EmptyFillA, EmptyLineMul * 1.3f, EmptyLineA);
+    }
+
+    /// <summary>빈 칸 틀 색의 기준 — 존 색(코드 타일을 만들 때와 같다). 타일 그림이 있는 칸은 기본색이 흰색이라 그것을 쓰면 회색이 됐다.</summary>
+    private Color ZoneTint(Vector2Int pos, Color fallback)
+        => _cellZones.TryGetValue(pos, out var zc) ? GetZoneColor(zc) : fallback;
+
+    private static void TintEmptyFace(Image fill, Color zone, float fillMul, float fillA, float lineMul, float lineA)
+    {
+        fill.color = new Color(Mathf.Min(1f, zone.r * fillMul), Mathf.Min(1f, zone.g * fillMul), Mathf.Min(1f, zone.b * fillMul), fillA);
+        if (fill.transform.childCount > 0 && fill.transform.GetChild(0).TryGetComponent<Image>(out var line))
+            line.color = new Color(Mathf.Min(1f, zone.r * lineMul), Mathf.Min(1f, zone.g * lineMul), Mathf.Min(1f, zone.b * lineMul), lineA);
+    }
+
+    /// <summary>빈 칸이 아닌 칸(놓인 칸 · 힌트 칸 · 드래그 미리보기)을 칠한다 — 타일 그림 그대로, 코드 타일은 끈다.</summary>
+    private void PaintTile(Vector2Int pos, Image img, Color c)
+    {
+        img.color = c;
+        if (_cellEmptyFaces.TryGetValue(pos, out var face) && face != null) SetEmptyLook(pos, face, false);
+    }
+
+    private void SetEmptyLook(Vector2Int pos, Image face, bool empty)
+    {
+        if (empty) EnsureEmptyFaceSprites(face);
+        if (face.gameObject.activeSelf != empty) face.gameObject.SetActive(empty);
+        if (_cellInnerImages.TryGetValue(pos, out var inner) && inner != null && inner.enabled == empty) inner.enabled = !empty;
     }
 
     private void CreateGridSquare(Vector2Int gridPos, float posX, float posY,
@@ -754,7 +950,7 @@ public sealed class MerlinRuneHexGridView : MonoBehaviour
         clickImg.raycastTarget = true;
 
         var sq = sqGO.AddComponent<GridSquare>();
-        sq.hoverImage = hoverImg;
+        sq.hoverImage = _cellPreviewImages.TryGetValue(gridPos, out var preview) ? preview : hoverImg;   // 타일 위 겹판
         sq.zoneCode   = zoneCode;     // 속성 배치 제약(RuneZoneRule) 판정 근거
         sq.Init(hexRow, col, true);   // 존맵의 모든 셀은 배치 가능
 
@@ -774,7 +970,13 @@ public sealed class MerlinRuneHexGridView : MonoBehaviour
         _cellObjects.Clear();
         _cellImages.Clear();
         _cellFlashImages.Clear();
+        StopPulse();
+        _pulseImages.Clear();
+        _cellGlowImages.Clear();
+        _cellPreviewImages.Clear();
         _cellBorderImages.Clear();
+        _cellEmptyFaces.Clear();
+        _cellInnerImages.Clear();
         _cellBaseColors.Clear();
         _occupiedPositions.Clear();
         _cellZones.Clear();
@@ -809,13 +1011,10 @@ public sealed class MerlinRuneHexGridView : MonoBehaviour
     private static Color OccupiedColor(Color c) =>
         new(Mathf.Min(1f, c.r * 1.45f), Mathf.Min(1f, c.g * 1.45f), Mathf.Min(1f, c.b * 1.45f), HIGHLIGHT_ALPHA);
 
-    // 비어 있음: 어둡고 반투명
+    // 비어 있음: 어둡고 흐리게 — 10-11 v2 ×0.55 · 0.55 → ×0.30 · 0.35(리서치 B §3 P1 · 배낭 게임 · Last Epoch처럼 색은 채워진 것에만).
+    // 코드 타일(EmptyFace)이 생긴 뒤로는 그것이 빈 칸을 그린다 — 이 색은 코드 타일이 없는 칸의 예비다(PaintEmpty).
     private static Color EmptyColor(Color c) =>
-        new(c.r * 0.55f, c.g * 0.55f, c.b * 0.55f, 0.55f);
-
-    // 배치 가능(빈 셀): 어두움(Empty)과 점유(Occupied) 사이 — "여기 놓을 수 있다"를 밝기로 안내
-    private static Color PlaceableColor(Color c) =>
-        new(Mathf.Min(1f, c.r * 1.05f), Mathf.Min(1f, c.g * 1.05f), Mathf.Min(1f, c.b * 1.05f), 0.85f);
+        new(c.r * 0.30f, c.g * 0.30f, c.b * 0.30f, 0.35f);
 
     // 매칭 속성칸 강조: 존 색을 강하게 + 높은 알파(배치 유도 하이라이트)
     private static Color MatchHighlightColor(Color c) =>
@@ -853,7 +1052,7 @@ public sealed class MerlinRuneHexGridView : MonoBehaviour
         {
             _occupiedPositions.Add(pos);
             if (_cellImages.TryGetValue(pos, out var img) && _cellBaseColors.TryGetValue(pos, out var bc))
-                img.color = OccupiedColor(bc);
+                PaintTile(pos, img, OccupiedColor(bc));
         }
 
         // Bridge에 클러스터 업데이트 알림 (시너지 패널 즉시 갱신)
@@ -869,9 +1068,21 @@ public sealed class MerlinRuneHexGridView : MonoBehaviour
         const float CONN_A   = 0.50f;
         const float CONN_DELAY = 0.12f; // 연결 펄스 시작 지연 비율
 
+        // 놓인 칸의 원래 크기를 기억한다(연출 중 잠깐 키웠다 되돌린다).
+        var popTargets = new List<RectTransform>(positions.Count);
+        foreach (var pos in positions)
+            if (_cellImages.TryGetValue(pos, out var ci) && ci != null)
+                popTargets.Add(ci.rectTransform);
+
         for (int i = 0; i <= STEPS; i++)
         {
             float t = i / (float)STEPS;
+
+            // 칸이 <b>살짝 튀어올랐다 가라앉는다</b> — 플래시만으로는 "놓였다"가 약해서
+            // 어디에 놓았는지 눈이 못 따라갔다(2026-09-14 지적). 1.0 → 1.12 → 1.0.
+            float pop = 1f + 0.12f * Mathf.Sin(Mathf.Clamp01(t / 0.55f) * Mathf.PI);
+            for (int k = 0; k < popTargets.Count; k++)
+                if (popTargets[k] != null) popTargets[k].localScale = Vector3.one * pop;
 
             // 신규 셀: 흰색 플래시
             float a = t < RAMP_T
@@ -897,6 +1108,9 @@ public sealed class MerlinRuneHexGridView : MonoBehaviour
             try { await UniTask.Delay((int)(TOTAL_MS / STEPS), ignoreTimeScale: true, cancellationToken: ct); }
             catch (System.OperationCanceledException) { return; }
         }
+
+        for (int k = 0; k < popTargets.Count; k++)
+            if (popTargets[k] != null) popTargets[k].localScale = Vector3.one;
 
         foreach (var pos in positions)
             if (_cellFlashImages.TryGetValue(pos, out var flash))

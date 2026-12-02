@@ -12,7 +12,13 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 027b38215b45a3a419b771ed55a162e2, type: 3}
   m_Name: NamelessAnimation
   m_EditorClassIdentifier: 
-  lightAttackAnimSpeed: 1.2
+  useGuardCharge: 0
+  lightAttackAnimSpeed: 0.77
+  windupSpeedRatio: 0.6
+  maxSwingAttackSpeed: 1.35
+  slashFollowSeconds: 0.15
+  finisherRecoverySeconds: 0.3
+  followSpeedCap: 1.6
   heavyAttackAnimSpeed: 1.7
   defaultComboWindowOpen: 0.25
   defaultComboWindowClose: 0.75
@@ -20,15 +26,380 @@ MonoBehaviour:
   animGroups:
   - groupType: 0
     clipMappings:
-    - baseClipName: Idle_Wait_B
+    - baseClipName: GhostSamurai_Common_Idle_Inplace
       addressableKey: APose_Idle
       actionType: 0
-    - baseClipName: Mvm_Walk
-      addressableKey: 'APose_Walk[GhostSamurai_APose_Strafe_Walk_F_Loop_Inplace]'
+      comboIndex: 0
+      isPlunge: 0
+      plungeFallSpeed: 0
+      plungeDescendAt: 0
+      comboWindowOpen: -1
+      comboWindowClose: -1
+      attackEndAt: -1
+      recoveryEndAt: -1
+      attackStepDistance: 0
+      attackStepStartNorm: 0.1
+      attackStepEndNorm: 0.4
+      aimCompleteStepBonus: 0
+      lungeMaxRange: 0
+      moveInputScale: 0
+      useAimAssist: 1
+      aimAssistRadius: 6
+      aimAssistConeHalfAngle: 40
+      aimAssistStrength: 1
+      aimRotationDuration: 0.1
+    - baseClipName: GhostSamurai_Common_StrafeWalkF_Inplace
+      addressableKey: APose_Strafe_Walk_F_Loop
       actionType: 0
-    - baseClipName: Mvm_PowerDash_Front
-      addressableKey: SS_Sprint
+      comboIndex: 0
+      isPlunge: 0
+      plungeFallSpeed: 0
+      plungeDescendAt: 0
+      comboWindowOpen: -1
+      comboWindowClose: -1
+      attackEndAt: -1
+      recoveryEndAt: -1
+      attackStepDistance: 0
+      attackStepStartNorm: 0.1
+      attackStepEndNorm: 0.4
+      aimCompleteStepBonus: 0
+      lungeMaxRange: 0
+      moveInputScale: 0
+      useAimAssist: 1
+      aimAssistRadius: 6
+      aimAssistConeHalfAngle: 40
+      aimAssistStrength: 1
+      aimRotationDuration: 0.1
+    - baseClipName: GhostSamurai_Common_StrafeWalkFL_Inplace
+      addressableKey: APose_Strafe_Walk_FL
       actionType: 0
+      comboIndex: 0
+      isPlunge: 0
+      plungeFallSpeed: 0
+      plungeDescendAt: 0
+      comboWindowOpen: -1
+      comboWindowClose: -1
+      attackEndAt: -1
+      recoveryEndAt: -1
+      attackStepDistance: 0
+      attackStepStartNorm: 0.1
+      attackStepEndNorm: 0.4
+      aimCompleteStepBonus: 0
+      lungeMaxRange: 0
+      moveInputScale: 0
+      useAimAssist: 1
+      aimAssistRadius: 6
+      aimAssistConeHalfAngle: 40
+      aimAssistStrength: 1
+      aimRotationDuration: 0.1
+    - baseClipName: GhostSamurai_Common_StrafeWalkFR_Inplace
+      addressableKey: APose_Strafe_Walk_FR
+      actionType: 0
+      comboIndex: 0
+      isPlunge: 0
+      plungeFallSpeed: 0
+      plungeDescendAt: 0
+      comboWindowOpen: -1
+      comboWindowClose: -1
+      attackEndAt: -1
+      recoveryEndAt: -1
+      attackStepDistance: 0
+      attackStepStartNorm: 0.1
+      attackStepEndNorm: 0.4
+      aimCompleteStepBonus: 0
+      lungeMaxRange: 0
+      moveInputScale: 0
+      useAimAssist: 1
+      aimAssistRadius: 6
+      aimAssistConeHalfAngle: 40
+      aimAssistStrength: 1
+      aimRotationDuration: 0.1
+    - baseClipName: GhostSamurai_Common_StrafeWalkL_Inplace
+      addressableKey: APose_Strafe_Walk_L
+      actionType: 0
+      comboIndex: 0
+      isPlunge: 0
+      plungeFallSpeed: 0
+      plungeDescendAt: 0
+      comboWindowOpen: -1
+      comboWindowClose: -1
+      attackEndAt: -1
+      recoveryEndAt: -1
+      attackStepDistance: 0
+      attackStepStartNorm: 0.1
+      attackStepEndNorm: 0.4
+      aimCompleteStepBonus: 0
+      lungeMaxRange: 0
+      moveInputScale: 0
+      useAimAssist: 1
+      aimAssistRadius: 6
+      aimAssistConeHalfAngle: 40
+      aimAssistStrength: 1
+      aimRotationDuration: 0.1
+    - baseClipName: GhostSamurai_Common_StrafeWalkR_Inplace
+      addressableKey: APose_Strafe_Walk_R
+      actionType: 0
+      comboIndex: 0
+      isPlunge: 0
+      plungeFallSpeed: 0
+      plungeDescendAt: 0
+      comboWindowOpen: -1
+      comboWindowClose: -1
+      attackEndAt: -1
+      recoveryEndAt: -1
+      attackStepDistance: 0
+      attackStepStartNorm: 0.1
+      attackStepEndNorm: 0.4
+      aimCompleteStepBonus: 0
+      lungeMaxRange: 0
+      moveInputScale: 0
+      useAimAssist: 1
+      aimAssistRadius: 6
+      aimAssistConeHalfAngle: 40
+      aimAssistStrength: 1
+      aimRotationDuration: 0.1
+    - baseClipName: GhostSamurai_Common_StrafeWalkB_Inplace
+      addressableKey: APose_Strafe_Walk_B
+      actionType: 0
+      comboIndex: 0
+      isPlunge: 0
+      plungeFallSpeed: 0
+      plungeDescendAt: 0
+      comboWindowOpen: -1
+      comboWindowClose: -1
+      attackEndAt: -1
+      recoveryEndAt: -1
+      attackStepDistance: 0
+      attackStepStartNorm: 0.1
+      attackStepEndNorm: 0.4
+      aimCompleteStepBonus: 0
+      lungeMaxRange: 0
+      moveInputScale: 0
+      useAimAssist: 1
+      aimAssistRadius: 6
+      aimAssistConeHalfAngle: 40
+      aimAssistStrength: 1
+      aimRotationDuration: 0.1
+    - baseClipName: GhostSamurai_Common_StrafeWalkBL_Inplace
+      addressableKey: APose_Strafe_Walk_BL
+      actionType: 0
+      comboIndex: 0
+      isPlunge: 0
+      plungeFallSpeed: 0
+      plungeDescendAt: 0
+      comboWindowOpen: -1
+      comboWindowClose: -1
+      attackEndAt: -1
+      recoveryEndAt: -1
+      attackStepDistance: 0
+      attackStepStartNorm: 0.1
+      attackStepEndNorm: 0.4
+      aimCompleteStepBonus: 0
+      lungeMaxRange: 0
+      moveInputScale: 0
+      useAimAssist: 1
+      aimAssistRadius: 6
+      aimAssistConeHalfAngle: 40
+      aimAssistStrength: 1
+      aimRotationDuration: 0.1
+    - baseClipName: GhostSamurai_Common_StrafeWalkBR_Inplace
+      addressableKey: APose_Strafe_Walk_BR
+      actionType: 0
+      comboIndex: 0
+      isPlunge: 0
+      plungeFallSpeed: 0
+      plungeDescendAt: 0
+      comboWindowOpen: -1
+      comboWindowClose: -1
+      attackEndAt: -1
+      recoveryEndAt: -1
+      attackStepDistance: 0
+      attackStepStartNorm: 0.1
+      attackStepEndNorm: 0.4
+      aimCompleteStepBonus: 0
+      lungeMaxRange: 0
+      moveInputScale: 0
+      useAimAssist: 1
+      aimAssistRadius: 6
+      aimAssistConeHalfAngle: 40
+      aimAssistStrength: 1
+      aimRotationDuration: 0.1
+    - baseClipName: GhostSamurai_Common_StrafeRun_F_Inplace
+      addressableKey: APose_Strafe_Run_F_Loop
+      actionType: 0
+      comboIndex: 0
+      isPlunge: 0
+      plungeFallSpeed: 0
+      plungeDescendAt: 0
+      comboWindowOpen: -1
+      comboWindowClose: -1
+      attackEndAt: -1
+      recoveryEndAt: -1
+      attackStepDistance: 0
+      attackStepStartNorm: 0.1
+      attackStepEndNorm: 0.4
+      aimCompleteStepBonus: 0
+      lungeMaxRange: 0
+      moveInputScale: 0
+      useAimAssist: 1
+      aimAssistRadius: 6
+      aimAssistConeHalfAngle: 40
+      aimAssistStrength: 1
+      aimRotationDuration: 0.1
+    - baseClipName: GhostSamurai_Common_StrafeRun_FL_Inplace
+      addressableKey: APose_Strafe_Run_FL
+      actionType: 0
+      comboIndex: 0
+      isPlunge: 0
+      plungeFallSpeed: 0
+      plungeDescendAt: 0
+      comboWindowOpen: -1
+      comboWindowClose: -1
+      attackEndAt: -1
+      recoveryEndAt: -1
+      attackStepDistance: 0
+      attackStepStartNorm: 0.1
+      attackStepEndNorm: 0.4
+      aimCompleteStepBonus: 0
+      lungeMaxRange: 0
+      moveInputScale: 0
+      useAimAssist: 1
+      aimAssistRadius: 6
+      aimAssistConeHalfAngle: 40
+      aimAssistStrength: 1
+      aimRotationDuration: 0.1
+    - baseClipName: GhostSamurai_Common_StrafeRun_FR_Inplace
+      addressableKey: APose_Strafe_Run_FR
+      actionType: 0
+      comboIndex: 0
+      isPlunge: 0
+      plungeFallSpeed: 0
+      plungeDescendAt: 0
+      comboWindowOpen: -1
+      comboWindowClose: -1
+      attackEndAt: -1
+      recoveryEndAt: -1
+      attackStepDistance: 0
+      attackStepStartNorm: 0.1
+      attackStepEndNorm: 0.4
+      aimCompleteStepBonus: 0
+      lungeMaxRange: 0
+      moveInputScale: 0
+      useAimAssist: 1
+      aimAssistRadius: 6
+      aimAssistConeHalfAngle: 40
+      aimAssistStrength: 1
+      aimRotationDuration: 0.1
+    - baseClipName: GhostSamurai_Common_StrafeRun_L_Inplace
+      addressableKey: APose_Strafe_Run_L
+      actionType: 0
+      comboIndex: 0
+      isPlunge: 0
+      plungeFallSpeed: 0
+      plungeDescendAt: 0
+      comboWindowOpen: -1
+      comboWindowClose: -1
+      attackEndAt: -1
+      recoveryEndAt: -1
+      attackStepDistance: 0
+      attackStepStartNorm: 0.1
+      attackStepEndNorm: 0.4
+      aimCompleteStepBonus: 0
+      lungeMaxRange: 0
+      moveInputScale: 0
+      useAimAssist: 1
+      aimAssistRadius: 6
+      aimAssistConeHalfAngle: 40
+      aimAssistStrength: 1
+      aimRotationDuration: 0.1
+    - baseClipName: GhostSamurai_Common_StrafeRun_R_Inplace
+      addressableKey: APose_Strafe_Run_R
+      actionType: 0
+      comboIndex: 0
+      isPlunge: 0
+      plungeFallSpeed: 0
+      plungeDescendAt: 0
+      comboWindowOpen: -1
+      comboWindowClose: -1
+      attackEndAt: -1
+      recoveryEndAt: -1
+      attackStepDistance: 0
+      attackStepStartNorm: 0.1
+      attackStepEndNorm: 0.4
+      aimCompleteStepBonus: 0
+      lungeMaxRange: 0
+      moveInputScale: 0
+      useAimAssist: 1
+      aimAssistRadius: 6
+      aimAssistConeHalfAngle: 40
+      aimAssistStrength: 1
+      aimRotationDuration: 0.1
+    - baseClipName: GhostSamurai_Common_StrafeRun_B_Inplace
+      addressableKey: APose_Strafe_Run_B
+      actionType: 0
+      comboIndex: 0
+      isPlunge: 0
+      plungeFallSpeed: 0
+      plungeDescendAt: 0
+      comboWindowOpen: -1
+      comboWindowClose: -1
+      attackEndAt: -1
+      recoveryEndAt: -1
+      attackStepDistance: 0
+      attackStepStartNorm: 0.1
+      attackStepEndNorm: 0.4
+      aimCompleteStepBonus: 0
+      lungeMaxRange: 0
+      moveInputScale: 0
+      useAimAssist: 1
+      aimAssistRadius: 6
+      aimAssistConeHalfAngle: 40
+      aimAssistStrength: 1
+      aimRotationDuration: 0.1
+    - baseClipName: GhostSamurai_Common_StrafeRun_BL_Inplace
+      addressableKey: APose_Strafe_Run_BL
+      actionType: 0
+      comboIndex: 0
+      isPlunge: 0
+      plungeFallSpeed: 0
+      plungeDescendAt: 0
+      comboWindowOpen: -1
+      comboWindowClose: -1
+      attackEndAt: -1
+      recoveryEndAt: -1
+      attackStepDistance: 0
+      attackStepStartNorm: 0.1
+      attackStepEndNorm: 0.4
+      aimCompleteStepBonus: 0
+      lungeMaxRange: 0
+      moveInputScale: 0
+      useAimAssist: 1
+      aimAssistRadius: 6
+      aimAssistConeHalfAngle: 40
+      aimAssistStrength: 1
+      aimRotationDuration: 0.1
+    - baseClipName: GhostSamurai_Common_StrafeRun_BR_Inplace
+      addressableKey: APose_Strafe_Run_BR
+      actionType: 0
+      comboIndex: 0
+      isPlunge: 0
+      plungeFallSpeed: 0
+      plungeDescendAt: 0
+      comboWindowOpen: -1
+      comboWindowClose: -1
+      attackEndAt: -1
+      recoveryEndAt: -1
+      attackStepDistance: 0
+      attackStepStartNorm: 0.1
+      attackStepEndNorm: 0.4
+      aimCompleteStepBonus: 0
+      lungeMaxRange: 0
+      moveInputScale: 0
+      useAimAssist: 1
+      aimAssistRadius: 6
+      aimAssistConeHalfAngle: 40
+      aimAssistStrength: 1
+      aimRotationDuration: 0.1
     - baseClipName: GroundLightAttack_01
       addressableKey: Nameless_GroundLight_01
       actionType: 1
@@ -36,14 +407,21 @@ MonoBehaviour:
       isPlunge: 0
       plungeFallSpeed: 0
       plungeDescendAt: 0
-      comboWindowOpen: 0.1
-      comboWindowClose: 0.32
-      attackEndAt: 0.35
-      attackStepDistance: 1.0
-      attackStepStartNorm: 0.05
-      attackStepEndNorm: 0.33
+      comboWindowOpen: 0.04
+      comboWindowClose: 0.3
+      attackEndAt: 0.24
+      recoveryEndAt: 0.75
+      attackStepDistance: 1
+      attackStepStartNorm: 0.02
+      attackStepEndNorm: 0.08
       aimCompleteStepBonus: 0.7
+      lungeMaxRange: 0
       moveInputScale: 0.08
+      useAimAssist: 1
+      aimAssistRadius: 6
+      aimAssistConeHalfAngle: 40
+      aimAssistStrength: 1
+      aimRotationDuration: 0.1
     - baseClipName: GroundLightAttack_02
       addressableKey: Nameless_GroundLight_02
       actionType: 1
@@ -51,14 +429,21 @@ MonoBehaviour:
       isPlunge: 0
       plungeFallSpeed: 0
       plungeDescendAt: 0
-      comboWindowOpen: 0.1
-      comboWindowClose: 0.32
-      attackEndAt: 0.35
-      attackStepDistance: 1.0
-      attackStepStartNorm: 0.05
-      attackStepEndNorm: 0.33
+      comboWindowOpen: 0.04
+      comboWindowClose: 0.28
+      attackEndAt: 0.2
+      recoveryEndAt: 0.75
+      attackStepDistance: 1
+      attackStepStartNorm: 0.02
+      attackStepEndNorm: 0.1
       aimCompleteStepBonus: 0.7
+      lungeMaxRange: 0
       moveInputScale: 0.08
+      useAimAssist: 1
+      aimAssistRadius: 6
+      aimAssistConeHalfAngle: 40
+      aimAssistStrength: 1
+      aimRotationDuration: 0.1
     - baseClipName: GroundLightAttack_03
       addressableKey: Nameless_GroundLight_03
       actionType: 1
@@ -66,34 +451,21 @@ MonoBehaviour:
       isPlunge: 0
       plungeFallSpeed: 0
       plungeDescendAt: 0
-      comboWindowOpen: 0.1
-      comboWindowClose: 0.32
-      attackEndAt: 0.35
+      comboWindowOpen: 0.06
+      comboWindowClose: 0.24
+      attackEndAt: 0.24
+      recoveryEndAt: 0.8
       attackStepDistance: 1.8
-      attackStepStartNorm: 0.05
-      attackStepEndNorm: 0.33
+      attackStepStartNorm: 0.02
+      attackStepEndNorm: 0.12
       aimCompleteStepBonus: 0.7
+      lungeMaxRange: 0
       moveInputScale: 0.08
-    - baseClipName: HeavyCharge
-      addressableKey: HeavyCharge
-      actionType: 2
-      comboIndex: 0
-      isPlunge: 0
-      plungeFallSpeed: 0
-      plungeDescendAt: 0
-      comboWindowOpen: -1
-      comboWindowClose: -1
-      attackEndAt: -1
-    - baseClipName: GroundHeavyAttack
-      addressableKey: Nameless_GroundHeavy
-      actionType: 2
-      comboIndex: 0
-      isPlunge: 0
-      plungeFallSpeed: 0
-      plungeDescendAt: 0
-      comboWindowOpen: -1
-      comboWindowClose: -1
-      attackEndAt: -1
+      useAimAssist: 1
+      aimAssistRadius: 6
+      aimAssistConeHalfAngle: 40
+      aimAssistStrength: 1
+      aimRotationDuration: 0.1
     - baseClipName: QSkill_01
       addressableKey: QSkill_Iasen
       actionType: 3
@@ -104,8 +476,20 @@ MonoBehaviour:
       comboWindowOpen: -1
       comboWindowClose: -1
       attackEndAt: -1
+      recoveryEndAt: -1
+      attackStepDistance: 0
+      attackStepStartNorm: 0.1
+      attackStepEndNorm: 0.4
+      aimCompleteStepBonus: 0
+      lungeMaxRange: 0
+      moveInputScale: 0
+      useAimAssist: 1
+      aimAssistRadius: 6
+      aimAssistConeHalfAngle: 40
+      aimAssistStrength: 1
+      aimRotationDuration: 0.1
     - baseClipName: ESkill_01
-      addressableKey: ESkill_01
+      addressableKey: Nameless_ESkill
       actionType: 4
       comboIndex: 0
       isPlunge: 0
@@ -114,16 +498,18 @@ MonoBehaviour:
       comboWindowOpen: -1
       comboWindowClose: -1
       attackEndAt: -1
-    - baseClipName: RSkill_01
-      addressableKey: RSkill_01
-      actionType: 5
-      comboIndex: 0
-      isPlunge: 0
-      plungeFallSpeed: 0
-      plungeDescendAt: 0
-      comboWindowOpen: -1
-      comboWindowClose: -1
-      attackEndAt: -1
+      recoveryEndAt: -1
+      attackStepDistance: 0
+      attackStepStartNorm: 0.1
+      attackStepEndNorm: 0.4
+      aimCompleteStepBonus: 0
+      lungeMaxRange: 0
+      moveInputScale: 0
+      useAimAssist: 1
+      aimAssistRadius: 6
+      aimAssistConeHalfAngle: 40
+      aimAssistStrength: 1
+      aimRotationDuration: 0.1
   - groupType: 1
     clipMappings:
     - baseClipName: AirLightAttack_01
@@ -136,6 +522,18 @@ MonoBehaviour:
       comboWindowOpen: 0.1
       comboWindowClose: 0.34
       attackEndAt: 0.38
+      recoveryEndAt: -1
+      attackStepDistance: 0
+      attackStepStartNorm: 0.1
+      attackStepEndNorm: 0.4
+      aimCompleteStepBonus: 0
+      lungeMaxRange: 0
+      moveInputScale: 0
+      useAimAssist: 1
+      aimAssistRadius: 6
+      aimAssistConeHalfAngle: 40
+      aimAssistStrength: 1
+      aimRotationDuration: 0.1
     - baseClipName: AirLightAttack_02
       addressableKey: Nameless_AirLight_02
       actionType: 6
@@ -146,6 +544,18 @@ MonoBehaviour:
       comboWindowOpen: 0.1
       comboWindowClose: 0.34
       attackEndAt: 0.38
+      recoveryEndAt: -1
+      attackStepDistance: 0
+      attackStepStartNorm: 0.1
+      attackStepEndNorm: 0.4
+      aimCompleteStepBonus: 0
+      lungeMaxRange: 0
+      moveInputScale: 0
+      useAimAssist: 1
+      aimAssistRadius: 6
+      aimAssistConeHalfAngle: 40
+      aimAssistStrength: 1
+      aimRotationDuration: 0.1
     - baseClipName: AirLightAttack_03
       addressableKey: Nameless_AirLight_03
       actionType: 6
@@ -156,16 +566,18 @@ MonoBehaviour:
       comboWindowOpen: -1
       comboWindowClose: -1
       attackEndAt: 0.38
-    - baseClipName: AirHeavyAttack
-      addressableKey: AirHeavyAttack
-      actionType: 7
-      comboIndex: 0
-      isPlunge: 0
-      plungeFallSpeed: 0
-      plungeDescendAt: 0
-      comboWindowOpen: -1
-      comboWindowClose: -1
-      attackEndAt: -1
+      recoveryEndAt: -1
+      attackStepDistance: 0
+      attackStepStartNorm: 0.1
+      attackStepEndNorm: 0.4
+      aimCompleteStepBonus: 0
+      lungeMaxRange: 0
+      moveInputScale: 0
+      useAimAssist: 1
+      aimAssistRadius: 6
+      aimAssistConeHalfAngle: 40
+      aimAssistStrength: 1
+      aimRotationDuration: 0.1
     - baseClipName: AirPlungeAttack
       addressableKey: Nameless_AirPlunge
       actionType: 8
@@ -176,3 +588,15 @@ MonoBehaviour:
       comboWindowOpen: -1
       comboWindowClose: -1
       attackEndAt: -1
+      recoveryEndAt: -1
+      attackStepDistance: 0
+      attackStepStartNorm: 0.1
+      attackStepEndNorm: 0.4
+      aimCompleteStepBonus: 0
+      lungeMaxRange: 0
+      moveInputScale: 0
+      useAimAssist: 1
+      aimAssistRadius: 6
+      aimAssistConeHalfAngle: 40
+      aimAssistStrength: 1
+      aimRotationDuration: 0.1

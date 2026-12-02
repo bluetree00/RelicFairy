@@ -20,6 +20,11 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 06c9947ca0b5f594c9f125cb5632fb7a
+    m_Address: APose_Strafe_Walk_B
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 07e9746d22304ff42b1cc5a3188188f4
     m_Address: SS_Attack3
     m_ReadOnly: 0
@@ -31,12 +36,27 @@ MonoBehaviour:
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 0cb689c84df043547ae36efd536396d5
-    m_Address: APose_Walk
+    m_Address: APose_Strafe_Walk_F_Loop
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: a242f1191bb0dbf499fb08d5fe28394b
-    m_Address: GreatswordESkill_T3
+  - m_GUID: 0f9fddd631a41764f84861f5b2c65682
+    m_Address: APose_Strafe_Run_BR
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 111b1099a70d86646a94081dcae9ff1e
+    m_Address: Nameless_GroundLight_03
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 12713f02b45a7bd4a9d6a3238d575d07
+    m_Address: Bow_Common_StrafeRun_R
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 12f3ca945177aff49ac41ed5d9a5109c
+    m_Address: GreatswordAirLight_01
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
@@ -45,13 +65,24 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: 9a50ebdafd4db4a47abd08965c9d4f3a
-    m_Address: GreatswordAttack_01
+  - m_GUID: 15643dc90788e5446881aeda5515887d
+    m_Address: APose_Strafe_Run_FR
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: fdd766be120f6f04780298f62dce5940
-    m_Address: GreatswordAirHeavy
+  - m_GUID: 171163edf8b5e7047a60e8826b6051d9
+    m_Address: Bow_Common_StrafeRun_B
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 1c0b8265125452341a43f1394358cdb0
+    m_Address: Assets/RelicFairy/_Imported/Grruzam Powerful Sword Animation(Great
+      Sword, Katana)/Animation/M_Big_Sword/2_Attacks/2__7Combos/M_Big_Sword@Attack_7Combo_1.FBX
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 1d5c7812f65dad54d84c707f1396f6b3
+    m_Address: Bow_Common_StrafeWalkB
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
@@ -60,13 +91,38 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 1fbf40b2c962bfe4ba575da1cd6b2576
+    m_Address: Assets/RelicFairy/_Imported/GhostSamurai_Animset/Animation/katana/APose/Attack/Inplace/GhostSamurai_APose_Attack03_5_Inplace.FBX
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 21d8f4e0c3a8a8541a3422ae6dd0506c
+    m_Address: Player_DeathFall
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 2336e21b03e6d85468ba775ae8809a76
+    m_Address: SS_Run
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 24851744c1b9b7b47bfb0d15b5900de8
+    m_Address: Bow_Common_StrafeRun_L
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 24b7b5caf37a46ef9a39bc8e30415847
     m_Address: BowQSkill_01
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: 4d124778c911ad243b9c38e4d82b2c5f
-    m_Address: GreatswordGuardAccept
+  - m_GUID: 2bb0953858c8c334caf679e92cf360e4
+    m_Address: APose_Strafe_Walk_R
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 2d9845c86d9c6dc419792a5285581cb3
+    m_Address: APose_Strafe_Run_BL
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
@@ -75,13 +131,39 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: 686d6fee3c23524439553401966a5bab
-    m_Address: GreatswordAttack_02
+  - m_GUID: 32257bd4adee44d47aa960eac5b2000b
+    m_Address: GreatswordGuardLoop
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 4261e43b4f9eb514ca0ef5d63a72caef
+    m_Address: Bow_Common_StrafeRun_FR
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 488fa16aae690b54a8c32dfbe96c81af
+    m_Address: Katana_DodgeSlash
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 4c2e4c472ee2e0345bf589fe9cb190a4
+    m_Address: Assets/RelicFairy/_Imported/Grruzam Powerful Sword Animation(Great
+      Sword, Katana)/Animation/M_Big_Sword/2_Attacks/2__7Combos/M_Big_Sword@Attack_7Combo_2.FBX
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 4c5460041af046348ae1b736d1a97e0b
     m_Address: SS_Sprint
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 4c85db673b27def469e54c81e44d3c77
+    m_Address: Bow_Common_StrafeRun_BL
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 4d124778c911ad243b9c38e4d82b2c5f
+    m_Address: GreatswordGuardAccept
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
@@ -95,13 +177,38 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 5377c2863e4f22340a1d6c58edfce1c1
+    m_Address: Bow_Common_StrafeWalkBR
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 54109ccbe0735284cabdeac03f8d81e6
+    m_Address: GreatswordAttack_03
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 588ee2ebb5b974f40a831a58b9d67eff
+    m_Address: Bow_Common_StrafeRun_BR
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 60b4d355ddea6384bb6a30d889d08638
     m_Address: GreatswordAirPlunge
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: 32257bd4adee44d47aa960eac5b2000b
-    m_Address: GreatswordGuardLoop
+  - m_GUID: 643ab983cdc961a4e9b93477d52805a2
+    m_Address: Bow_Common_StrafeWalkR
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 67b5eaabd1c06c54cabd782bfb3693b4
+    m_Address: Bow_Common_StrafeRun_FL
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 686d6fee3c23524439553401966a5bab
+    m_Address: Katana_GroundLight_03
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
@@ -110,8 +217,38 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 763636920a3d1df438f771fbc90588de
+    m_Address: APose_Strafe_Run_R
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 7677665cdf35ddc4c920b392e1735dc0
+    m_Address: GreatswordAttack_01
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 77fc626278dbd774a9e6b1fee68562c4
     m_Address: GroundLightAttack_02
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 7b5ce8557a9dd0b459d0bfbc54d2b21e
+    m_Address: APose_Strafe_Run_B
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 7ccce761310858d41af48025d0a69fc6
+    m_Address: Bow_Common_StrafeWalkL
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 7e9f20295bfb55740b0070eb6ea1fee0
+    m_Address: Bow_Common_StrafeWalkFL
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 7fdcb7870a28be842ab460677f406554
+    m_Address: Bow_Common_StrafeWalkF
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
@@ -120,8 +257,18 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: b2cc7c42fd87bce4d8e1c169c561e937
-    m_Address: GreatswordGuardAttack
+  - m_GUID: 843bdaa36cb0479b98109c19f6606db3
+    m_Address: Crossbow_GroundLight_02
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 8749bcec3b38eb1459341ddf81a2501c
+    m_Address: Bow_Common_StrafeRun_F
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 8aeb33eaa0e51934183e7d9b2fb74110
+    m_Address: GreatswordAirLight_02
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
@@ -130,13 +277,38 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 934f04acaf17b574997c50ae732d1f57
+    m_Address: Bow_Common_StrafeWalkBL
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 94e0a9c1e45a4bea9bf72452306bc5dc
     m_Address: BowQSkill_02
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 96c4cd3beea084842ac292ca05489f14
+    m_Address: Katana_ESkill
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 9a50ebdafd4db4a47abd08965c9d4f3a
+    m_Address: Katana_GroundLight_02
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 9aff12e81a584ef0a0cef85928bb129f
     m_Address: GroundLightBowAttack_02
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: a0521d6a9fa71254ea6f36418d13be60
+    m_Address: APose_Strafe_Run_FL
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: a242f1191bb0dbf499fb08d5fe28394b
+    m_Address: GreatswordESkill_T3
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
@@ -151,7 +323,23 @@ MonoBehaviour:
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: b2240b17a57760c48b5b2e6de43e37bb
-    m_Address: GreatswordAttack_03
+    m_Address: Assets/RelicFairy/_Imported/GhostSamurai_Animset/Animation/katana/APose/Attack/Inplace/GhostSamurai_APose_Attack02_4_Inplace.FBX
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: b2cc7c42fd87bce4d8e1c169c561e937
+    m_Address: GreatswordGuardAttack
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: b3dffd00b2fa124408d7b07093f3d8a2
+    m_Address: Katana_GroundLight_01
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: b72313c5276bb2a458d79fe4e12198c0
+    m_Address: Assets/RelicFairy/_Imported/Grruzam Powerful Sword Animation(Great
+      Sword, Katana)/Animation/M_Big_Sword/2_Attacks/2__7Combos/M_Big_Sword@Attack_7Combo_3.FBX
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
@@ -160,8 +348,43 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: 12f3ca945177aff49ac41ed5d9a5109c
-    m_Address: GreatswordAirLight_01
+  - m_GUID: ba107c9917d64e7f890a12ada6930a55
+    m_Address: Crossbow_ESkill
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: c4387e72f0a4e774aa8ad7b77b7484f5
+    m_Address: APose_Strafe_Run_F_Loop
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: ca19fc035cba9974b9984d4d2e8b6971
+    m_Address: APose_Strafe_Walk_BR
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: cd63fe42125686d4ba0bbf54a12ba753
+    m_Address: APose_Strafe_Walk_BL
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: d03b0ba70bc28304580a748b3ecc0180
+    m_Address: Crossbow_GroundLight_01
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: d2fc1ff2a60758f458dea8497b59f619
+    m_Address: APose_Strafe_Walk_FL
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: d43428396fb9d224b96734343a559d29
+    m_Address: Bow_Common_Idle
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: d6b95f1ac3926d9409b1a81c2a3e14ee
+    m_Address: GreatswordDraw
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
@@ -171,12 +394,32 @@ MonoBehaviour:
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: dad1a61f9a9f4992bd184068b197ec67
-    m_Address: BowESkill_03
+    m_Address: Crossbow_RSkill
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: 8aeb33eaa0e51934183e7d9b2fb74110
-    m_Address: GreatswordAirLight_02
+  - m_GUID: ddb17113459f0774aa09eff0392b4ad9
+    m_Address: APose_Strafe_Walk_L
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: e0ca48ee53a7ac04988a94f2ded0a9b3
+    m_Address: Bow_Common_StrafeWalkFR
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: e306eeef2ac6c6e468f98c57bacda733
+    m_Address: APose_Strafe_Walk_FR
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: ea88c1cbbc57198499ce3da9463baea4
+    m_Address: GreatswordAttack_02
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: f6f2b475bc58e7d4a9f9f482f599e5bf
+    m_Address: APose_Strafe_Run_L
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
@@ -187,6 +430,11 @@ MonoBehaviour:
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: fc56cd5ad784484184e9a87a1bc7fd47
     m_Address: BowQSkill_03
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: fdd766be120f6f04780298f62dce5940
+    m_Address: GreatswordAirHeavy
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0

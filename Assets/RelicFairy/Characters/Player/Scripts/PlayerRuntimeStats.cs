@@ -14,11 +14,32 @@ public sealed class PlayerRuntimeStats
     public int Defense { get; private set; }
     public int Luck { get; private set; }
     public float AttackSpeedMultiplier { get; private set; } = 1f;
+    /// <summary>넘친 공속이 바뀐 모든 피해 %(10-14 A6) — 공속 합이 상한 2.0을 넘은 몫의 절반. HUD · 실측이 읽는다.</summary>
+    public float AttackSpeedOverflowDamage { get; private set; }
+    /// <summary>평타 휘두름에 듣는 공속 — 공속을 들고 있는 무기의 휘두름 상한(<see cref="SwingSpeedCap"/>)에서 자른 값(10-26 사용자 「카타나 공격 속도가 너무 빠름」).</summary>
+    public float SwingAttackSpeed { get; private set; } = 1f;
+    /// <summary>들고 있는 무기의 휘두름 공속 상한(애니 세트 maxSwingAttackSpeed · 없으면 전체 상한).</summary>
+    public float SwingSpeedCap => _swingSpeedCap;
+    /// <summary>휘두름 상한을 넘은 공속의 절반 — 근접 피해 %(넘친 공속 규칙과 같은 비율). HUD · 실측이 읽는다.</summary>
+    public float SwingSpeedOverflowDamage { get; private set; }
     public float SkillCooldownReduction { get; private set; }
+
+    // 상한(10-09 출시 점검) — 룬 · 상점 축복 · 각성 · 반응 · 마스터리가 제한 없이 더해져 쿨다운 0(쿨감 100%) · 완전 무적(피해 감소 100%) ·
+    // 콤보 창이 뭉개지는 공격 속도(3~4배)가 됐다. 밸런스 값이라 조정 가능.
+    public const float MaxSkillCooldownReduction = 0.6f;
+    public const float MaxDamageReduction        = 0.40f;   // 받는 피해 감소 총합 상한 — 제단 · 룬 · 유물 · 서약 전부(10-29 근접 버팀 · 사용자 「무한정 방어는 막아야」 · 옛 0.75)
+    public const float MaxAttackSpeed            = 2.0f;
+    public const float AttackSpeedOverflowRatio  = 0.5f;   // 넘친 공속 → 모든 피해 %(D5 · 10-14 A6)
+    // 근접 위험 보상 — 근접 공격력 × (1 + 이 값). 붙어서 맞을 위험을 지는 근접이 원거리보다 세게(10-16 사용자 「근접이 원거리 비해 훨씬 약하다」).
+    // 같은 투자 비교(실측 60b): 근접 +20 · 증강 대 활 최대 다발 단일 ×0.92 · 무리 ×0.72 → 목표 단일 1.1 ~ 1.4 · 무리 0.8 ~ 1.1.
+    // 유물 배율(_characterMeleeMult)과 따로 곱한다. 근접 무기를 들었을 때만 — 원거리 공격력 · 활을 든 동안의 유물 피해(AttackPower)는 그대로.
+    public const float MeleeRiskBonus            = 0.3f;
     public float ActiveItemCooldownReduction { get; private set; }
     public float HeavyChargeThreshold { get; private set; }
     public float MoveSpeedMultiplier { get; private set; } = 1f;
     public int BonusProjectile { get; private set; }
+    /// <summary>아이템이 주는 투사체 관통 수. CombatSpawner가 발사 요청에 얹는다(예전엔 집계만 되고 읽는 곳이 없었다).</summary>
+    public int ProjectilePierceBonus { get; private set; }
 
     // ── 아이템 확장 스탯 (AccumulatedStats 기반) ─────────────────────────────────
     // 전투
@@ -103,8 +124,12 @@ public sealed class PlayerRuntimeStats
         _roomMoveSpeed = 0f;
         _roomAttackSpeed = 0f;
         _roomProjectile = 0;
+        _roomMaxHp = _roomLuck = 0;
+        _roomCritChance = _roomCritDamage = _roomSkillCdr = 0f;
 
         _bonusAttackSpeed = 0f;
+        _zenithAttackSpeed = 0f;
+        _skillAttackSpeed = 0f; _skillAttackSpeedGen++;
 
         HeavyChargeThreshold = Mathf.Max(0f, data.heavyAttackChargeThreshold);
 
@@ -162,7 +187,10 @@ public sealed class PlayerRuntimeStats
         _itemLuck = 0; _itemSkillCdr = 0f; _itemActiveItemCdr = 0f;
         _roomMelee = 0; _roomRanged = 0; _roomDefense = 0;
         _roomMoveSpeed = 0f; _roomAttackSpeed = 0f; _roomProjectile = 0;
+        _roomMaxHp = _roomLuck = 0; _roomCritChance = _roomCritDamage = _roomSkillCdr = 0f;
         _bonusAttackSpeed = 0f;
+        _zenithAttackSpeed = 0f;
+        _skillAttackSpeed = 0f; _skillAttackSpeedGen++;
 
         HeavyChargeThreshold = Mathf.Max(0f, entry.heavy_charge_threshold);
 
@@ -232,6 +260,28 @@ public sealed class PlayerRuntimeStats
     /// <summary>실드 상한(최대 HP × CapRatio).</summary>
     public int ShieldCap => Mathf.Max(0, Mathf.RoundToInt(MaxHp * Mathf.Clamp01(_synergyMechanics.ShieldCapRatio)));
 
+    /// <summary>
+    /// 「방까지」 보호막(강철 의지 · 수호의 돌 · 10-29 근접 버팀) — 보통 보호막과 같이 쌓되, 다음 방에 들어설 때 남은 만큼 걷는다(<see cref="ExpireRoomShield"/>).
+    /// 피해를 막을 때는 이 몫부터 먼저 쓴 것으로 센다 — 다른 출처(서약 · 룬) 보호막은 방을 넘어 남는다.
+    /// </summary>
+    public void AddRoomShield(float amount)
+    {
+        float before = _synergyMechanics.ShieldCurrentValue;
+        AddShield(amount);
+        _roomShield += _synergyMechanics.ShieldCurrentValue - before;
+    }
+
+    /// <summary>방에 들어설 때(ItemEffectManager.OnRoomEnter 맨 앞) — 앞 방의 「방까지」 보호막 중 남은 만큼 걷는다.</summary>
+    public void ExpireRoomShield()
+    {
+        if (_roomShield <= 0f) return;
+        float take = Mathf.Min(_roomShield, _synergyMechanics.ShieldCurrentValue);
+        _roomShield = 0f;
+        if (take <= 0f) return;
+        _synergyMechanics.ShieldCurrentValue -= take;
+        OnChanged?.Invoke();
+    }
+
     /// <summary>실드 부여(상한 클램프). 음수 무시.</summary>
     public void AddShield(float amount)
     {
@@ -252,10 +302,12 @@ public sealed class PlayerRuntimeStats
         if (s >= damage)
         {
             _synergyMechanics.ShieldCurrentValue = s - damage;
+            _roomShield = Mathf.Max(0f, _roomShield - damage);   // 「방까지」 몫부터 쓴다
             OnChanged?.Invoke();
             return 0;
         }
         _synergyMechanics.ShieldCurrentValue = 0f;
+        _roomShield = 0f;
         OnChanged?.Invoke();
         return damage - Mathf.CeilToInt(s);
     }
@@ -339,6 +391,8 @@ public sealed class PlayerRuntimeStats
     private float _itemRollCooldown;
     private float _itemRollDistance;
     private float _itemRangedRange;
+    private int   _itemProjectileCount;   // acc.ProjectileCountBonus — 소비처: CombatSpawner
+    private int   _itemProjectilePierce;  // acc.ProjectilePierceBonus — 소비처: CombatSpawner
     private float _itemHealingReceived;
     private float _itemDebuffResistance;
     private float _itemDamageReduction;
@@ -356,6 +410,12 @@ public sealed class PlayerRuntimeStats
     private float _roomMoveSpeed;      // 퍼센트 가산 (0.1 = +10%)
     private float _roomAttackSpeed;    // 퍼센트 가산
     private int _roomProjectile;       // 투사체 가산
+    // 상점 가호 · 방 버프 중 예전엔 읽지 않던 다섯(09-29 — 체력 · 치명 · 치피 · 쿨감 · 행운 가호가 무효였다)
+    private int   _roomMaxHp;
+    private float _roomCritChance;     // %p (유물 · 버프와 같은 단위)
+    private float _roomCritDamage;     // 비율 가산
+    private float _roomSkillCdr;       // 비율 가산
+    private int   _roomLuck;
 
     // -- Covenant (서약 시스템) --
     private int   _covenantMelee;
@@ -387,9 +447,13 @@ public sealed class PlayerRuntimeStats
     private float _reactionDamageReduction;
 
     /// <summary>치명타 확률 보너스 합(%포인트). 무기 크릿 위에 가산. CombatCalculator.RollCrit이 읽음.</summary>
-    public float CritChanceBonus => _relicCritChance + _buffCritChance + _synergyDynCritChance + _itemDyn.critChance + _itemCritChance + _reactionCritChance;
+    // 치명 확률은 %포인트(0~100)로 굴린다(CombatCalculator: Random.value*100 < chance). 무기·유물은 %p(10 = 10%)로 오지만
+    // 룬(정적·조건부)·속성 시너지·속성 반응은 데이터가 비율(0.05 = 5%)이다 — 그대로 더하면 +5%가 +0.05%p가 되어
+    // 치명 룬 14종과 빛 시너지가 사실상 무효였다(09-19). 비율 원천만 ×100 해서 합친다.
+    public float CritChanceBonus => _relicCritChance + _buffCritChance + _roomCritChance
+        + 100f * (_synergyDynCritChance + _itemDyn.critChance + _itemCritChance + _reactionCritChance);
     /// <summary>치명타 피해 배율 보너스 합(가산). 무기 크릿 배율 위에 가산.</summary>
-    public float CritDamageBonus => _relicCritDamage + _buffCritDamage + _synergyDynCritDamage + _itemDyn.critDamage + _itemCritDamage + _reactionCritDamage;
+    public float CritDamageBonus => _relicCritDamage + _buffCritDamage + _roomCritDamage + _synergyDynCritDamage + _itemDyn.critDamage + _itemCritDamage + _reactionCritDamage;
 
     /// <summary>
     /// 속성 반응 스탯을 한 번에 설정한다. MerlinRuneBridge가 시너지 갱신마다 활성 반응을 합산해 호출.
@@ -430,12 +494,21 @@ public sealed class PlayerRuntimeStats
 
     // -- Synergy Mechanics (행동 역학 플래그) --
     private readonly SynergyMechanicsState _synergyMechanics = new();
+    private float _roomShield;   // 지금 보호막 중 「방까지」 몫(AddRoomShield) — 다음 방에 들어설 때 걷는다
 
     /// <summary>행동 역학 시너지 플래그. 전투·스킬·이동 시스템이 읽는다.</summary>
     public SynergyMechanicsState SynergyMechanics => _synergyMechanics;
 
     // -- 공격 속도 보너스 (패시브 등에서 직접 설정) --
     private float _bonusAttackSpeed;
+    // -- 가웨인 정오 공속(유물 Q 상태) — 패시브 칸과 따로. 예전엔 같은 칸이라 정오가 끝나며 0을 넣을 때 패시브 공속까지 지웠다(10-14 K1) --
+    private float _zenithAttackSpeed;
+
+    // -- 스킬 자기 강화 공격 속도(석궁 빨리쏘기 · 10-08 B4) — 시전마다 자기 몫만 더하고 끝나면 자기 몫만 뺀다 --
+    // 예전엔 지금 전체 배율(아이템 · 방 · 서약 · 유물 몫까지)을 _bonusAttackSpeed에 다시 적어 시전할 때마다 영구히 쌓였고,
+    // 가웨인 정오가 같은 칸을 0으로 지워 서로 덮었다.
+    private float _skillAttackSpeed;
+    private int   _skillAttackSpeedGen;   // 초기화마다 +1 — 초기화 전에 걸린 버프의 해제가 새 버프를 깎지 않게
 
     // -- Synergy Dynamic (룬 속성 효과의 런타임 동적 버프, 6속성 공용) --
     // 기존 단일 슬롯(SetRelicCritBuff/SetCharacterAttackMultiplier 등 유물 점유)과 충돌하지 않도록
@@ -452,11 +525,21 @@ public sealed class PlayerRuntimeStats
 
     // -- Character Mechanic (고유 메커닉 배율 — HolyGauge 만충, SolarTimer 강화 등) --
     private float _characterMeleeMult  = 1f;
+    private bool  _meleeRiskActive = true;   // 근접 무기를 들었나(맨손 포함) — 근접 위험 보상(MeleeRiskBonus)이 붙는가
     private float _characterRangedMult = 1f;
     private float _characterDefenseMult = 1f;
     private float _characterDamageReduction = 0f;
 
     // ── 무기 ─────────────────────────────────────────────────────────────────────
+
+    private float _swingSpeedCap = MaxAttackSpeed;
+
+    /// <summary>무기 장착/해제 시 — 그 무기 평타 휘두름의 공속 상한(0 = 전체 상한).</summary>
+    public void SetSwingAttackSpeedCap(float cap)
+    {
+        _swingSpeedCap = cap > 0f ? Mathf.Clamp(cap, 1f, MaxAttackSpeed) : MaxAttackSpeed;
+        Recalculate();
+    }
 
     /// <summary>무기 장착/해제 시 호출.</summary>
     public void SetWeaponStats(float melee, float ranged, float defense)
@@ -464,6 +547,7 @@ public sealed class PlayerRuntimeStats
         _weaponMelee   = Mathf.Max(0f, melee);
         _weaponRanged  = Mathf.Max(0f, ranged);
         _weaponDefense = Mathf.Max(0f, defense);
+        _meleeRiskActive = _weaponMelee > 0f || _weaponRanged <= 0f;   // 원거리 무기를 들면 근접 위험 보상 없음
         Recalculate();
     }
 
@@ -472,6 +556,14 @@ public sealed class PlayerRuntimeStats
     /// 강화가 진화에서 끝나지 않고 "쌓을수록 스킬이 커지는" 구간으로 이어지게 하는 소비처.
     /// 장착 무기 1자루분만 유지되므로 대입(가산 아님) — 무기 교체/강화 시마다 덮어쓴다.
     /// </summary>
+    /// <summary>
+    /// UI용 — 마스터리 재사용 감소를 <paramref name="masteryCdr"/>로 바꿨을 때의 전체 스킬 재사용 감소(상한 0.6 적용).
+    /// 이미 상한에 걸린 SkillCooldownReduction에서 빼고 더하면 틀린다 — 합을 처음부터 다시 낸다(10-12 A9).
+    /// </summary>
+    public float SkillCooldownReductionWithMastery(float masteryCdr)
+        => Mathf.Clamp(_passiveSkillCdr + _itemSkillCdr + _awakeningSkillCdr + _relicSkillCdr + _reactionSkillCdr + Mathf.Max(0f, masteryCdr) + _roomSkillCdr,
+                       0f, MaxSkillCooldownReduction);
+
     public void SetWeaponMastery(float skillDamage, float skillCdr)
     {
         _masterySkillDamage = Mathf.Max(0f, skillDamage);
@@ -549,6 +641,7 @@ public sealed class PlayerRuntimeStats
         _itemAllDamagePercent = 0f; _itemSkillDamage = 0f; _itemAllStatsPercent = 0f; _itemRollCooldown = 0f; _itemRollDistance = 0f;
         _itemCritChance = 0f; _itemCritDamage = 0f; _itemDefensePercent = 0f; _itemMaxHpPercent = 0f;
         _itemRangedRange = 0f; _itemHealingReceived = 0f; _itemDebuffResistance = 0f;
+        _itemProjectileCount = 0; _itemProjectilePierce = 0;
         _itemDamageReduction = 0f; _itemLifesteal = 0f; _itemAllElementBonus = 0f;
         _itemSpecialRoomChance = 0f; _itemHighGradeItemChance = 0f;
         _itemConsumableSlotBonus = 0; _itemDebuffDuration = 0f;
@@ -580,6 +673,8 @@ public sealed class PlayerRuntimeStats
         _itemMaxHpPercent = acc.MaxHPPercent;
         _itemAllStatsPercent = acc.AllStatsPercent;
         _itemRollCooldown = acc.RollCooldown;
+        _itemProjectileCount  = acc.ProjectileCountBonus;    // 죽어 있던 집계 연결
+        _itemProjectilePierce = acc.ProjectilePierceBonus;
         _itemRollDistance = acc.RollDistance;
         _itemRangedRange = acc.RangedRange;
         _itemHealingReceived = acc.HealingReceived;
@@ -605,6 +700,8 @@ public sealed class PlayerRuntimeStats
             _roomMelee = _roomRanged = _roomDefense = 0;
             _roomMoveSpeed = _roomAttackSpeed = 0f;
             _roomProjectile = 0;
+            _roomMaxHp = _roomLuck = 0;
+            _roomCritChance = _roomCritDamage = _roomSkillCdr = 0f;
         }
         else
         {
@@ -628,16 +725,25 @@ public sealed class PlayerRuntimeStats
 
             // Projectile — Flat 가산만
             _roomProjectile = (int)handler.GetFlatTotal(StatType.Projectile);
+
+            // 체력 · 치명 · 치피 · 쿨감 · 행운 — 상점 가호가 여기 들어오는데 아무도 읽지 않았다(09-29).
+            _roomMaxHp      = (int)handler.GetFlatTotal(StatType.MaxHp);
+            _roomCritChance = handler.GetFlatTotal(StatType.CritChance) + 100f * handler.GetPercentTotal(StatType.CritChance);
+            _roomCritDamage = handler.GetFlatTotal(StatType.CritDamage) + handler.GetPercentTotal(StatType.CritDamage);
+            _roomSkillCdr   = handler.GetFlatTotal(StatType.SkillCooldownReduction) + handler.GetPercentTotal(StatType.SkillCooldownReduction);
+            _roomLuck       = (int)handler.GetFlatTotal(StatType.Luck);
         }
 
         Recalculate();
     }
 
-    // ── 유물의 각성 ──────────────────────────────────────────────────────────────
+    // ── 기억의 제단 (구 「유물의 각성」) ────────────────────────────────────────────
 
     /// <summary>
-    /// 런 시작 시 영구 각성 보너스를 적용한다.
-    /// BackendGameData.Data와 Managers.RelicAwakening이 준비된 후 호출.
+    /// 런 시작 시 기억의 제단 해금분을 적용한다.
+    /// <para><b>각성 6계열(공격력·방어력·이동속도·쿨감·행운·흡혈) 영구 스탯은 폐기됐다</b> — 정본 §1.
+    /// 항상 적용되는 값이라 런 안의 성장을 읽기 어렵게 만들었다(각성 검 +54가 런 성장 80~110의 50~65%).
+    /// 지금 남는 영구 스탯은 <b>최대 체력 하나</b>뿐이고, 그것도 「존속」 갈래에서 해금해야 붙는다.</para>
     /// </summary>
     public void RefreshAwakening()
     {
@@ -650,23 +756,10 @@ public sealed class PlayerRuntimeStats
         _awakeningLuck      = 0;
         _awakeningLifesteal = 0f;
 
-        var userData = BackendGameData.Instance?.Data;
-        var mgr      = Managers.RelicAwakening;
-        if (userData == null || mgr == null || !mgr.IsInitialized)
-        {
-            Recalculate();
-            return;
-        }
-
-        foreach (var cat in AwakeningCategory.All)
-        {
-            int level = userData.GetAwakeningLevel(cat);
-            if (level <= 0) continue;
-
-            var entries = mgr.GetEntriesUpToLevel(cat, level);
-            foreach (var e in entries)
-                ApplyAwakeningEntry(e);
-        }
+        // 10-14 강화형 — 「최대 체력」 +4%/단계(5단계 +20%). 예전 +76 한 번
+        float hpPct = MemoryAltarService.MaxHpPct;
+        if (hpPct > 0f)
+            _awakeningMaxHp = Mathf.RoundToInt(MaxHp * hpPct);
 
         if (_awakeningMaxHp != 0)
         {
@@ -675,25 +768,6 @@ public sealed class PlayerRuntimeStats
         }
 
         Recalculate();
-    }
-
-    private void ApplyAwakeningEntry(RelicAwakeningEntry e)
-    {
-        switch (e.stat_type)
-        {
-            case "AttackPower":
-                _awakeningMelee  += (int)e.value;
-                _awakeningRanged += (int)e.value;
-                break;
-            case "MeleeAttack":              _awakeningMelee     += (int)e.value; break;
-            case "RangedAttack":             _awakeningRanged    += (int)e.value; break;
-            case "Defense":                  _awakeningDefense   += (int)e.value; break;
-            case "MaxHp":                    _awakeningMaxHp     += (int)e.value; break;
-            case "MoveSpeed":                _awakeningMoveSpeed += e.value;      break;
-            case "SkillCooldownReduction":   _awakeningSkillCdr  += e.value;      break;
-            case "Luck":                     _awakeningLuck      += (int)e.value; break;
-            case "Lifesteal":                _awakeningLifesteal += e.value;      break;
-        }
     }
 
     /// <summary>서약 핸들러에서 스탯 기여를 읽어 레이어를 갱신한다.</summary>
@@ -792,6 +866,24 @@ public sealed class PlayerRuntimeStats
         Recalculate();
     }
 
+    /// <summary>가웨인 정오 공속(0.3 = +30%) — 자기 칸이라 끝날 때 0을 넣어도 패시브 공속을 지우지 않는다(10-14 K1).</summary>
+    public void SetZenithAttackSpeed(float bonus)
+    {
+        _zenithAttackSpeed = bonus;
+        Recalculate();
+    }
+
+    /// <summary>스킬 자기 강화 공격 속도의 지금 세대 — 버프를 걸 때 받아 두고 해제할 때 같이 넘긴다.</summary>
+    public int SkillAttackSpeedGeneration => _skillAttackSpeedGen;
+
+    /// <summary>스킬 자기 강화 공격 속도 가산(0.3 = +30%). 해제는 같은 값의 음수로. 세대가 바뀌었으면(런 초기화) 무시한다.</summary>
+    public void AddSkillAttackSpeed(float delta, int generation)
+    {
+        if (generation != _skillAttackSpeedGen) return;
+        _skillAttackSpeed = Mathf.Max(0f, _skillAttackSpeed + delta);
+        Recalculate();
+    }
+
     /// <summary>유물 일시 이동속도 보너스(퍼센트 가산, -0.2 = -20%). 랜슬롯 빈틈 등. 0 = 해제.</summary>
     public void SetRelicMoveSpeedBonus(float pct)
     {
@@ -877,6 +969,9 @@ public sealed class PlayerRuntimeStats
         return true;
     }
 
+    /// <summary>강제 크릿 1타 무장 여부 — 다른 장치가 건 확정 치명을 덮거나 지우지 않게 확인한다(장비 형 「무게」).</summary>
+    public bool ForceCritArmed => _forceNextCrit;
+
     /// <summary>다음 일반공격 1타를 방어무시로 예약(광기의 파동). ColliderInstance가 소비.</summary>
     public void ArmPenetrateNextHit() => _penetrateNextHit = true;
 
@@ -895,10 +990,15 @@ public sealed class PlayerRuntimeStats
 
     private void Recalculate()
     {
+        // 공속 합 — 상한 2.0(애니가 읽히는 한계)을 넘은 몫의 절반은 모든 피해 %로 바꾼다(10-14 A6 · 공속을 더 모아도 헛되지 않게)
+        float rawAttackSpeed = 1f + _bonusAttackSpeed + _zenithAttackSpeed + _skillAttackSpeed + _synergyDynAttackSpeed + _itemDyn.attackSpeed + _roomAttackSpeed + _covenantAttackSpeed + _itemAttackSpeed + _relicAttackSpeed + _reactionAttackSpeed;
+        AttackSpeedOverflowDamage = Mathf.Max(0f, rawAttackSpeed - MaxAttackSpeed) * AttackSpeedOverflowRatio;
+        // 휘두름 상한(무기 애니 세트) — 넘는 몫의 절반은 근접 피해로(10-26 · 공속을 모아도 헛되지 않게 · 같은 비율)
+        SwingSpeedOverflowDamage = Mathf.Max(0f, Mathf.Min(rawAttackSpeed, MaxAttackSpeed) - _swingSpeedCap) * AttackSpeedOverflowRatio;
 
         // % 보너스 배율
-        float dmgMul  = (1f + _itemAllDamagePercent + _synergyDynAttackPct + _itemDyn.attackPercent + _itemDyn.allDamage + _reactionDamagePercent) * _characterMeleeMult;
-        float dmgMulR = (1f + _itemAllDamagePercent + _synergyDynAttackPct + _itemDyn.attackPercent + _itemDyn.allDamage + _reactionDamagePercent) * _characterRangedMult;
+        float dmgMul  = (1f + _itemAllDamagePercent + _synergyDynAttackPct + _itemDyn.attackPercent + _itemDyn.allDamage + _reactionDamagePercent + AttackSpeedOverflowDamage + SwingSpeedOverflowDamage) * _characterMeleeMult;
+        float dmgMulR = (1f + _itemAllDamagePercent + _synergyDynAttackPct + _itemDyn.attackPercent + _itemDyn.allDamage + _reactionDamagePercent + AttackSpeedOverflowDamage) * _characterRangedMult;
         float defMul  = (1f + _itemAllStatsPercent + _itemDefensePercent + _itemDyn.defensePercent) * _characterDefenseMult;
         float luckMul = 1f + _itemAllStatsPercent;
 
@@ -906,9 +1006,9 @@ public sealed class PlayerRuntimeStats
         float baseMeleeSum  = _baseMelee  + _passiveMelee  + _weaponMelee  + _itemMelee  + _roomMelee  + _covenantMelee   + _awakeningMelee  + _relicMelee  ;
         float baseRangedSum = _baseRanged + _passiveRanged + _weaponRanged + _itemRanged + _roomRanged + _covenantRanged + _awakeningRanged + _relicRanged ;
         float baseDefSum    = _baseDefense + _passiveDefense + _weaponDefense + _itemDefense + _roomDefense + _covenantDefense + _awakeningDefense + _relicDefense;
-        int baseLuckSum   = _baseLuck + _passiveLuck + _itemLuck + _awakeningLuck + _relicLuck;
+        int baseLuckSum   = _baseLuck + _passiveLuck + _itemLuck + _awakeningLuck + _relicLuck + _roomLuck;
 
-        MeleeAttack  = Mathf.Max(0, Mathf.RoundToInt(baseMeleeSum * dmgMul));
+        MeleeAttack  = Mathf.Max(0, Mathf.RoundToInt(baseMeleeSum * dmgMul * (_meleeRiskActive ? 1f + MeleeRiskBonus : 1f)));
         RangedAttack = Mathf.Max(0, Mathf.RoundToInt(baseRangedSum * dmgMulR));
         Defense      = Mathf.Max(0, Mathf.RoundToInt(baseDefSum * defMul));
         Luck         = Mathf.Max(0, Mathf.RoundToInt(baseLuckSum * luckMul));
@@ -918,9 +1018,9 @@ public sealed class PlayerRuntimeStats
         // (이전 구현은 매 Recalculate마다 _itemMaxHp를 무조건 가산 → 반복 호출 시 MaxHp 폭증 버그였음)
         {
             int othersMax = MaxHp - _maxHpItemContribution;                       // base/passive/awakening/relic/synergy 합
-            int flatTotal = othersMax + _itemMaxHp;                               // % 는 flat 총합 기준
+            int flatTotal = othersMax + _itemMaxHp + _roomMaxHp;                  // % 는 flat 총합 기준(상점 체력 가호 포함)
             float maxHpPct = _itemMaxHpPercent + _itemDyn.maxHpPercent;           // 정적 + 동적
-            int newContribution = _itemMaxHp + Mathf.RoundToInt(flatTotal * maxHpPct);
+            int newContribution = _itemMaxHp + _roomMaxHp + Mathf.RoundToInt(flatTotal * maxHpPct);
             int newMax = Mathf.Max(1, othersMax + newContribution);
             if (newMax != MaxHp)
             {
@@ -930,10 +1030,13 @@ public sealed class PlayerRuntimeStats
             _maxHpItemContribution = newContribution;
         }
 
-        AttackSpeedMultiplier = Mathf.Max(0.1f, 1f + _bonusAttackSpeed + _synergyDynAttackSpeed + _itemDyn.attackSpeed + _roomAttackSpeed + _covenantAttackSpeed + _itemAttackSpeed + _relicAttackSpeed + _reactionAttackSpeed);
+        AttackSpeedMultiplier = Mathf.Clamp(rawAttackSpeed, 0.1f, MaxAttackSpeed);
+        SwingAttackSpeed      = Mathf.Min(AttackSpeedMultiplier, _swingSpeedCap);
         MoveSpeedMultiplier  = Mathf.Max(0.1f, 1f + _itemDyn.moveSpeed + _roomMoveSpeed + _covenantMoveSpeed + _itemMoveSpeed + _awakeningMoveSpeed + _relicMoveSpeed);
-        BonusProjectile      = Mathf.Max(0, _roomProjectile);
-        SkillCooldownReduction = Mathf.Clamp01(_passiveSkillCdr + _itemSkillCdr + _awakeningSkillCdr + _relicSkillCdr + _reactionSkillCdr + _masterySkillCdr);
+        // 방 버프 + 아이템 추가 투사체를 합산한다 — 예전엔 방 버프만 반영돼 아이템 멀티샷이 무효였다.
+        BonusProjectile       = Mathf.Max(0, _roomProjectile + _itemProjectileCount);
+        ProjectilePierceBonus = Mathf.Max(0, _itemProjectilePierce);
+        SkillCooldownReduction = Mathf.Clamp(_passiveSkillCdr + _itemSkillCdr + _awakeningSkillCdr + _relicSkillCdr + _reactionSkillCdr + _masterySkillCdr + _roomSkillCdr, 0f, MaxSkillCooldownReduction);
         ActiveItemCooldownReduction = Mathf.Clamp01(_passiveActiveItemCdr + _itemActiveItemCdr);
 
         // 확장 스탯 공개 프로퍼티 갱신
@@ -943,7 +1046,7 @@ public sealed class PlayerRuntimeStats
         HealingReceivedBonus = _itemHealingReceived;
         DebuffResistance    = _itemDebuffResistance;
         AllDamagePercent    = _itemAllDamagePercent + _reactionDamagePercent;
-        DamageReduction     = Mathf.Clamp01(_itemDamageReduction + _characterDamageReduction + _synergyDynDamageReduction + _reactionDamageReduction);
+        DamageReduction     = Mathf.Clamp(_itemDamageReduction + _characterDamageReduction + _synergyDynDamageReduction + _reactionDamageReduction + _itemDyn.damageReduction, 0f, MaxDamageReduction);
         ItemLifesteal       = _itemLifesteal + _awakeningLifesteal;
 
         // 시스템 스탯

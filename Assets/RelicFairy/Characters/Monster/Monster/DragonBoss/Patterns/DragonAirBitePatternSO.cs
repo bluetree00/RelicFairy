@@ -42,6 +42,7 @@ public class DragonAirBreathPatternSO : BossPatternSO
     [SerializeField] private float _attackRadius = 2.8f;
     [SerializeField] private float _attackCenterForwardOffset = 1.4f;
     [SerializeField] private int _attackDamage = 24;
+    [SerializeField] private float _damageMultiplier = 1.5f;
 
     [Header("Fireball")]
     [SerializeField] private GameObject _fireballPrefab;
@@ -96,6 +97,7 @@ public class DragonAirBreathPatternSO : BossPatternSO
     public float AttackRadius => _attackRadius;
     public float AttackCenterForwardOffset => _attackCenterForwardOffset;
     public int AttackDamage => _attackDamage;
+    public float DamageMultiplier => _damageMultiplier;
     public GameObject FireballPrefab => _fireballPrefab;
     public float FireballScale => _fireballScale;
     public GameObject ExplosionPrefab => _explosionPrefab;
@@ -132,6 +134,13 @@ public class DragonAirBreathPatternSO : BossPatternSO
         return bb.BodyState == BodyState.Airborne
                && bb.AirBiteCooldown <= 0f;
     }
+
+    /// <summary>연계(폭풍 날개 → 공중 물기 · 10-22 E3 D2) — 날개의 일부라 물기 쿨다운은 보지 않는다. 사슬은 두 칸까지.</summary>
+    public override bool CanFollowUp(BossPatternContext ctx)
+        => ctx.Ctx.Runtime.PlayerTarget != null
+           && ctx.Blackboard is DragonBossBlackboard bb
+           && bb.BodyState == BodyState.Airborne
+           && !bb.IsChainLink;
 
     public override SpecialStateBase GetRuntimeState() => _runtimeState;
 }
@@ -252,7 +261,9 @@ internal sealed class DragonAirBreathState : FullLockState<DragonAirBreathPatter
         }
 
         Vector3 playerPos = ctx.Runtime.PlayerTarget.position;
-        Vector3 target = new Vector3(playerPos.x, ctx.Transform.position.y, playerPos.z);
+        // 벽가의 플레이어에게 곧장 붙으면 몸이 벽 너머로 나갔다 — 벽 안면 − 몸 반경까지만(10-03 개선 1-3)
+        Vector3 target = DragonPatternFloorUtils.ClampInsideWalls(
+            new Vector3(playerPos.x, ctx.Transform.position.y, playerPos.z), DragonPatternFloorUtils.BodyRadiusOf(ctx));
         ctx.Transform.position = Vector3.MoveTowards(
             ctx.Transform.position,
             target,
@@ -373,9 +384,8 @@ internal sealed class DragonAirBreathState : FullLockState<DragonAirBreathPatter
         _fireballStartPos = _biteAttackPos;
         if (Data.FireballPrefab != null)
         {
-            _fireballGo = BossEffectPool.Spawn(Data.FireballPrefab, _fireballStartPos, Quaternion.identity);
-            if (_fireballGo != null)
-                _fireballGo.transform.localScale = Vector3.one * Data.FireballScale;
+            // 운석과 같은 풀 인스턴스 — 운석이 바꿔 둔 자식 배율 · 재생 속도를 되돌리며 꺼낸다(예전 그대로: 한 배율 · 회전 없음 · 10-19)
+            _fireballGo = DragonThreat.SpawnMeteor(Data.FireballPrefab, _fireballStartPos, Data.FireballScale, Data.FireballScale, fromCameraFar: false, uniform: true);   // 10-23 B4 운석 땅 효과 나눔(몸통 · 멀리 튀는 층)에서 빼고 한 배율 그대로
         }
 
         Managers.Sound?.PlayEffectAt(Data.FireRainSfx, ctx.Transform.position);
@@ -410,9 +420,10 @@ internal sealed class DragonAirBreathState : FullLockState<DragonAirBreathPatter
             "DragonAirBreathWarning",
             pos,
             Data.AttackRadius,
-            new Color(1f, 0.28f, 0.18f, 0.85f),
+            PatternGuideHelper.AttackFill,   // (10-23 가이드 색 통일)
             Data.WarningMarkerLifetime,
             Data.WarningMarkerHeightOffset);
+        _activeWarningZone.BeginFill(Mathf.Max(0.05f, Data.HitTime - Data.WarningTime));   // 다 차는 순간 = 물기 판정
     }
 
     private void ApplyFireballImpact(MonsterContext ctx)
@@ -438,7 +449,7 @@ internal sealed class DragonAirBreathState : FullLockState<DragonAirBreathPatter
             if (player == null)
                 continue;
 
-            player.TakeDamage(Data.AttackDamage);
+            player.TakeDamage(Mathf.RoundToInt(ctx.Config.stat.attackPower * Data.DamageMultiplier * ChainScale(ctx)), ctx.Monster.gameObject);   // 공격자 = 화룡(10-08 점검) · 연계 ×0.8(10-22 E3 D2)
             Data.playerStatusEffect?.Apply(player);
             break;
         }
@@ -491,7 +502,9 @@ internal sealed class DragonAirBreathState : FullLockState<DragonAirBreathPatter
             horizontal = ctx.Transform.forward * Data.MinAnchorDistance;
         }
 
-        anchor = playerPos + horizontal;
+        // 플레이어가 벽가에 있으면 앵커가 벽 너머 8 m까지 나가 화룡이 맵 밖에 떠 있었다(09-30)
+        // 바닥 상자 −2 m로는 벽 안 1 m라 몸이 벽에 걸렸다 → 벽 안면 − 몸 반경(10-03 개선 1-3)
+        anchor = DragonPatternFloorUtils.ClampInsideWalls(playerPos + horizontal, DragonPatternFloorUtils.BodyRadiusOf(ctx));
         anchor.y = _lockedAttackY;
         return anchor;
     }
@@ -512,10 +525,26 @@ internal sealed class DragonAirBreathState : FullLockState<DragonAirBreathPatter
         return forward.normalized;
     }
 
+    private const float BiteMaxReach = 6f;   // 착탄점은 화룡 발밑에서 이만큼 안
+
     private Vector3 GetGroundTarget(MonsterContext ctx)
     {
         Vector3 origin = ctx.Transform.position;
         origin.y = ctx.Runtime.SpawnPosition.y;
+
+        // 10-14 화룡 위협 — 자기 정면 1.35 m가 아니라 물기 판정 순간 플레이어가 있을 자리(지금 속도 · 6 m 안)
+        if (ctx.Runtime.PlayerTarget != null)
+        {
+            Vector3 aim = AimPoint(ctx) - origin;   // 첫 입은 날개가 남긴 가운데 길 위(10-22 E3 D2)
+            aim.y = 0f;
+            if (aim.sqrMagnitude > 0.01f)
+            {
+                float reach = Mathf.Clamp(aim.magnitude, Data.AttackCenterForwardOffset, BiteMaxReach);
+                Vector3 hitPos = origin + aim.normalized * reach;
+                hitPos.y = ctx.Runtime.SpawnPosition.y;
+                return hitPos;
+            }
+        }
 
         Vector3 forward = ctx.Transform.forward;
         forward.y = 0f;
@@ -534,6 +563,25 @@ internal sealed class DragonAirBreathState : FullLockState<DragonAirBreathPatter
         target.y = ctx.Runtime.SpawnPosition.y;
         return target;
     }
+
+    // 첫 입 — 폭풍 날개 바로 뒤(연계)면 가운데 안전 길 위, 예측 자리를 그 줄에 내린 점을 노린다(10-22 E3 D2). 그 밖엔 예측 자리
+    private Vector3 AimPoint(MonsterContext ctx)
+    {
+        Vector3 predicted = DragonThreat.PredictPlayer(ctx, Data.HitTime);
+        if (_completedBites > 0) return predicted;
+        if ((ctx.Monster as IBoss)?.Blackboard is not DragonBossBlackboard bb || Time.time > bb.SafeLaneUntil) return predicted;
+
+        bb.SafeLaneUntil = 0f;   // 한 번만
+        Vector3 along = predicted - bb.SafeLaneOrigin;
+        along.y = 0f;
+        Vector3 onLane = bb.SafeLaneOrigin + bb.SafeLaneDir * Mathf.Max(0f, Vector3.Dot(along, bb.SafeLaneDir));
+        onLane.y = predicted.y;
+        return onLane;
+    }
+
+    // 연계 둘째 칸이면 ×0.8(10-22 E3 D2)
+    private static float ChainScale(MonsterContext ctx)
+        => (ctx.Monster as IBoss)?.Blackboard is DragonBossBlackboard bb ? bb.ChainDamageScale : 1f;
 
     private static float GetHorizontalDistanceToPlayer(MonsterContext ctx)
     {
@@ -602,10 +650,10 @@ internal sealed class DragonAirBreathState : FullLockState<DragonAirBreathPatter
         if (dir.sqrMagnitude < 0.001f)
             return;
 
-        ctx.Transform.rotation = Quaternion.Slerp(
-            ctx.Transform.rotation,
-            Quaternion.LookRotation(dir),
-            rotationSpeed * Time.deltaTime);
+        const float TurnCap = 360f;   // 초당 — Slerp(dt×k)만이면 공중 브레스 중 49°/프레임 튐(10-19 실측)
+        ctx.Transform.rotation = Quaternion.RotateTowards(ctx.Transform.rotation,
+            Quaternion.Slerp(ctx.Transform.rotation, Quaternion.LookRotation(dir), rotationSpeed * Time.deltaTime),
+            TurnCap * Time.deltaTime);
     }
 
     private static void PlayAnim(MonsterContext ctx, string stateName, float fadeDuration)

@@ -17,8 +17,13 @@ public class GetHitState : IMonsterState
         ctx.Agent.enabled = false;
         ctx.Runtime.StateTimer = StunDuration;
 
-        if (ctx.Animator != null && !string.IsNullOrEmpty(ctx.Animation.getHitTrigger))
-            ctx.Animator.CrossFade(ctx.Animation.getHitTrigger, 0.05f, 0, 0f);
+        // 트리거 칸이 비면 상태 이름으로 — 트리거 없이 상태만 둔 컨트롤러(황소)는 경직 · 휘청에 동작이 없었다(10-14 정예 애니 점검)
+        if (ctx.Animator != null)
+        {
+            string hit = !string.IsNullOrEmpty(ctx.Animation.getHitTrigger) ? ctx.Animation.getHitTrigger : ctx.Animation.getHitStateName;
+            if (!string.IsNullOrEmpty(hit) && ctx.Animator.HasState(0, Animator.StringToHash(hit)))
+                ctx.Animator.CrossFade(hit, 0.05f, 0, 0f);
+        }
     }
 
     public virtual void Update(MonsterContext ctx)
@@ -57,11 +62,16 @@ public class GetHitState : IMonsterState
 
         // 넉백으로 밀린 Rigidbody 속도를 정지시킨 후 kinematic 복원 → NavMesh에 재스냅
         var rb = ctx.Monster.GetComponent<Rigidbody>();
+        // 넉백 없이 경직에 들어온 경우(가해자 없음·보스 등급)엔 바디가 여전히 kinematic이다 —
+        // 그때 속도를 넣으면 경고만 난다. DieState와 같은 가드.
         if (rb != null)
         {
-            rb.linearVelocity  = Vector3.zero;
-            rb.angularVelocity = Vector3.zero;
-            rb.isKinematic     = true;
+            if (!rb.isKinematic)
+            {
+                rb.linearVelocity  = Vector3.zero;
+                rb.angularVelocity = Vector3.zero;
+            }
+            rb.isKinematic = true;
         }
 
         ctx.Agent.enabled = true;

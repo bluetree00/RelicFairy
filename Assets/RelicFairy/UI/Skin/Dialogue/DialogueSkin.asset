@@ -1,0 +1,22 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 79cfb46166174f0489458c1bd3f06c7a, type: 3}
+  m_Name: DialogueSkin
+  m_EditorClassIdentifier:
+  plate: {fileID: 21300000, guid: 18e793abfa6a26f44a8853478c9f2421, type: 3}
+  namePlate: {fileID: 21300000, guid: 230d218a209b1cd40bdbcef97ae5991b, type: 3}
+  cornerTopLeft: {fileID: 21300000, guid: 25060842bc3dbb745a4898847fefa964, type: 3}
+  cornerTopRight: {fileID: 21300000, guid: be7f0d9179fc74749aa80fdb01b00cc2, type: 3}
+  cornerBottomLeft: {fileID: 21300000, guid: fbbeb29c714fec14e80f2f27c0460bde, type: 3}
+  cornerBottomRight: {fileID: 21300000, guid: e955218b2b182f84fb2552c8dbe4c236, type: 3}
+  flourishTop: {fileID: 21300000, guid: c4e19374de29347448c25322390f2dbf, type: 3}
+  flourishBottom: {fileID: 21300000, guid: b726e23d0bf413b4a9f2b3190a7d524c, type: 3}

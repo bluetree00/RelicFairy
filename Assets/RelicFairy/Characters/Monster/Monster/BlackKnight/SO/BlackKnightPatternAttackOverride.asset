@@ -19,26 +19,30 @@ MonoBehaviour:
     maxDistance: 1.3
     priority: 0
     cooldown: 0.85
-    damageDelay: 0.95
+    damageDelay: 0.45
     attackDuration: 1
     damageMultiplier: 1
     knockbackMultiplier: 1
     attackShapeOverride: {fileID: 11400000, guid: 8a87deef4ca24f1192c20d1f0f6f49a9,
       type: 2}
-    disableWarning: 1
+    disableWarning: 0
     warningRadius: 0
     warningDuration: 0
     warningShape: 0
-    castVfxPrefab: {fileID: 1893723492503102, guid: 08713d8f31fc33640b25eba281a09f43,
+    castVfxPrefab: {fileID: 1893723492503102, guid: 224e415794fc7cd4a82e700eb6415c35,
       type: 3}
     castVfxDuration: 0.9
-    castVfxDelay: 0.1
+    castVfxDelay: 0
+    castVfxLeadTime: 0.15
+    castVfxXRotationOffset: 0
     castVfxYRotationOffset: -90
+    castVfxZRotationOffset: 0
     castVfxForwardOffset: 0.5
-    castVfxRightOffset: 0.35
+    castVfxRightOffset: 0.1
     castVfxVerticalOffset: 0.9
-    castVfxScale: 1
+    castVfxScale: 0.3
     castVfxAttachToMonster: 1
+    castVfxAtPlayerPosition: 0
     useProceduralBeamVfx: 0
     proceduralBeamLength: 3
     proceduralBeamWidth: 0.16
@@ -48,32 +52,40 @@ MonoBehaviour:
     hitVfxPrefab: {fileID: 0}
     hitVfxScale: 1
     hitVfxOffset: {x: 0, y: 0, z: 0}
+    castSfx: {fileID: 8300000, guid: 8b7acdd4373d9d145bb0ad06fee6b391, type: 3}
+    castSfxVolume: 0.6
+    castSfxPitch: 1
+    castSfxPeakTime: 0.59
   - name: Thrust
     animationStateName: Attack02
     minDistance: 0
     maxDistance: 1.3
     priority: 1
     cooldown: 0.95
-    damageDelay: 1.0
+    damageDelay: 0.73
     attackDuration: 1.05
     damageMultiplier: 1.1
     knockbackMultiplier: 1.1
-    attackShapeOverride: {fileID: 11400000, guid: 8a87deef4ca24f1192c20d1f0f6f49a9,
+    attackShapeOverride: {fileID: 11400000, guid: a0ab17b7141c4fbdb74930c0930a7844,
       type: 2}
-    disableWarning: 1
+    disableWarning: 0
     warningRadius: 0
     warningDuration: 0
     warningShape: 0
-    castVfxPrefab: {fileID: 1893723492503102, guid: 08713d8f31fc33640b25eba281a09f43,
+    castVfxPrefab: {fileID: 1200950891393156, guid: e782ddae309f5884d835937af37c2d3e,
       type: 3}
     castVfxDuration: 0.95
-    castVfxDelay: 0.1
-    castVfxYRotationOffset: -90
+    castVfxDelay: 0
+    castVfxLeadTime: 0.15
+    castVfxXRotationOffset: 0
+    castVfxYRotationOffset: 0
+    castVfxZRotationOffset: 0
     castVfxForwardOffset: 0.6
-    castVfxRightOffset: 0.3
+    castVfxRightOffset: 0.1
     castVfxVerticalOffset: 0.8
-    castVfxScale: 0.9
+    castVfxScale: 1
     castVfxAttachToMonster: 1
+    castVfxAtPlayerPosition: 0
     useProceduralBeamVfx: 0
     proceduralBeamLength: 3
     proceduralBeamWidth: 0.16
@@ -83,32 +95,39 @@ MonoBehaviour:
     hitVfxPrefab: {fileID: 0}
     hitVfxScale: 1
     hitVfxOffset: {x: 0, y: 0, z: 0}
+    castSfx: {fileID: 8300000, guid: 8b7acdd4373d9d145bb0ad06fee6b391, type: 3}
+    castSfxVolume: 0.6
+    castSfxPitch: 1.1
+    castSfxPeakTime: 0.59
   - name: Overhead
     animationStateName: Attack03
     minDistance: 0
     maxDistance: 1.3
     priority: 2
     cooldown: 2.8
-    damageDelay: 1.3
+    damageDelay: 0.42
     attackDuration: 1.35
     damageMultiplier: 1.3
     knockbackMultiplier: 1.25
-    attackShapeOverride: {fileID: 11400000, guid: 8a87deef4ca24f1192c20d1f0f6f49a9,
-      type: 2}
-    disableWarning: 1
+    attackShapeOverride: {fileID: 0}
+    disableWarning: 0
     warningRadius: 1.5
     warningDuration: 0.65
     warningShape: 0
-    castVfxPrefab: {fileID: 1893723492503102, guid: 08713d8f31fc33640b25eba281a09f43,
+    castVfxPrefab: {fileID: 1644958980890870, guid: bca23e1d22af3404582ac6c498d1487e,
       type: 3}
     castVfxDuration: 1.25
-    castVfxDelay: 0.1
-    castVfxYRotationOffset: -90
-    castVfxForwardOffset: 0.4
-    castVfxRightOffset: 0.2
-    castVfxVerticalOffset: 0.9
-    castVfxScale: 1
+    castVfxDelay: 0
+    castVfxLeadTime: 0.15
+    castVfxXRotationOffset: 0
+    castVfxYRotationOffset: 0
+    castVfxZRotationOffset: 0
+    castVfxForwardOffset: 0
+    castVfxRightOffset: 0.1
+    castVfxVerticalOffset: 0.1
+    castVfxScale: 0.26
     castVfxAttachToMonster: 1
+    castVfxAtPlayerPosition: 0
     useProceduralBeamVfx: 0
     proceduralBeamLength: 3
     proceduralBeamWidth: 0.16
@@ -118,6 +137,10 @@ MonoBehaviour:
     hitVfxPrefab: {fileID: 0}
     hitVfxScale: 1
     hitVfxOffset: {x: 0, y: 0, z: 0}
+    castSfx: {fileID: 8300000, guid: 8b7acdd4373d9d145bb0ad06fee6b391, type: 3}
+    castSfxVolume: 0.6
+    castSfxPitch: 0.85
+    castSfxPeakTime: 0.59
   selectionMode: 1
   engageDistance: 1.2
   engageDistanceScale: 0.85

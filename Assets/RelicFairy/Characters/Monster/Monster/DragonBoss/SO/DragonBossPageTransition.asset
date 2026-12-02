@@ -1,0 +1,44 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4ffe175ff533fe244a63cca06b7e791b, type: 3}
+  m_Name: DragonBossPageTransition
+  m_EditorClassIdentifier: Assembly-CSharp::RelicFairy.Monster.BossPageTransitionPatternSO
+  _vfxPrefab: {fileID: 0}
+  _vfxScale: 1
+  _vfxOffset: {x: 0, y: 0, z: 0}
+  _vfxFollowTransform: 0
+  weight: 1
+  effectPrefab: {fileID: 0}
+  playerStatusEffect: {fileID: 0}
+  patternTag: page_transition
+  breakOverride: 1.5
+  staggerState: UGetHit Back Right
+  chargeState: AttackReady
+  roarState: UAttackWindHighStart
+  roarSpeed: 1
+  staggerSeconds: 0.5
+  lowShotSeconds: 0.8
+  lowShotHold: 0.5
+  refillSeconds: 2.4
+  roarHoldSeconds: 1.4
+  wideBack: 16
+  wideHeight: 12
+  roarDistance: 12
+  roarHeight: 3.5
+  bodyHeight: 3
+  roarVfxPrefab: {fileID: 1766868900565162, guid: f82a1a892a042c1438f8f4704a37e11b,
+    type: 3}
+  roarVfxScale: 2
+  flashColor: {r: 0.75, g: 0.55, b: 1, a: 1}
+  roarSfx: {fileID: 0}
+  dialogueKey: 
+  fallbackLine: "\u2026\uC2EC\uC5F0\uC758 \uBD88\uC774, \uB098\uB97C \uBD80\uB978\uB2E4."

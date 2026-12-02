@@ -1,326 +1,134 @@
 using System;
-using System.Collections.Generic;
-using System.Threading;
-using Cysharp.Threading.Tasks;
+using RelicFairy.Monster;
 using UnityEngine;
 
 /// <summary>
-/// 보스방 클리어 시 아레나 바깥으로 뻗어나가는 '이어지는 길'을 깐다.
+/// 보스방 클리어 시 다음 챕터 게이트(<see cref="ChapterGate"/>)를 <b>아레나 안쪽 출구 자리</b>에 세운다.
 ///
-/// 기존 ChapterGate(허공의 사각 포탈)를 대체하는 연출. 포탈로 순간이동하는 대신
-/// 벽이 열리고 길이 한 칸씩 뻗어나가 다음 방으로 걸어 나가는 흐름을 만든다.
-/// 길 끝에는 기존 ChapterGate를 그대로 세워 전환 판정을 재사용한다(전환 로직 무수정).
-///
-/// 출구 방향 결정 순서:
-///   1) 프리팹의 Exit 마커(이름이 "Exit"로 시작하는 자식) — 커스텀 아레나 규약과 동일
-///   2) 폴백: PlayerSpawn 반대 방향(= 보스 뒤편)으로 바닥 경계까지 전진
-/// 마커가 없어도 Ch1·Ch2·Ch4처럼 '남쪽 입구 → 북쪽 보스' 구조면 폴백만으로 올바르게 잡힌다.
+/// 예전엔 출구 마커에서 아레나 밖으로 18~19m 다리를 깔고 그 끝에 게이트를 세웠다. 절차 생성 방은 옆 방·지형이
+/// 바로 붙어 있어 다리가 맵을 뚫었고, 마커가 없으면 바닥 경계 추정으로 엉뚱한 곳에, 아레나가 없거나 계산이 실패하면
+/// 호출측이 넘긴 <b>보스 사망 위치</b>에 게이트가 났다. 게이트는 순간이동 장치라 다리가 없어도 성립하므로
+/// 다리를 없애고 위치 규칙만 남긴다:
+///   1) Next_Ch 마커 → 2) Exit 마커 : 마커에서 아레나 중심 쪽으로 <see cref="GateInset"/>만큼 물러난 자리(벽 앞, 바닥 위)
+///   3) 마커 없음                     : 아레나 중심에서 입구(PlayerSpawn) 반대편으로 <see cref="FallbackDist"/>
+///   4) 아레나 없음(격자 보스방)       : 방 중심(호출측이 방 루트 위치를 넘긴다 — 보스 위치가 아니다)
+/// Y는 Ground 레이캐스트로 바닥에 스냅한다. 벽은 건드리지 않는다 — 구멍 뒤는 허공이라 떨어진다.
+/// 마지막으로 그 자리가 플레이어와 걸어서 이어지는지 본다 — 마커가 막힌 구조 너머면(Ch3 기사 단상 뒤 제단, 10-03 소프트락)
+/// 플레이어와 이어진 가장 가까운 바닥으로 당긴다(<see cref="KeepReachable"/>).
 /// </summary>
-public sealed class BossExitPath : MonoBehaviour
+public static class BossExitPath
 {
     // ── Constants ──────────────────────────────────────────────
-    private const float TileSize      = 1f;    // CorridorBridgeSpawner의 blockCellSize와 동일 규약
-    private const int   PathWidth     = 5;     // 타일 수 (복도 너비와 동일)
-    private const float PathLength    = 18f;   // 아레나 밖으로 뻗는 길이(m)
-    private const float RevealStep    = 0.045f; // 한 행이 드러나는 간격(초) — 길이 뻗어나가는 연출
-    private const float TileRiseHeight = 0.8f;  // 타일이 아래에서 솟아오르는 높이
-    private const float TileRiseTime   = 0.25f;
-
-    /// <summary>바닥 레이어 — MapBuilder가 방 바닥에 쓰는 값과 동일해야 한다(플레이어 접지 판정·카메라가 이 레이어를 본다).
-    /// CreatePrimitive는 Default(0)로 생성되므로 반드시 덮어써야 길 위에서 접지가 성립한다.</summary>
-    private const int   GroundLayer   = 3;
-
-    /// <summary>폴백 타일 색 — 아레나 바닥 머티리얼을 못 구했을 때만 사용.</summary>
-    private static readonly Color FallbackTileColor = new Color(0.32f, 0.30f, 0.28f, 1f);
-
-    // ── Private fields ─────────────────────────────────────────
-    private readonly List<Transform> _tiles = new List<Transform>();
+    /// <summary>출구 마커(벽 위치)에서 아레나 안쪽으로 물러나는 거리. 게이트 폭 3.5m가 벽에 파묻히지 않게.</summary>
+    private const float GateInset    = 3.0f;
+    /// <summary>마커가 없을 때 아레나 중심에서 보스 뒤편으로 나가는 거리 — 보스 시체·중앙 연출과 겹치지 않게.</summary>
+    private const float FallbackDist = 6.0f;
+    /// <summary>바닥 레이어 — MapBuilder가 방 바닥에 쓰는 값과 동일.</summary>
+    private const int   GroundLayer  = 3;
 
     // ── Public Methods ─────────────────────────────────────────
+    /// <summary>보스방 클리어 시 호출. 게이트를 세우고 그 위치를 돌려준다(카메라 연출용).</summary>
+    public static Vector3 Spawn(Vector3 roomCenter, Transform arena)
+    {
+        Vector3 pos = ResolveGatePosition(roomCenter, arena);
+        pos.y = SnapToGroundY(pos, arena);
+        pos = KeepReachable(pos);
+        ChapterGate.Spawn(pos);
+        Debug.Log($"[BossExitPath] 챕터 게이트 배치 {pos} (arena={(arena != null ? arena.name : "없음")})");
+        return pos;
+    }
 
     /// <summary>
-    /// 보스방 클리어 시 호출. 아레나에서 출구 방향을 산출해 길을 깔고 끝에 챕터 게이트를 세운다.
-    /// arena가 null이면(격자 폴백 방) 기존 동작대로 roomCenter에 게이트만 세운다.
+    /// S5 층계 회랑용 — 게이트를 세우지 않고 출구 자리(바닥에 맞춤)와 <b>아레나 밖 쪽</b>(마커 방향)만 돌려준다.
+    /// 마커가 없으면 아레나 중심에서 출구 자리로 향하는 방향.
     /// </summary>
-    public static void Spawn(Vector3 roomCenter, Transform arena, CorridorStyleSO style)
+    public static Vector3 ResolveExit(Vector3 roomCenter, Transform arena, out Vector3 outward)
     {
-        if (arena == null)
-        {
-            // 커스텀 아레나가 아닌 방 — 길을 깔 기준 형상이 없다. 기존 게이트로 폴백.
-            Debug.Log("[BossExitPath] 아레나 없음 — 챕터 게이트만 스폰(폴백)");
-            ChapterGate.Spawn(roomCenter);
-            return;
-        }
-
-        var go = new GameObject("@BossExitPath");
-        go.transform.position = roomCenter;
-        go.AddComponent<BossExitPath>().Build(roomCenter, arena, style);
+        Vector3 pos = ResolveGatePosition(roomCenter, arena);
+        pos.y = SnapToGroundY(pos, arena);
+        pos = KeepReachable(pos);
+        Transform marker = arena != null ? (FindMarker(arena, "Next_Ch") ?? FindMarker(arena, "Exit")) : null;
+        outward = marker != null ? Flatten(marker.position - pos)
+                : arena != null  ? Flatten(pos - arena.position)
+                                 : Vector3.forward;
+        if (outward.sqrMagnitude < 0.01f) outward = Vector3.forward;
+        outward.Normalize();
+        return pos;
     }
 
     // ── Private Methods ────────────────────────────────────────
-
-    private void Build(Vector3 roomCenter, Transform arena, CorridorStyleSO style)
+    private static Vector3 ResolveGatePosition(Vector3 roomCenter, Transform arena)
     {
-        if (!ResolveExit(roomCenter, arena, out Vector3 exitPos, out Vector3 dir))
+        if (arena == null) return roomCenter;
+
+        Vector3 center = arena.position;
+        Transform marker = FindMarker(arena, "Next_Ch") ?? FindMarker(arena, "Exit");
+        if (marker != null)
         {
-            Debug.LogWarning("[BossExitPath] 출구 방향 산출 실패 — 챕터 게이트만 스폰(폴백)");
-            ChapterGate.Spawn(roomCenter);
-            return;
+            // 마커는 벽 위치다 — 중심 쪽으로 물러나 바닥 위에 선다. 마커가 중심과 겹치면 마커 정면의 반대로.
+            Vector3 inward = Flatten(center - marker.position);
+            if (inward.sqrMagnitude < 0.01f) inward = -Flatten(marker.forward);
+            if (inward.sqrMagnitude < 0.01f) inward = Vector3.back;
+            return marker.position + inward.normalized * GateInset;
         }
 
-        // 출구 Y를 실제 걷는 바닥 표면으로 스냅한다.
-        // Exit 마커가 기둥(SM_PROXY_Tower 등) 피벗에 붙으면 그 Y가 바닥 밑동일 수 있고(Ch2 사례),
-        // 그대로 쓰면 길이 걷는 바닥 아래로 깔려 넘어갈 수 없다. 길은 항상 지면 복도이므로
-        // 출구 지점에서 Ground를 내리쏴 실제 표면 Y로 맞춘다(못 찾으면 원래 Y 유지 — 회귀 0).
-        exitPos.y = SnapToGroundY(exitPos);
-
-        OpenWallAt(exitPos, dir, arena);
-
-        Material tileMat = style?.floorTilePrefab != null ? null : SampleFloorMaterial(arena);
-        BuildPathAsync(exitPos, dir, style, tileMat, this.GetCancellationTokenOnDestroy()).Forget();
+        // 마커 없음 — 입구 반대편(보스 뒤편). 입구도 없으면 아레나 정면.
+        var spawn = arena.Find("PlayerSpawn");
+        Vector3 dir = spawn != null ? Flatten(center - spawn.position) : Flatten(arena.forward);
+        if (dir.sqrMagnitude < 0.01f) dir = Vector3.forward;
+        Debug.LogWarning("[BossExitPath] 출구 마커(Next_Ch/Exit) 없음 — 입구 반대편에 게이트를 세운다");
+        return center + dir.normalized * FallbackDist;
     }
 
     /// <summary>
-    /// 출구 지점과 방향을 정한다. Exit 마커 우선, 없으면 PlayerSpawn 반대편 바닥 경계.
+    /// 출구 자리가 플레이어와 걸어서 이어지는가 — 안 이어지면 플레이어와 이어진 가장 가까운 바닥(가까운 면 3 · 6 · 12 m →
+    /// 없으면 플레이어에서 출구 쪽으로 곧게 가다 이어진 면이 끝나는 자리에서 1.5 m 안쪽). 플레이어 · NavMesh가 없으면 그대로.
+    /// 계단은 이 자리에서 마커 쪽으로 오르므로(4칸 · 안쪽으로 4 m) 가장자리에서 물린 자리면 계단 발치가 플레이어 쪽 바닥에 놓인다.
     /// </summary>
-    private bool ResolveExit(Vector3 roomCenter, Transform arena, out Vector3 exitPos, out Vector3 dir)
+    private static Vector3 KeepReachable(Vector3 pos)
     {
-        exitPos = roomCenter;
-        dir     = Vector3.forward;
+        var player = GameRunBootstrapper.Instance?.Run?.Player;
+        if (player == null) return pos;
+        Vector3 at = player.transform.position;
+        // 기준점 둘 다 플레이어 — 아레나 중심이 단상 위일 수 있다(기사)
+        if (!BossArenaGuard.TryPullInside(pos, pos.y, player.transform, at, null, out var inside)) return pos;
+        Debug.LogWarning($"[BossExitPath] 출구 자리 {pos}가 플레이어 {at}와 걸어서 이어지지 않음 — 이어진 바닥 {inside}로 당긴다");
+        return inside;
+    }
 
-        // 1) Exit 마커 — 커스텀 아레나 규약(GameRunBootstrapper.CollectArenaExitSlots와 동일)
+    /// <summary>이름이 prefix로 시작하는 자식(비활성 포함)을 찾는다.</summary>
+    private static Transform FindMarker(Transform arena, string prefix)
+    {
         var all = arena.GetComponentsInChildren<Transform>(true);
         for (int i = 0; i < all.Length; i++)
-        {
-            var t = all[i];
-            if (t == arena || !t.name.StartsWith("Exit", StringComparison.OrdinalIgnoreCase)) continue;
-
-            exitPos = t.position;
-            dir     = Flatten(t.forward);
-            return dir.sqrMagnitude > 0.01f;
-        }
-
-        // 2) 폴백 — 입구(PlayerSpawn) 반대 방향 = 보스 뒤편.
-        var spawn = arena.Find("PlayerSpawn");
-        if (spawn == null)
-        {
-            Debug.LogWarning("[BossExitPath] Exit 마커도 PlayerSpawn도 없음 — 방향을 정할 수 없다");
-            return false;
-        }
-
-        dir = Flatten(roomCenter - spawn.position);
-        if (dir.sqrMagnitude < 0.01f) return false;
-
-        // 바닥 경계까지 전진해 벽 위치를 출구로 삼는다.
-        exitPos = ProjectToFloorEdge(arena, roomCenter, dir);
-        return true;
-    }
-
-    /// <summary>출구 XZ에서 Ground 레이어를 내리쏴 걷는 바닥 표면 Y를 구한다. 못 맞히면 원래 Y 유지.</summary>
-    private static float SnapToGroundY(Vector3 exitPos)
-    {
-        int mask = 1 << GroundLayer;
-        var origin = exitPos + Vector3.up * 10f;
-        // 바닥이 트리거일 수도 있어(예: 일부 아레나 Floor) Collide로 강제 검사.
-        return Physics.Raycast(origin, Vector3.down, out RaycastHit hit, 30f, mask, QueryTriggerInteraction.Collide)
-            ? hit.point.y
-            : exitPos.y;
-    }
-
-    /// <summary>아레나 바닥 렌더러 경계에서 dir 방향 끝점을 구한다. 바닥을 못 찾으면 방 중앙에서 고정 거리.</summary>
-    private static Vector3 ProjectToFloorEdge(Transform arena, Vector3 roomCenter, Vector3 dir)
-    {
-        var floor = FindFloor(arena);
-        var rend  = floor != null ? floor.GetComponent<Renderer>() : null;
-        if (rend == null)
-        {
-            Debug.LogWarning("[BossExitPath] Floor 렌더러 없음 — 방 중앙에서 15m 지점을 출구로 사용");
-            return roomCenter + dir * 15f;
-        }
-
-        var b = rend.bounds;
-        // dir 축으로 경계까지의 거리(사각 바닥 가정 — 지배적인 축만 사용)
-        float reach = Mathf.Abs(dir.z) >= Mathf.Abs(dir.x) ? b.extents.z : b.extents.x;
-        return new Vector3(b.center.x, b.max.y, b.center.z) + dir * reach;
-    }
-
-    /// <summary>"Floor" 또는 "~Floor" 등 이름에 Floor가 포함된 직계 자식을 찾는다.</summary>
-    private static Transform FindFloor(Transform arena)
-    {
-        foreach (Transform child in arena)
-        {
-            if (child.name.IndexOf("Floor", StringComparison.OrdinalIgnoreCase) >= 0)
-                return child;
-        }
+            if (all[i] != arena && all[i].name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                return all[i];
         return null;
     }
 
-    /// <summary>
-    /// 출구 지점을 막고 있는 벽 오브젝트를 비활성화해 길을 낸다.
-    /// 바닥은 제외하고, 아레나 자식이면서 출구 폭 안에 걸린 콜라이더만 끈다.
-    /// </summary>
-    private static void OpenWallAt(Vector3 exitPos, Vector3 dir, Transform arena)
+    /// <summary>XZ에서 Ground 레이어를 내리쏴 걷는 바닥 Y를 구한다. 마커 Y가 바닥 아래일 수 있어 높은 지점에서 쏜다.
+    /// 실패 시 아레나 Floor 렌더러 상단, 그마저 없으면 입력 Y.</summary>
+    private static float SnapToGroundY(Vector3 pos, Transform arena)
     {
-        var half = new Vector3(PathWidth * 0.5f, 3f, 2.5f);
-        var hits = Physics.OverlapBox(exitPos + Vector3.up * 1.5f, half, Quaternion.LookRotation(dir));
-        int opened = 0;
+        int mask = 1 << GroundLayer;
+        var origin = new Vector3(pos.x, pos.y + 100f, pos.z);
+        if (Physics.Raycast(origin, Vector3.down, out RaycastHit hit, 200f, mask, QueryTriggerInteraction.Collide))
+            return hit.point.y;
 
-        for (int i = 0; i < hits.Length; i++)
+        if (arena != null)
         {
-            var t = hits[i].transform;
-            if (!t.IsChildOf(arena)) continue;                 // 아레나 밖 오브젝트는 건드리지 않는다
-            if (t.name.StartsWith("Floor", StringComparison.OrdinalIgnoreCase)) continue;
-            if (t.GetComponentInParent<PlayerController>() != null) continue;
-
-            t.gameObject.SetActive(false);
-            opened++;
-        }
-
-        if (opened > 0) Debug.Log($"[BossExitPath] 출구 벽 {opened}개 개방");
-        else Debug.LogWarning("[BossExitPath] 출구에서 벽을 찾지 못함 — 이미 열린 구조이거나 위치가 어긋났을 수 있다");
-    }
-
-    /// <summary>아레나 바닥 머티리얼을 그대로 빌려 길의 톤을 방과 일치시킨다(폴백 타일용).</summary>
-    private static Material SampleFloorMaterial(Transform arena)
-    {
-        var floor = FindFloor(arena);
-        var rend  = floor != null ? floor.GetComponent<Renderer>() : null;
-        return rend != null ? rend.sharedMaterial : null;
-    }
-
-    /// <summary>길을 한 행씩 깔며 드러낸다 — 출구에서 바깥으로 뻗어나가는 연출.</summary>
-    private async UniTaskVoid BuildPathAsync(
-        Vector3 exitPos, Vector3 dir, CorridorStyleSO style, Material fallbackMat, CancellationToken ct)
-    {
-        var right = Vector3.Cross(Vector3.up, dir).normalized;
-        int rows   = Mathf.CeilToInt(PathLength / TileSize);
-        int half   = PathWidth / 2;
-        var rot    = Quaternion.LookRotation(dir);
-
-        try
-        {
-            for (int i = 0; i < rows; i++)
+            foreach (Transform child in arena)
             {
-                var rowCenter = exitPos + dir * ((i + 0.5f) * TileSize);
-
-                for (int lane = -half; lane <= half; lane++)
-                {
-                    var pos  = rowCenter + right * (lane * TileSize);
-                    var tile = CreateTile(pos, rot, style, fallbackMat);
-                    if (tile != null) _tiles.Add(tile);
-                }
-
-                SpawnEdgeDeco(rowCenter, right, half, i, style);
-
-                await UniTask.Delay(TimeSpan.FromSeconds(RevealStep), cancellationToken: ct);
-            }
-
-            PlaceGateAtEnd(exitPos + dir * PathLength, dir);
-        }
-        catch (OperationCanceledException)
-        {
-            // 방 정리 중 취소 — 이미 깔린 타일은 방과 함께 파괴된다.
-        }
-    }
-
-    private Transform CreateTile(Vector3 pos, Quaternion rot, CorridorStyleSO style, Material fallbackMat)
-    {
-        GameObject go;
-
-        if (style?.floorTilePrefab != null)
-        {
-            go = Instantiate(style.floorTilePrefab, pos, rot, transform);
-        }
-        else
-        {
-            // 테마 코리더 스타일이 없는 챕터(Ch2~4) — 아레나 바닥 머티리얼을 빌려 톤을 맞춘다.
-            go = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            go.name = "PathTile";
-            go.transform.SetParent(transform, false);
-            go.transform.SetPositionAndRotation(pos + Vector3.down * 0.1f, rot);
-            go.transform.localScale = new Vector3(TileSize, 0.2f, TileSize);
-
-            if (go.TryGetComponent<Renderer>(out var rend))
-            {
-                if (fallbackMat != null) rend.sharedMaterial = fallbackMat;
-                else RuntimePrimitiveMaterial.Apply(rend, FallbackTileColor);
+                if (child.name.IndexOf("Floor", StringComparison.OrdinalIgnoreCase) < 0) continue;
+                if (child.TryGetComponent<Renderer>(out var rend)) return rend.bounds.max.y;
             }
         }
-
-        // 프리팹 경로/프리미티브 경로 모두 Ground로 통일 — 안 하면 길 위에서 접지 판정이 실패한다.
-        SetLayerRecursive(go, GroundLayer);
-
-        RiseInAsync(go.transform, this.GetCancellationTokenOnDestroy()).Forget();
-        return go.transform;
-    }
-
-    private static void SetLayerRecursive(GameObject go, int layer)
-    {
-        go.layer = layer;
-        foreach (Transform child in go.transform)
-            SetLayerRecursive(child.gameObject, layer);
-    }
-
-    /// <summary>타일이 아래에서 솟아오르며 자리잡는다 — 길이 만들어지는 느낌.</summary>
-    private static async UniTaskVoid RiseInAsync(Transform tile, CancellationToken ct)
-    {
-        if (tile == null) return;
-
-        Vector3 to   = tile.position;
-        Vector3 from = to + Vector3.down * TileRiseHeight;
-        tile.position = from;
-
-        float t = 0f;
-        try
-        {
-            while (t < TileRiseTime)
-            {
-                if (tile == null) return;
-                ct.ThrowIfCancellationRequested();
-                t += Time.deltaTime;
-                float k = Mathf.Clamp01(t / TileRiseTime);
-                tile.position = Vector3.Lerp(from, to, 1f - (1f - k) * (1f - k)); // ease-out
-                await UniTask.Yield();
-            }
-            if (tile != null) tile.position = to;
-        }
-        catch (OperationCanceledException) { }
-    }
-
-    /// <summary>길 양옆 장식 — 스타일에 프리팹이 있을 때만. 간격은 스타일의 edgeObjectSpacing을 따른다.</summary>
-    private void SpawnEdgeDeco(Vector3 rowCenter, Vector3 right, int half, int rowIndex, CorridorStyleSO style)
-    {
-        if (style == null) return;
-
-        int spacing = Mathf.Max(1, Mathf.RoundToInt(style.edgeObjectSpacing / TileSize));
-        if (rowIndex % spacing != 0) return;
-
-        float offset = (half + 0.5f) * TileSize;
-        PlaceEdge(style.leftEdgePrefabs,  rowCenter + right * offset);
-        PlaceEdge(style.rightEdgePrefabs, rowCenter - right * offset);
-    }
-
-    private void PlaceEdge(GameObject[] pool, Vector3 pos)
-    {
-        if (pool == null || pool.Length == 0) return;
-        var prefab = pool[UnityEngine.Random.Range(0, pool.Length)];
-        if (prefab != null) Instantiate(prefab, pos, Quaternion.identity, transform);
-    }
-
-    /// <summary>길 끝에 챕터 게이트를 세운다 — 전환 판정은 기존 ChapterGate가 그대로 담당.</summary>
-    private void PlaceGateAtEnd(Vector3 endPos, Vector3 dir)
-    {
-        ChapterGate.Spawn(endPos);
-
-        // 도착 지점 강조 — 일반 방 게이트가 쓰는 포털 VFX를 그대로 재사용해 톤을 맞춘다.
-        var portal = GameRunBootstrapper.Instance?.GatePortalPrefab;
-        if (portal != null)
-            Instantiate(portal, endPos + Vector3.up * 1.5f, Quaternion.LookRotation(-dir), transform);
+        return pos.y;
     }
 
     private static Vector3 Flatten(Vector3 v)
     {
         v.y = 0f;
-        return v.sqrMagnitude > 0.0001f ? v.normalized : Vector3.zero;
+        return v;
     }
 }

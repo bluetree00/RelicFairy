@@ -87,10 +87,12 @@ public class GridManager : MonoBehaviour
 
         var squares = ResolveFootprint(shape, anchor, out bool allValid);
         if (squares == null) return;
+        if (!RuneBlockBudget.FitsSame(shape.ItemData)) allValid = false;   // 같은 룬 상한(10-14) — 손을 놓기 전에 빨강
 
+        // 미리보기는 타일 위 겹판이다 — 타일 무늬가 비치게 0.55(09-27, 예전 0.85는 타일 밑에 깔려 있을 때 값).
         Color color = allValid
-            ? new Color(0.2f, 0.9f, 0.3f, 0.85f)
-            : new Color(1f, 0.25f, 0.25f, 0.85f);
+            ? new Color(0.2f, 0.9f, 0.3f, 0.55f)
+            : new Color(1f, 0.25f, 0.25f, 0.55f);
 
         foreach (var sq in squares) sq.SetPreviewHighlight(true, color);
         _previewSquares.AddRange(squares);
@@ -111,6 +113,7 @@ public class GridManager : MonoBehaviour
 
         var result = new List<GridSquare>(offsets.Count);
         string element = RuneZoneRule.ElementOf(shape.ItemData);
+        bool isLegendary = RuneZoneRule.NoCenter(shape.ItemData);   // 중앙 금지(레전드리·존핵)
 
         foreach (var off in offsets)
         {
@@ -123,7 +126,7 @@ public class GridManager : MonoBehaviour
 
             if (found == null) { allValid = false; continue; }   // 판 밖
             if (!found.isPlaceable || found.isOccupied) allValid = false;
-            if (!RuneZoneRule.Accepts(found, element))    allValid = false;
+            if (!RuneZoneRule.Accepts(found, element, isLegendary)) allValid = false;
             if (!result.Contains(found)) result.Add(found);
         }
 
@@ -184,6 +187,7 @@ public class GridManager : MonoBehaviour
         bool allValid = true;
         var targets = new List<GridSquare>();
         string element = RuneZoneRule.ElementOf(shape.ItemData);
+        bool isLegendary = RuneZoneRule.NoCenter(shape.ItemData);   // 중앙 금지(레전드리·존핵)
 
         for (int i = 0; i < shape.transform.childCount; i++)
         {
@@ -196,11 +200,12 @@ public class GridManager : MonoBehaviour
             if (firstBlock == null) { firstBlock = block; firstTargetSq = sq; }
             if (!sq.isPlaceable || sq.isOccupied) allValid = false;
             // 속성 불일치 칸은 프리뷰에서 빨강 — 손을 놓기 전에 왜 안 되는지 보이게 한다.
-            if (!RuneZoneRule.Accepts(sq, element)) allValid = false;
+            if (!RuneZoneRule.Accepts(sq, element, isLegendary)) allValid = false;
             if (!targets.Contains(sq)) targets.Add(sq);
         }
 
         if (firstBlock == null || firstTargetSq == null) return false;
+        if (!RuneBlockBudget.FitsSame(shape.ItemData)) allValid = false;   // 같은 룬 상한(10-14)
 
         // 스냅 오프셋: 첫 번째 블록을 타깃 Square 중심에 맞추는 shape 로컬 이동량
         var shapeRT     = (RectTransform)shape.transform;
@@ -210,14 +215,95 @@ public class GridManager : MonoBehaviour
         Vector3 localDelta = shapeParent.InverseTransformVector(worldDelta);
         snapOffset = new Vector2(localDelta.x, localDelta.y);
 
+        // 미리보기는 타일 위 겹판이다 — 타일 무늬가 비치게 0.55(09-27, 예전 0.85는 타일 밑에 깔려 있을 때 값).
         Color color = allValid
-            ? new Color(0.2f, 0.9f, 0.3f, 0.85f)
-            : new Color(1f, 0.25f, 0.25f, 0.85f);
+            ? new Color(0.2f, 0.9f, 0.3f, 0.55f)
+            : new Color(1f, 0.25f, 0.25f, 0.55f);
 
         foreach (var sq in targets)
             sq.SetPreviewHighlight(true, color);
         _previewSquares.AddRange(targets);
         return true;
+    }
+
+    /// <summary>
+    /// 이 셰이프를 지금 자리에 놓으려 할 때 <b>길을 막고 있는 룬들</b>을 모은다.
+    ///
+    /// <para>레전더리는 자기 속성 존의 대부분(14/19칸)을 먹으므로, 그 속성을 키워놨다면
+    /// 배치에 앞서 <b>기존 룬을 다 걷어내야</b> 한다. 손으로 하나씩 빼게 두면
+    /// "좋은 걸 얻었는데 노동이 시작된다"가 되므로, 한 번에 묻고 한 번에 처리하기 위한 조회다.</para>
+    ///
+    /// <para><b>점유 외의 이유</b>(판 밖 · 배치 불가 칸 · 속성 존 불일치)로 막혀 있으면
+    /// 걷어내도 못 놓으므로 <c>false</c>를 돌려준다 — 헛되이 폐기시키지 않는다.</para>
+    /// </summary>
+    /// <returns>점유만 치우면 놓을 수 있으면 true. blockers는 그때 비워야 할 룬 목록.</returns>
+    public bool TryGetBlockingItems(Shape shape, List<RuntimeItemData> blockers)
+    {
+        blockers?.Clear();
+        if (shape == null) return false;
+
+        string element     = RuneZoneRule.ElementOf(shape.ItemData);
+        bool   isLegendary = RuneZoneRule.NoCenter(shape.ItemData);   // 중앙 금지(레전드리·존핵)
+
+        for (int i = 0; i < shape.transform.childCount; i++)
+        {
+            var block = shape.transform.GetChild(i) as RectTransform;
+            if (block == null) continue;
+
+            GridSquare square = FindClosestSquare(block);
+            if (square == null) return false;                                   // 판 밖
+            if (!square.isPlaceable) return false;                              // 애초에 못 놓는 칸
+            if (!RuneZoneRule.Accepts(square, element, isLegendary)) return false;   // 속성 존 불일치
+
+            if (!square.isOccupied) continue;
+
+            var occupier = square.occupyingItem;
+            if (occupier == null) return false;   // 점유인데 주인을 모른다 — 안전하게 포기
+            if (blockers != null && !blockers.Contains(occupier)) blockers.Add(occupier);
+        }
+        return true;
+    }
+
+    /// <summary>
+    /// 방금 놓기가 <b>왜</b> 실패했는지(토스트 문구). 한 칸이라도 판 위에 걸쳤을 때만 말한다 — 전부 판 밖이면
+    /// 「보관함으로 되돌리기」라 알리지 않는다(null). 판정 순서는 <see cref="TryPlaceShape"/>와 같다.
+    /// </summary>
+    public string DescribeDropFailure(Shape shape)
+    {
+        if (grid == null || shape == null) return null;
+
+        string element  = RuneZoneRule.ElementOf(shape.ItemData);
+        bool   noCenter = RuneZoneRule.NoCenter(shape.ItemData);
+        bool onBoard = false, offBoard = false, occupied = false, zone = false, center = false, reach = false;
+
+        for (int i = 0; i < shape.transform.childCount; i++)
+        {
+            if (shape.transform.GetChild(i) is not RectTransform block) continue;
+            var sq = FindClosestSquare(block);
+            if (sq == null) { offBoard = true; continue; }
+            onBoard = true;
+            if (sq.isOccupied) occupied = true;
+            else if (!RuneZoneRule.Accepts(sq, element, noCenter))
+            {
+                if (sq.zoneCode == ElementDef.CenterCode) center = true; else zone = true;
+            }
+            else if (!sq.isPlaceable) reach = true;
+        }
+
+        if (!onBoard)  return null;
+        int used = RuneBlockBudget.UsedExcept(shape.ItemData);
+        if (!RuneBlockBudget.Fits(used)) return RuneBlockBudget.FullMessage(used);
+        if (!RuneBlockBudget.FitsSame(shape.ItemData)) return RuneBlockBudget.SameMessage(shape.ItemData);
+        if (offBoard)  return "룬 전체가 판 안에 들어가야 합니다";
+        if (center)    return "Legendary 룬과 핵 룬은 중앙에 놓을 수 없습니다";
+        if (zone)
+        {
+            string n = ElementDef.GetById(element)?.Name ?? element;
+            return Loc.F("{0} 룬은 {1} 존에만 놓을 수 있습니다", n, n);
+        }
+        if (occupied)  return "이미 룬이 놓인 칸입니다";
+        if (reach)     return "같은 존에 놓인 룬 가까이에만 놓을 수 있습니다";
+        return null;
     }
 
     /// <summary>셰이프 프리뷰를 지운다.</summary>
@@ -255,6 +341,7 @@ public class GridManager : MonoBehaviour
         RectTransform firstBlock = null;
         RectTransform firstTarget = null;
         string element = RuneZoneRule.ElementOf(shape.ItemData);
+        bool isLegendary = RuneZoneRule.NoCenter(shape.ItemData);   // 중앙 금지(레전드리·존핵)
 
         for (int i = 0; i < shape.transform.childCount; i++)
         {
@@ -266,8 +353,8 @@ public class GridManager : MonoBehaviour
             if (square == null) return false;
             if (!square.isPlaceable) return false;
             if (square.isOccupied) return false;
-            // 룬은 자기 속성 존(또는 중앙)에만 놓인다.
-            if (!RuneZoneRule.Accepts(square, element)) return false;
+            // 룬은 자기 속성 존에만 놓인다 (레전드리는 중앙 금지).
+            if (!RuneZoneRule.Accepts(square, element, isLegendary)) return false;
 
             if (!candidateSquares.Contains(square))
                 candidateSquares.Add(square);
@@ -275,6 +362,12 @@ public class GridManager : MonoBehaviour
             if (firstTarget == null)
                 firstTarget = square.GetComponent<RectTransform>();
         }
+
+        // 룬 수 상한 — 판 전체 룬 개수(RuneBlockBudget, 10-10 칸 → 개수). 끌어 놓기 · 칸 누르기 · 자리 비우고 배치가 모두 여기를 지난다(세이브 복원은 안 지난다).
+        // 이미 판에 놓인 룬을 옮기는 중이면 자기 자신은 세지 않는다.
+        if (!RuneBlockBudget.Fits(RuneBlockBudget.UsedExcept(shape.ItemData))) return false;
+        // 같은 룬 상한(10-14 · 판에 2개까지) — 같은 자리 · 같은 규칙(세이브 복원은 안 지난다)
+        if (!RuneBlockBudget.FitsSame(shape.ItemData)) return false;
 
         // Snap by delta (keeps multi-block shape aligned)
         if (placementRules == null || placementRules.snapShapeToFirstSquare)

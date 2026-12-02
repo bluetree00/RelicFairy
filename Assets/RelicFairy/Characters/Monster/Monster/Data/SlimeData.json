@@ -2,10 +2,10 @@
   "monsterName": "외눈슬라임",
   "grade": "Normal",
   "stat": {
-    "maxHp": 10,
+    "maxHp": 16,
     "defense": 1.0,
-    "attackPower": 10.0,
-    "moveSpeed": 1.0,
+    "attackPower": 20.0,
+    "moveSpeed": 2.0,
     "attackRange": 2.0,
     "attackRadius": 1.0,
     "attackRate": 1.0,
@@ -19,7 +19,7 @@
   "patrol": {
     "patrolType": "Horizontal",
     "patrolRange": 3.0,
-    "patrolSpeed": 1.0,
+    "patrolSpeed": 1.2,
     "waypointWaitTime": 0.5
   },
   "combat": {

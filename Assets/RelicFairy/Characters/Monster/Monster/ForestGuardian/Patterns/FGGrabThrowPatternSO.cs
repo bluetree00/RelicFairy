@@ -27,6 +27,9 @@ public class FGGrabThrowPatternSO : BossPatternSO
     [Tooltip("잡기 판정까지 대기 시간 (초) — 손이 닿는 시점")]
     public float grabTime = 0.3f;
 
+    [Tooltip("손을 뻗기 전 예고 (초) — 준비 자세로 가이드가 이만큼 먼저 차오른다. 잡기 0.18초만으로는 보고 피할 수 없었다(10-01 감사)")]
+    public float grabWarnLead = 0.32f;
+
     [Tooltip("첫 번째 내리찍기 데미지 시점 (grabTime 기준 경과 초)")]
     public float slam1Offset = 1.7f;
 
@@ -71,11 +74,6 @@ public class FGGrabThrowPatternSO : BossPatternSO
     [Tooltip("플레이어를 던지는 타이밍에 재생할 사운드")]
     public AudioClip throwSfx;
 
-    // ── 비주얼 ────────────────────────────────────────────
-    [Header("GrabThrow — Visual")]
-    [Tooltip("잡기 경고장판 프리팹 (FanMeshWarning 포함, 45°). null이면 effectPrefab 사용.")]
-    public GameObject warningZonePrefab;
-
     // ── 연계 패턴 ─────────────────────────────────────────
     [Header("GrabThrow — Combo Chain")]
     [Tooltip("잡기 성공 후 1페이즈에서 연계할 패턴 SO. null이면 연계 없음.")]
@@ -108,9 +106,6 @@ public class FGGrabThrowPatternSO : BossPatternSO
     }
 
     public override SpecialStateBase GetRuntimeState() => _state;
-
-    internal GameObject ResolveWarningPrefab()
-        => warningZonePrefab != null ? warningZonePrefab : effectPrefab;
 }
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -119,7 +114,9 @@ public class FGGrabThrowPatternSO : BossPatternSO
 
 public class FGGrabThrowState : FullLockState<FGGrabThrowPatternSO>
 {
-    private const string AnimGrab = "GrabBiteShakeSpit";
+    private const string AnimGrab  = "GrabBiteShakeSpit";
+    private const string AnimReady = "AttackReady";
+    private const float  GuideArmLead = 0.25f;   // 판정 이만큼 전 판정색(기사 칸과 같은 박자)
 
     private enum Phase { Windup, Hold, Recovery }
 
@@ -133,8 +130,10 @@ public class FGGrabThrowState : FullLockState<FGGrabThrowPatternSO>
     private bool             _throwDone;
     private PlayerController _heldPlayer;
     private Vector3          _bossForward;
+    private Vector3          _grabOrigin;
+    private bool             _armed;
     private GameObject       _warningGO;
-    private Vector3          _warningTargetScale;
+    private bool             _grabAnimStarted;   // 예고(준비 자세) 뒤 손 뻗기 애니를 틀었나
 
     // Generic 리그 손 본 캐시 (GetBoneTransform은 Humanoid 전용이므로 이름 탐색 사용)
     private Transform _rightHandBone;
@@ -171,6 +170,8 @@ public class FGGrabThrowState : FullLockState<FGGrabThrowPatternSO>
 
         FacePlayer(ctx);
         _bossForward = ctx.Transform.forward;
+        _grabOrigin  = ctx.Transform.position;   // 예고 자리 = 판정 원점(루트 모션으로 몸이 밀려도)
+        _armed       = false;
 
         // Generic 리그 손 본 캐시 (뼈 이름은 FBX skeleton 기준)
         _rightHandBone = FindBone(ctx.Animator.transform, "TreantRPalm");
@@ -179,7 +180,8 @@ public class FGGrabThrowState : FullLockState<FGGrabThrowPatternSO>
         SpawnWarning(ctx);
         if (ctx.Animator != null)
             ctx.Animator.speed = SpeedMult(ctx);
-        PlayAnim(ctx, AnimGrab);
+        _grabAnimStarted = Data.grabWarnLead <= 0f;
+        PlayAnim(ctx, _grabAnimStarted ? AnimGrab : AnimReady);   // 예고 동안은 준비 자세 — 손은 예고가 끝나야 뻗는다
     }
 
     public override void Update(MonsterContext ctx)
@@ -190,13 +192,24 @@ public class FGGrabThrowState : FullLockState<FGGrabThrowPatternSO>
         switch (_phase)
         {
             case Phase.Windup:
-                // 경고 장판 서서히 커지기 (보스 기준 부채꼴 → 보스에서부터 서서히 확장)
-                if (_warningGO != null && Data.grabTime > 0f)
+            {
+                // 가이드 채우기 — 예고(준비 자세) + 손 뻗기. 다 차는 순간이 잡기 판정(그 순간 치운다)
+                float lead  = Mathf.Max(0f, Data.grabWarnLead);
+                // 예고(시작부터 자리 고정) → 잡기는 실제 시간으로 0.45초 이상 — 배속(×1.2)이 0.5초를 0.417초로 줄였다(10-13 검증)
+                float total = Mathf.Max(lead + Data.grabTime, PatternGuideHelper.MinLead * SpeedMult(ctx));
+                if (total > 0f)
+                    PatternGuideHelper.SetProgress(_warningGO, _timer / total);
+                if (!_armed && _timer >= total - GuideArmLead * SpeedMult(ctx))
                 {
-                    float t = Mathf.Clamp01(_timer / Data.grabTime);
-                    _warningGO.transform.localScale = Vector3.Lerp(Vector3.zero, _warningTargetScale, t);
+                    _armed = true;
+                    PatternGuideHelper.Arm(_warningGO);   // 판정 0.25초 전 판정색
                 }
-                if (_timer >= Data.grabTime)
+                if (!_grabAnimStarted && _timer >= lead)
+                {
+                    _grabAnimStarted = true;
+                    PlayAnim(ctx, AnimGrab);
+                }
+                if (_timer >= total)
                 {
                     DespawnWarning();
                     TryGrab(ctx);
@@ -214,6 +227,7 @@ public class FGGrabThrowState : FullLockState<FGGrabThrowPatternSO>
                     }
                 }
                 break;
+            }
 
             case Phase.Hold:
                 _holdTimer += dt;
@@ -310,7 +324,7 @@ public class FGGrabThrowState : FullLockState<FGGrabThrowPatternSO>
     {
         if (ctx.Runtime.PlayerTarget == null) return;
 
-        Vector3 toPlayer = ctx.Runtime.PlayerTarget.position - ctx.Transform.position;
+        Vector3 toPlayer = ctx.Runtime.PlayerTarget.position - _grabOrigin;
         toPlayer.y = 0f;
 
         if (toPlayer.sqrMagnitude > Data.range * Data.range) return;
@@ -320,6 +334,9 @@ public class FGGrabThrowState : FullLockState<FGGrabThrowPatternSO>
 
         var player = ctx.Runtime.PlayerTarget.GetComponent<PlayerController>();
         if (player == null) return;
+        // 회피 무적(저스트 회피 창 포함) 중이면 손이 빗나간다 — 다른 공격과 같은 규칙(10-01)
+        // 대시 중(저스트 회피 장전 · 아직 미발동)도 다른 공격처럼 저스트 회피로 흘린다 — 잡기만 대시를 무시했다(10-08 점검)
+        if (player.IsInvincible || player.TryEvadeHit(ctx.Monster.gameObject)) return;
 
         _grabbed     = true;
         _wasGrabbed  = true;
@@ -391,16 +408,16 @@ public class FGGrabThrowState : FullLockState<FGGrabThrowPatternSO>
     {
         if (_heldPlayer == null) return;
 
+        // 던지기 피해는 잡힘 해제 <b>후</b> 판정돼야 날아가는 자세가 정상 발동한다 — 먼저 풀고 피해를 넣는다.
+        // 예전엔 붙들린 채 TakeDamage가 먼저 돌아 던지기 날아감(포이즈)이 늘 막혔다(10-08 점검)
+        _heldPlayer.SetGrabbed(false);
+        _heldPlayer.SetMoveScale(1f);
+
         if (ctx.Config?.stat != null)
         {
             int dmg = Mathf.Max(1, (int)(ctx.Config.stat.attackPower * Data.throwDamageMultiplier));
-            _heldPlayer.TakeDamage(dmg);
+            _heldPlayer.TakeDamage(dmg, ctx.Monster.gameObject, false, HitWeight.Heavy);   // 던지기 — 강
         }
-
-        // 던지기 피해는 잡힘 해제 <b>후</b> 판정돼야 날아가는 자세가 정상 발동한다 —
-        // 위 TakeDamage는 아직 붙들린 상태로 처리하고, 여기서 풀며 던진다.
-        _heldPlayer.SetGrabbed(false);
-        _heldPlayer.SetMoveScale(1f);
 
         // Rigidbody velocity 직접 설정 — ApplyKnockback의 _knockbackTimer도 함께 설정해
         // PlayerController 이동 로직이 velocity를 덮어쓰지 않도록 보장
@@ -421,7 +438,7 @@ public class FGGrabThrowState : FullLockState<FGGrabThrowPatternSO>
         if (_heldPlayer == null || ctx.Config?.stat == null) return;
 
         int dmg = Mathf.Max(1, (int)(ctx.Config.stat.attackPower * Data.slamDamageMultiplier));
-        _heldPlayer.TakeDamage(dmg);
+        _heldPlayer.TakeDamage(dmg, ctx.Monster.gameObject);
     }
 
     // ── 플레이어 해제 ─────────────────────────────────────
@@ -445,22 +462,14 @@ public class FGGrabThrowState : FullLockState<FGGrabThrowPatternSO>
     // ── 경고장판 (45° 부채꼴) ─────────────────────────────
     private void SpawnWarning(MonsterContext ctx)
     {
-        var prefab = Data.ResolveWarningPrefab();
-        if (prefab == null) return;
-
-        Vector3 pos = ctx.Transform.position;
-        pos.y += 0.02f;
-        _warningTargetScale = new Vector3(Data.range, 1f, Data.range);
-        _warningGO = Managers.ObjectPooler.SpawnFromPrefab(prefab, ObjectPoolerManager.PoolType.Effect, pos, ctx.Transform.rotation);
-        _warningGO.transform.localScale = Vector3.zero;  // 처음엔 0 → Update에서 서서히 확장
+        // 부채꼴 = 잡기 판정(arcHalfAngle × 2) — 예전 경고 메시(45°)는 판정과 폭이 달랐다
+        _warningGO = PatternGuideHelper.Prepare(
+            PatternGuideHelper.Sector(ctx.Transform.position, Data.range, Data.arcHalfAngle * 2f, ctx.Transform.eulerAngles.y,
+                                      PatternGuideHelper.Telegraph),
+            ForestGuardianMonster.GuideFlow);
     }
 
-    private void DespawnWarning()
-    {
-        if (_warningGO == null) return;
-        Managers.ObjectPooler.Despawn(_warningGO);
-        _warningGO = null;
-    }
+    private void DespawnWarning() => PatternGuideHelper.SafeDestroy(ref _warningGO);
 
     // ── 뼈 탐색 (Generic 리그용 — GetBoneTransform 대체) ─
     private static Transform FindBone(Transform root, string boneName)

@@ -19,7 +19,7 @@ using UnityEngine.UI;
 public sealed class IntroPageBook : MonoBehaviour
 {
     // ── Constants ────────────────────────────────────────────────────
-    private const int   SortingOrder       = 5;      // UI 팝업(200~)보다 아래 — 대사창이 페이지 위에 온다
+    private const int   SortingOrder       = UISortingOrder.WorldProp;  // 화면 UI(팝업 400+)보다 아래
     private const float PushInPerSec       = 0.010f; // 페이지가 초당 밀려 들어오는 배율
     private const float CrossFade          = 0.7f;   // 페이지 넘김(크로스 디졸브) 시간
     private const float DissolveExtraScale = 0.40f;  // 씬으로 빨려 들어갈 때 추가 확대
@@ -93,6 +93,12 @@ public sealed class IntroPageBook : MonoBehaviour
         canvas.renderMode   = RenderMode.ScreenSpaceOverlay;
         canvas.sortingOrder = SortingOrder;
 
+        // 프로젝트 캔버스 기준 준수 — 1920×1080, Scale With Screen Size, Match 0.5
+        var scaler = go.AddComponent<CanvasScaler>();
+        scaler.uiScaleMode         = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+        scaler.referenceResolution = new Vector2(1920f, 1080f);
+        scaler.matchWidthOrHeight  = 0.5f;
+
         var cg = go.AddComponent<CanvasGroup>();
         cg.alpha          = 0f;
         cg.blocksRaycasts = false;
@@ -150,6 +156,10 @@ public sealed class IntroPageBook : MonoBehaviour
         _scale = 1f;
         _pageRoot.localScale = Vector3.one;
 
+        // 첫 페이지엔 앞면이 비어 있다 — 그림 없는 Image는 흰 사각형이라, 1에서 0으로 페이드하면
+        // 프롤로그 첫 화면이 하얗게 덮였다가 걷혔다(10-10 실측). 빈 앞면은 투명한 채로 둔다.
+        bool frontHasPage = _pages[_front].sprite != null;
+
         float t = 0f;
         try
         {
@@ -159,7 +169,7 @@ public sealed class IntroPageBook : MonoBehaviour
                 t += Time.unscaledDeltaTime;
                 float k = Mathf.Clamp01(t / CrossFade);
                 _pages[back].color   = new Color(1f, 1f, 1f, k);
-                _pages[_front].color = new Color(1f, 1f, 1f, 1f - k);
+                _pages[_front].color = new Color(1f, 1f, 1f, frontHasPage ? 1f - k : 0f);
                 await UniTask.Yield(PlayerLoopTiming.Update, ct);
             }
         }

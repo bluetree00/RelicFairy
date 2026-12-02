@@ -7,7 +7,7 @@ namespace RelicFairy.Monster
 ///
 /// 흐름  : Windup(집어들기+조준) → PostThrow(비행 감시) → Recovery
 /// 타이밍: MagicAttack1 클립 전체 길이 기준. throwNormalizedTime 에 발사.
-/// 착지  : MonsterProjectile 소멸 감지 → 경고장판 즉시 제거 + 이펙트 생성.
+/// 착지  : MonsterProjectile 소멸 감지 → 경고장판 즉시 제거 + 원 안 피해(한 번) + 이펙트 생성.
 ///         타임아웃 안전망으로 _postThrowDuration 후에도 진행.
 /// </summary>
 [CreateAssetMenu(menuName = "RelicFairy/Boss/ForestGuardian/FG_ThrowRockPattern", fileName = "FG_ThrowRockPattern")]
@@ -84,9 +84,6 @@ public class FGThrowRockPatternSO : BossPatternSO
     [Tooltip("투사체 스케일 (XYZ)")]
     public Vector3 rockScale = Vector3.one;
 
-    [Tooltip("착지 경고장판 프리팹 (DiscMeshWarning 포함). null이면 effectPrefab 사용.")]
-    public GameObject warningZonePrefab;
-
     [Tooltip("경고장판 반경 (m)")]
     public float warningRadius = 2.5f;
 
@@ -109,9 +106,6 @@ public class FGThrowRockPatternSO : BossPatternSO
     }
 
     public override SpecialStateBase GetRuntimeState() => _state;
-
-    internal GameObject ResolveWarningPrefab()
-        => warningZonePrefab != null ? warningZonePrefab : effectPrefab;
 }
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -127,6 +121,9 @@ public class FGThrowRockState : FullLockState<FGThrowRockPatternSO>
     private enum Phase { Windup, PostThrow, Fragment, Recovery }
 
     private const int FragmentCount = 3;
+    private const float RockVanishSeconds = 0.5f;   // 던지기 전에 끊긴 바위가 디졸브로 꺼지는 시간(10-03)
+    private const float PreLaunchWarn = 0.4f;   // 던지기 전에 착지 원을 먼저 깐다(초, 2페이즈 배속 적용 전)
+    private const float ArmLead = 0.25f;        // 착지 · 파편 판정 이만큼 전 판정색(기사 칸과 같은 박자)
 
     private Phase              _phase;
     private float              _timer;
@@ -139,11 +136,12 @@ public class FGThrowRockState : FullLockState<FGThrowRockPatternSO>
     private float              _grabDuration;
     private float              _postThrowDuration;
     private float              _launchDist;
-    private Vector3            _warningTargetScale;
     private float              _warningGrowDuration;
     private float              _warningGrowTimer;
     private Transform          _handBone;
     private bool               _grabbed;
+    private bool               _landingWarned;   // 착지 원을 던지기 전에 깔았다 — 그 자리로 던진다
+    private bool               _rockArmed, _fragmentsArmed;
     private readonly GameObject[] _fragmentWarnings  = new GameObject[FragmentCount];
     private readonly Vector3[]    _fragmentPositions = new Vector3[FragmentCount];
     private float                 _fragmentTimer;
@@ -158,6 +156,7 @@ public class FGThrowRockState : FullLockState<FGThrowRockPatternSO>
         _timer    = 0f;
         _proj     = null;
         _grabbed  = false;
+        _landingWarned = false;
         _handBone = FindBoneRecursive(ctx.Transform, Data.throwHandBoneName);
 
         if (ctx.Agent != null && ctx.Agent.isOnNavMesh)
@@ -198,24 +197,42 @@ public class FGThrowRockState : FullLockState<FGThrowRockPatternSO>
                     ForceGrabRock();  // grabNormalizedTime 도달 시 거리 무관하게 강제 부착
                 FacePlayer(ctx);
 
+                // 착지 원은 던지기 PreLaunchWarn초 전에 — 가까우면 비행이 0.2초라 던지는 순간 깔면 보고 피할 수 없었다(10-02)
+                if (!_landingWarned && _timer >= _windupDuration - PreLaunchWarn && ctx.Runtime.PlayerTarget != null)
+                {
+                    _landingWarned = true;
+                    _landingPos    = ctx.Runtime.PlayerTarget.position;
+                    SpawnWarning(ctx, _landingPos, Mathf.Max(0f, _windupDuration - _timer));
+                }
+                if (_warningGO != null && _warningGrowDuration > 0f)
+                {
+                    _warningGrowTimer += Time.deltaTime * SpeedMult(ctx);
+                    PatternGuideHelper.SetProgress(_warningGO, _warningGrowTimer / _warningGrowDuration);
+                }
+
                 if (_timer >= _windupDuration)
                 {
                     LaunchRock(ctx);
                     // 비행 시간을 PostThrow 최소값으로 보장 (안전망)
                     float flightTime = Data.projectileSpeed > 0f ? _launchDist / Data.projectileSpeed : 0f;
-                    _postThrowDuration = Mathf.Max(_postThrowDuration, flightTime + 0.15f);
+                    // 비행은 실시간인데 이 타이머는 2페이즈 배속으로 흐른다 — 배속을 곱해야 돌이 닿기 전에 착지(피해)가 나지 않는다(10-08 점검)
+                    _postThrowDuration = Mathf.Max(_postThrowDuration, (flightTime + 0.15f) * SpeedMult(ctx));
                     _timer = 0f;
                     _phase = Phase.PostThrow;
                 }
                 break;
 
             case Phase.PostThrow:
-                // 경고 장판 서서히 커지기 (착지 위치 중심에서 서서히 확장)
+                // 가이드 채우기 — 바위가 날아오는 동안 착지 원이 차오른다
                 if (_warningGO != null && _warningGrowDuration > 0f)
                 {
                     _warningGrowTimer += Time.deltaTime * SpeedMult(ctx);
-                    float wt = Mathf.Clamp01(_warningGrowTimer / _warningGrowDuration);
-                    _warningGO.transform.localScale = Vector3.Lerp(Vector3.zero, _warningTargetScale, wt);
+                    PatternGuideHelper.SetProgress(_warningGO, _warningGrowTimer / _warningGrowDuration);
+                    if (!_rockArmed && _warningGrowTimer >= _warningGrowDuration - ArmLead * SpeedMult(ctx))
+                    {
+                        _rockArmed = true;
+                        PatternGuideHelper.Arm(_warningGO);   // 착지 직전 판정색(10-13 검증 — 예고색 그대로 사라졌다)
+                    }
                 }
 
                 // 투사체 소멸 감지 — Destroy 호출 직후 Unity null 체크가 true
@@ -237,16 +254,16 @@ public class FGThrowRockState : FullLockState<FGThrowRockPatternSO>
                     SpawnFragmentWarnings();
                 }
 
-                // 경고장판 서서히 확장
+                // 파편 가이드 채우기
                 if (_fragmentWarningsSpawned && Data.fragmentLandDelay > 0f)
                 {
-                    float growElapsed = _fragmentTimer - Data.fragmentWarningStartDelay;
-                    float ft = Mathf.Clamp01(growElapsed / Data.fragmentLandDelay);
-                    float fs = Data.fragmentWarningRadius;
+                    float ft = (_fragmentTimer - Data.fragmentWarningStartDelay) / Data.fragmentLandDelay;
                     for (int i = 0; i < FragmentCount; i++)
+                        PatternGuideHelper.SetProgress(_fragmentWarnings[i], ft);
+                    if (!_fragmentsArmed && _fragmentTimer >= Data.fragmentWarningStartDelay + Data.fragmentLandDelay - ArmLead * SpeedMult(ctx))
                     {
-                        if (_fragmentWarnings[i] != null)
-                            _fragmentWarnings[i].transform.localScale = Vector3.Lerp(Vector3.zero, new Vector3(fs, 1f, fs), ft);
+                        _fragmentsArmed = true;
+                        for (int i = 0; i < FragmentCount; i++) PatternGuideHelper.Arm(_fragmentWarnings[i]);
                     }
                 }
 
@@ -259,7 +276,7 @@ public class FGThrowRockState : FullLockState<FGThrowRockPatternSO>
                         if (Data.stoneLandSfx != null)
                             Managers.Sound?.PlayEffectAt(Data.stoneLandSfx, _fragmentPositions[i]);
                         SpawnFragmentImpactEffect(_fragmentPositions[i]);
-                        TryDealFragmentDamage(ctx, _fragmentPositions[i]);
+                        TryDealAreaDamage(ctx, _fragmentPositions[i], Data.fragmentWarningRadius, Data.fragmentDamageMultiplier);
                         DespawnFragmentWarning(i);
                     }
                     _timer = 0f;
@@ -284,13 +301,16 @@ public class FGThrowRockState : FullLockState<FGThrowRockPatternSO>
             ctx.Agent.isStopped = false;
     }
 
-    // ── 착지 처리 (경고장판 제거 + 이펙트 + 사운드 → 파편 페이즈) ──
+    // ── 착지 처리 (경고장판 제거 + 피해 + 이펙트 + 사운드 → 파편 페이즈) ──
     private void OnRockLanded(MonsterContext ctx)
     {
         SpawnImpactEffect();
         if (Data.stoneLandSfx != null)
             Managers.Sound?.PlayEffectAt(Data.stoneLandSfx, _landingPos);
         DespawnWarning();
+        // 판정 = 예고 원(warningRadius) 안 · 착지 순간 한 번 · 가해자 보스. 예전엔 날아가는 돌(반경 약 1 m)이 비행 경로 전체에서
+        // 가해자 없이 쳤다 — 원 밖 경로에서 맞고, 원 안에 있어도 돌이 안 스치면 안 맞았다(10-08 점검)
+        TryDealAreaDamage(ctx, _landingPos, Data.warningRadius, Data.damageMultiplier);
         _proj                    = null;
         _fragmentTimer           = 0f;
         _fragmentWarningsSpawned = false;
@@ -347,8 +367,11 @@ public class FGThrowRockState : FullLockState<FGThrowRockPatternSO>
     {
         if (ctx.Runtime.PlayerTarget == null) return;
 
-        _landingPos = ctx.Runtime.PlayerTarget.position;
-        SpawnWarning(_landingPos);
+        if (!_landingWarned)
+        {
+            _landingPos = ctx.Runtime.PlayerTarget.position;
+            SpawnWarning(ctx, _landingPos, 0f);
+        }
 
         if (_rockGO == null) return;
 
@@ -361,52 +384,47 @@ public class FGThrowRockState : FullLockState<FGThrowRockPatternSO>
 
         if (!_rockGO.TryGetComponent<MonsterProjectile>(out var proj)) return;
 
-        int   dmg = ctx.Config?.stat != null
-            ? Mathf.Max(1, (int)(ctx.Config.stat.attackPower * Data.damageMultiplier))
-            : 1;
-        float kb  = (ctx.Config?.stat?.knockbackForce ?? 8f) * Data.knockbackMultiplier;
-
         // maxRange = 실제 거리 → 경고장판 중앙 도달 시 자동 소멸
-        proj.Init(dir, Data.projectileSpeed, _launchDist, dmg, kb);
+        // 날아가는 돌은 치지 않는다 — 피해 0 + 충돌체 끔(트리거가 살아 있으면 피해 0이어도 넉백 잠금 · 조기 착지가 난다).
+        // 피해는 착지 때 예고 원으로 준다(OnRockLanded · 10-08 점검)
+        proj.Init(dir, Data.projectileSpeed, _launchDist, 0, 0f);
+        if (proj.TryGetComponent<Collider>(out var col)) col.enabled = false;
         _proj  = proj;   // 소멸 감지용 레퍼런스 보존
         _rockGO = null;  // 이후 Transform 조작 차단
     }
 
     // ── 경고장판 ─────────────────────────────────────────
-    private void SpawnWarning(Vector3 landPos)
+    private void SpawnWarning(MonsterContext ctx, Vector3 landPos, float leadSeconds)
     {
-        var prefab = Data.ResolveWarningPrefab();
-        if (prefab == null) return;
-
-        Vector3 pos = landPos;
-        pos.y += 0.02f;
-        float s = Data.warningRadius;
-        _warningTargetScale  = new Vector3(s, 1f, s);
         _warningGrowTimer    = 0f;
-        // 비행 시간만큼 장판이 서서히 커지도록 확장 시간 설정 (최소 0.3s)
-        _warningGrowDuration = Mathf.Max(0.3f, Data.projectileSpeed > 0f ? _launchDist / Data.projectileSpeed : 0.5f);
-        _warningGO = Managers.ObjectPooler.SpawnFromPrefab(prefab, ObjectPoolerManager.PoolType.Effect, pos, Quaternion.identity);
-        _warningGO.transform.localScale = Vector3.zero;  // 처음엔 0 → PostThrow에서 서서히 확장
+        _rockArmed           = false;
+        // 던지기까지 남은 시간 + 비행 시간만큼 차오른다(최소 0.3s). 거리는 지금 손(바위) 위치에서 잰다 —
+        // 예전엔 _launchDist를 계산하기 전에 불러 직전 던지기 거리로 찼다
+        Vector3 from = _rockGO != null ? _rockGO.transform.position : ctx.Transform.position;
+        float   dist = Vector3.Distance(from, landPos);
+        _warningGrowDuration = Mathf.Max(0.3f, leadSeconds + (Data.projectileSpeed > 0f ? dist / Data.projectileSpeed : 0.5f));
+        PatternGuideHelper.SafeDestroy(ref _warningGO);
+        _warningGO = PatternGuideHelper.Prepare(
+            PatternGuideHelper.Disc(landPos, Data.warningRadius, PatternGuideHelper.Telegraph), ForestGuardianMonster.GuideFlow);
     }
 
-    private void DespawnWarning()
-    {
-        if (_warningGO == null) return;
-        Managers.ObjectPooler.Despawn(_warningGO);
-        _warningGO = null;
-    }
+    private void DespawnWarning() => PatternGuideHelper.SafeDestroy(ref _warningGO);
 
     private void DespawnRock()
     {
         if (_rockGO == null) return;
-        Object.Destroy(_rockGO);
+        // 던지기 전에 끊기면(사망 · 페이지 전환) 디졸브로 꺼진 뒤 사라진다(10-03).
+        // 손 뼈에서 먼저 뗀다 — 보스 몸 디졸브가 같은 렌더러를 겹쳐 잡지 않게(부모·자식 동시 디졸브 금지).
+        var rock = _rockGO;
         _rockGO = null;
+        rock.transform.SetParent(null, true);
+        DissolveEffect.PlayDisappear(rock, RockVanishSeconds, () => { if (rock != null) Object.Destroy(rock); });
     }
 
     // ── 파편 경고장판 ────────────────────────────────────
     private void SpawnFragmentWarnings()
     {
-        var   prefab  = Data.ResolveWarningPrefab();
+        _fragmentsArmed = false;
         float r       = Data.fragmentSpreadRadius;
         var   angles  = Data.fragmentAngles;
         for (int i = 0; i < FragmentCount; i++)
@@ -417,10 +435,9 @@ public class FGThrowRockState : FullLockState<FGThrowRockPatternSO>
             Vector3 pos    = _landingPos + offset;
             _fragmentPositions[i] = pos;
 
-            if (prefab == null) continue;
-            pos.y += 0.02f;
-            _fragmentWarnings[i] = Managers.ObjectPooler.SpawnFromPrefab(prefab, ObjectPoolerManager.PoolType.Effect, pos, Quaternion.identity);
-            _fragmentWarnings[i].transform.localScale = Vector3.zero;
+            PatternGuideHelper.SafeDestroy(ref _fragmentWarnings[i]);
+            _fragmentWarnings[i] = PatternGuideHelper.Prepare(
+                PatternGuideHelper.Disc(pos, Data.fragmentWarningRadius, PatternGuideHelper.Telegraph), ForestGuardianMonster.GuideFlow);
         }
     }
 
@@ -438,12 +455,7 @@ public class FGThrowRockState : FullLockState<FGThrowRockPatternSO>
         vfxComp.Play(lifetime);
     }
 
-    private void DespawnFragmentWarning(int i)
-    {
-        if (_fragmentWarnings[i] == null) return;
-        Managers.ObjectPooler.Despawn(_fragmentWarnings[i]);
-        _fragmentWarnings[i] = null;
-    }
+    private void DespawnFragmentWarning(int i) => PatternGuideHelper.SafeDestroy(ref _fragmentWarnings[i]);
 
     private void DespawnAllFragmentWarnings()
     {
@@ -451,19 +463,20 @@ public class FGThrowRockState : FullLockState<FGThrowRockPatternSO>
             DespawnFragmentWarning(i);
     }
 
-    private void TryDealFragmentDamage(MonsterContext ctx, Vector3 pos)
+    /// <summary>예고 원(pos · radius) 안이면 피해 한 번 + 원 바깥으로 넉백 — 본 돌 착지 · 파편 공용(10-08 점검).</summary>
+    private void TryDealAreaDamage(MonsterContext ctx, Vector3 pos, float radius, float damageMult)
     {
         if (ctx.Config?.stat == null || ctx.Runtime.PlayerTarget == null) return;
         Vector3 playerPos = ctx.Runtime.PlayerTarget.position;
         float dx = playerPos.x - pos.x;
         float dz = playerPos.z - pos.z;
-        if (Mathf.Sqrt(dx * dx + dz * dz) > Data.fragmentWarningRadius) return;
+        if (Mathf.Sqrt(dx * dx + dz * dz) > radius) return;
 
         var player = ctx.Runtime.PlayerTarget.GetComponent<PlayerController>();
         if (player == null) return;
 
-        int dmg = Mathf.Max(1, (int)(ctx.Config.stat.attackPower * Data.fragmentDamageMultiplier));
-        player.TakeDamage(dmg);
+        int dmg = Mathf.Max(1, (int)(ctx.Config.stat.attackPower * damageMult));
+        player.TakeDamage(dmg, ctx.Monster.gameObject);
 
         Vector3 dir = playerPos - pos;
         dir.y = 0.3f;
@@ -480,6 +493,8 @@ public class FGThrowRockState : FullLockState<FGThrowRockPatternSO>
         float lifetime = 3f;
         foreach (var ps in go.GetComponentsInChildren<ParticleSystem>(true))
         {
+            var main = ps.main;
+            main.loop = false;   // 한 번만 — 반복이면 착지 2초 뒤 다시 터져 파편 착지로 읽혔다(10-11 이펙트 톤 점검)
             float end = ps.main.duration + ps.main.startLifetime.constantMax;
             if (end > lifetime) lifetime = end;
         }

@@ -147,6 +147,33 @@ public static class ItemEffectRegistry
         Register("FireExplosionOnSkill",       s => new FireExplosionOnSkillEffect(s));
         Register("LightningOnSkill",           s => new LightningOnSkillEffect(s));
 
+        // ── 발동 룬: 언제(trigger) × 무엇(룬 속성 탄두) — 빌드 컨셉 「발동 계열」 T2 ──
+        Register("TriggerBurst",               s => new TriggerBurstEffect(s));
+
+        // ── 룬 재설계 R1 · R2(10-14 빌드 시너지 3-R) — Conditional/BuildRuneEffects.cs ──
+        Register("TargetGradeBonus",           s => new TargetGradeBonusEffect(s));
+        Register("FarHitBonus",                s => new FarHitBonusEffect(s));
+        Register("MoveChargeNextHit",          s => new MoveChargeNextHitEffect(s));
+        Register("CalmNextCrit",               s => new CalmNextCritEffect(s));
+        Register("CritDamageStack",            s => new CritDamageStackEffect(s));
+        Register("KillBurstRadius",            s => new KillBurstRadiusEffect(s));
+        Register("HeavyBreakVulnerable",       s => new HeavyBreakVulnerableEffect(s));
+        Register("FirstHeavyInRoom",           s => new FirstHeavyInRoomEffect(s));
+        Register("FrostOnHit",                 s => new FrostOnHitEffect(s));
+        Register("HurtGuardFrost",             s => new HurtGuardEffect(s, shadow: false));
+        Register("HurtGuardShadow",            s => new HurtGuardEffect(s, shadow: true));
+        Register("RoomShieldBurst",            s => new RoomShieldBurstEffect(s));
+        Register("PoisonSpreadOnKill",         s => new PoisonSpreadOnKillEffect(s));
+        Register("DashAfterimage",             s => new DashAfterimageEffect(s));
+        Register("PierceChainBonus",           s => new PierceChainBonusEffect(s));
+        Register("CondDamageReduction",        s => new ConditionalStatBuffEffect(s));
+
+        // ── 근접 버팀 「수호」 룬(10-29) — Conditional/MeleeWardEffects.cs · 타격마다 채우는 것 없음 ──
+        Register("WardClearShield",            s => new WardClearShieldEffect(s));
+        Register("WardRampart",                s => new WardRampartEffect(s));
+        Register("WardFinisherGuard",          s => new WardFinisherGuardEffect(s));
+        Register("WardSteadyBreath",           s => new WardSteadyBreathEffect(s));
+
         // ── 특수 ────────────────────────────────────────────
         Register("PoisonApple",                s => new PoisonAppleEffect(s));
         Register("RandomElement",              s => new RandomElementEffect(s));
@@ -160,6 +187,31 @@ public static class ItemEffectRegistry
         // ── T3/T4 타이밍형 (Tier3/TimingEffects) ────────────
 
         // ── T3/T4 형태변형 (Tier3/ShapeEffects) ─────────────
+
+        // ── 레전드리 룬 효과 ─────────────────────────────────
+        Register("FireLegendAoe",         s => new FireLegendAoeEffect(s));
+        Register("FireLegendSingle",       s => new FireLegendSingleEffect(s));
+        Register("FireLegendProjectile",   s => new FireLegendProjectileEffect(s));
+        Register("IceLegendAoe",          s => new IceLegendAoeEffect(s));
+        Register("IceLegendSingle",       s => new IceLegendSingleEffect(s));
+        Register("IceLegendField",        s => new IceLegendFieldEffect(s));
+        Register("ElecLegendAoe",         s => new ElecLegendAoeEffect(s));
+        Register("ElecLegendSingle",      s => new ElecLegendSingleEffect(s));
+        Register("ElecLegendProjectile",  s => new ElecLegendProjectileEffect(s));
+        Register("GrassLegendAoe",        s => new GrassLegendAoeEffect(s));
+        Register("GrassLegendSingle",     s => new GrassLegendSingleEffect(s));
+        Register("GrassLegendProjectile", s => new GrassLegendProjectileEffect(s));
+        Register("LightLegendAoe",        s => new LightLegendAoeEffect(s));
+        Register("LightLegendSingle",     s => new LightLegendSingleEffect(s));
+        Register("LightLegendProjectile", s => new LightLegendProjectileEffect(s));
+        Register("DarkLegendAoe",         s => new DarkLegendAoeEffect(s));
+        Register("DarkLegendSingle",      s => new DarkLegendSingleEffect(s));
+        Register("DarkLegendProjectile",  s => new DarkLegendProjectileEffect(s));
+
+        // 존핵(정제소) — 증폭은 룬판이 존별 배수로 적용한다(MerlinRuneHexGridView.GetZoneAmplifiers → RuneEffectDispatcher).
+        // 효과 인스턴스는 없다(null → ItemEffectManager가 건너뛴다). 등록하지 않으면 GenericStatEffect 폴백이
+        // 증폭치 20/30/45를 「모든 피해 고정 +」로 더해, 판 어디에 두든(중앙 포함) 공격력이 새어 들어갔다(09-27).
+        Register("AmplifyZone", _ => null);
 
         Debug.Log($"[ItemEffectRegistry] {_creators.Count}개 effectType 등록 완료");
     }

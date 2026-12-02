@@ -10,7 +10,13 @@ using UnityEngine;
 /// </summary>
 public sealed class RunItemInventory
 {
-    public const int MaxStagingCapacity = 5;
+    /// <summary>보관함 칸 배열 상한(제단 「룬 보관함 +2」까지). 실제 칸 수는 <see cref="StagingCapacity"/>.</summary>
+    public const int MaxStagingCapacity = 7;
+    /// <summary>보관함 바가 그릴 수 있는 칸 상한 — 상한을 넘친 룬(획득 · 판에서 끌어냄)까지 보이게 넉넉히. 넘친 룬은 정리해야 판이 닫힌다.</summary>
+    public const int MaxStagingView = 16;
+
+    /// <summary>이번 런 보관함 칸 수 — 기본 5, 기억의 제단 「룬 보관함 +1 · +2」로 6 · 7(09-29).</summary>
+    public static int StagingCapacity => Mathf.Min(MaxStagingCapacity, MemoryAltarService.RuneStorageCapacity);
 
     private readonly List<RuntimeItemData> _placedItems  = new();
     private readonly List<RuntimeItemData> _stagingItems = new();
@@ -23,7 +29,10 @@ public sealed class RunItemInventory
 
     public int  PlacedCount   => _placedItems.Count;
     public int  StagingCount  => _stagingItems.Count;
-    public bool IsStagingFull => _stagingItems.Count >= MaxStagingCapacity;
+    public bool IsStagingFull => _stagingItems.Count >= StagingCapacity;
+    /// <summary>상한을 넘었다 — 룬판이 닫히기 전에 놓거나 분해해야 한다.</summary>
+    public bool IsOverCapacity => _stagingItems.Count > StagingCapacity;
+    public int  OverflowCount  => Mathf.Max(0, _stagingItems.Count - StagingCapacity);
 
     /// <summary>그리드 배치 기준 변경 시 발생 — ItemEffectManager.Rebuild 트리거.</summary>
     public event System.Action OnPlacedChanged;
@@ -56,6 +65,45 @@ public sealed class RunItemInventory
         return false;
     }
 
+    /// <summary>이미 상한(maxStack — 룬은 전부 1)만큼 가졌는가. 보상 · 정제소 · 행상 후보에서 뺀다(10-09 출시 점검).</summary>
+    public bool IsAtMaxStack(string itemId)
+    {
+        if (string.IsNullOrEmpty(itemId)) return false;
+        var so = ItemSORegistry.Find(itemId);
+        return CountItem(itemId) >= (so != null ? Mathf.Max(1, so.MaxStack) : 1);
+    }
+
+    /// <summary><paramref name="pool"/>에서 아직 더 가질 수 있는 것만 <paramref name="into"/>에 담는다.</summary>
+    public void FilterObtainable(IReadOnlyList<ItemSO> pool, List<ItemSO> into)
+    {
+        into.Clear();
+        if (pool == null) return;
+        bool ranged = HasRangedWeapon();
+        foreach (var so in pool)
+            if (so != null && !IsAtMaxStack(so.itemId) && (ranged || !IsRangedOnly(so.itemId))) into.Add(so);
+    }
+
+    /// <summary>두 무기 칸 중 원거리가 있나 — 모르면(플레이어 없음) 거르지 않는다.</summary>
+    private static bool HasRangedWeapon()
+    {
+        var wm = AppBootstrapper.Instance?.CurrentRun?.Player?.WeaponManager;
+        if (wm == null) return true;
+        return SkillTierResolver.IsRanged(wm.Weapon0Data) || SkillTierResolver.IsRanged(wm.Weapon1Data);
+    }
+
+    /// <summary>
+    /// 화살 적중(OnRangedHit)으로만 켜지는 룬인가 — 근접만 쓰는 런엔 죽은 칸이라 제시하지 않는다(10-24 점검 · 덩굴 구속 · 사방 독 화살 등).
+    /// 호위 성검(10-24 개편 2차)도 화살이 맞혀야 칼이 날아가 원거리 전용이다. 표에 없으면 거르지 않는다.
+    /// </summary>
+    private static bool IsRangedOnly(string itemId)
+    {
+        var rows = Managers.ItemData?.GetItem(itemId);
+        if (rows == null || rows.Count == 0) return false;
+        foreach (var r in rows)
+            if (r == null || r.trigger == null || !r.trigger.StartsWith("OnRanged")) return false;   // 새 발동 이름(OnRangedMark …)도
+        return true;
+    }
+
     public int CountItem(string itemId)
     {
         int count = 0;
@@ -76,12 +124,27 @@ public sealed class RunItemInventory
     public bool AddToStaging(RuntimeItemData item)
     {
         if (item == null) return false;
-        if (_stagingItems.Count >= MaxStagingCapacity)
+        if (_stagingItems.Count >= StagingCapacity)
         {
-            Debug.LogWarning($"[RunItemInventory] 보관함 가득참 ({MaxStagingCapacity}개) — 추가 불가: {item.itemId}");
+            Debug.LogWarning($"[RunItemInventory] 보관함 가득참 ({StagingCapacity}개) — 추가 불가: {item.itemId}");
             return false;
         }
 
+        _stagingItems.Add(item);
+        QuestEvents.ReportItemCollect(item.itemId ?? "Unknown");
+        Managers.Sound?.PlayEvent(SoundEvent.ItemPickup);
+        OnStagingChanged?.Invoke();
+        return true;
+    }
+
+    /// <summary>
+    /// 받은 룬(룬 보상 · 행상 구매)을 상한을 넘겨서라도 넣는다 — 넘친 만큼은 룬판에서 놓거나 분해해야 닫힌다.
+    /// 예전엔 가득이면 「보류」 한 칸에 들고 다녀, 연달아 받으면 앞의 것을 덮어쓸 수 있었고 받은 건지도 애매했다(10-01).
+    /// 상점 · 정제소처럼 <b>값을 치르기 전에 막을 수 있는 곳</b>은 그대로 <see cref="AddToStaging"/>(가득이면 거절)을 쓴다.
+    /// </summary>
+    public bool AddToStagingOverflow(RuntimeItemData item)
+    {
+        if (item == null) return false;
         _stagingItems.Add(item);
         QuestEvents.ReportItemCollect(item.itemId ?? "Unknown");
         Managers.Sound?.PlayEvent(SoundEvent.ItemPickup);
@@ -146,7 +209,11 @@ public sealed class RunItemInventory
     {
         if (items == null) return;
         foreach (var item in items)
-            if (item != null) _placedItems.Add(item);
+        {
+            if (item == null) continue;
+            item.RestoreAssetRefs();   // 아이콘(Sprite 직참조)은 JSON 왕복에서 사라진다 — SO에서 되찾는다
+            _placedItems.Add(item);
+        }
         if (_placedItems.Count > 0)
             OnPlacedChanged?.Invoke();
     }
@@ -156,7 +223,11 @@ public sealed class RunItemInventory
     {
         if (items == null) return;
         foreach (var item in items)
-            if (item != null) _stagingItems.Add(item);
+        {
+            if (item == null) continue;
+            item.RestoreAssetRefs();   // 아이콘(Sprite 직참조)은 JSON 왕복에서 사라진다 — SO에서 되찾는다
+            _stagingItems.Add(item);
+        }
         if (_stagingItems.Count > 0)
             OnStagingChanged?.Invoke();
     }

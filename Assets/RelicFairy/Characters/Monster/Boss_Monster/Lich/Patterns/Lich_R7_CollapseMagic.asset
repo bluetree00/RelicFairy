@@ -1,0 +1,36 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 365649b0228a9e241b34be91cd7459ef, type: 3}
+  m_Name: Lich_R7_CollapseMagic
+  m_EditorClassIdentifier: Assembly-CSharp::RelicFairy.Monster.LichAbyssalRendPatternSO
+  _vfxPrefab: {fileID: 0}
+  _vfxScale: 1
+  _vfxOffset: {x: 0, y: 0, z: 0}
+  _vfxFollowTransform: 0
+  weight: 1
+  effectPrefab: {fileID: 0}
+  playerStatusEffect: {fileID: 0}
+  patternTag: R7
+  breakOverride: -1
+  followUp: {fileID: 11400000, guid: f952abf09afb88c42bc84b45713f53cd, type: 2}
+  followUpLateOnly: 0
+  patternCooldown: 30
+  telegraphSeconds: 2.5
+  endDuration: 1.4
+  recoveryDuration: 0.5
+  halfAngle: 45
+  safeRadius: 10
+  riseHeight: 4
+  damageMultiplier: 2.8
+  knockbackMultiplier: 1.5
+  maxErodedCells: 36
+  minCells: 6

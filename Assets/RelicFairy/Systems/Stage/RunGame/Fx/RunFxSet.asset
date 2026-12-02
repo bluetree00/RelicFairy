@@ -1,0 +1,137 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 99a24754484ca4e4fad255f1b75677d6, type: 3}
+  m_Name: RunFxSet
+  m_EditorClassIdentifier: Assembly-CSharp::RunFxSetSO
+  entries:
+  - slot: 1
+    prefab: {fileID: 1339483653523732529, guid: b7016aae7bbdcd54fb4bf3a41bf01a60,
+      type: 3}
+    scale: 0.1
+    offset: {x: 0, y: 0, z: 0}
+    lifetime: 0
+    note: "\uB4F1\uC7A5 \u2014 \uBE5B\uAE30\uB465 + \uBC14\uB2E5 \uACE0\uB9AC(SSEP
+      31, 0.4\uCD08\uC5D0 \uC815\uC810)"
+    recolor: 0
+    mute: 
+    vividTint: 0
+  - slot: 3
+    prefab: {fileID: 1918476138427834, guid: ef13d65d24cada244961e9dbcf1d9842, type: 3}
+    scale: 1
+    offset: {x: 0, y: 0, z: 0}
+    lifetime: 2
+    note: "\uBC15\uC790 \uACE0\uB9AC \u2014 \uD770 \uACE0\uB9AC + \uBE44\uD2C0\uB9B0
+      \uBE5B\uC904\uAE30(Hovl RPG Buff white twist, \uD770\uBE5B \uC6D0\uBCF8 \xB7
+      \uC0C9 \uACF1 OK)"
+    recolor: 0
+    mute: 
+    vividTint: 1
+  - slot: 6
+    prefab: {fileID: 2130819159518684565, guid: 3045c8221dc44334ea040f5d87bd1ba0,
+      type: 3}
+    scale: 0.7
+    offset: {x: 0, y: 0, z: 0}
+    lifetime: 0
+    note: "\uC608\uACE0 \u2014 \uBE5B \uD638\uAC00 \uBAA8\uC774\uB294 \uC624\uB77C(Hovl
+      Auras 3, \uBC18\uBCF5, \uC7AC\uCC44\uC0C9)"
+    recolor: 1
+    mute: 
+    vividTint: 0
+  - slot: 2
+    prefab: {fileID: 4020421568969601508, guid: 0ced40189347d054588156810ea36d23,
+      type: 3}
+    scale: 1
+    offset: {x: 0, y: 0, z: 0}
+    lifetime: 3
+    note: "\uBD84\uCD9C \u2014 \uBE5B \uAD6C + \uBD88\uAF43(Spells Pack Explosion_Light_2)"
+    recolor: 0
+    mute: 
+    vividTint: 0
+  - slot: 4
+    prefab: {fileID: 1824691927606644, guid: 51f58a7ac453dab48a238fee31899d31, type: 3}
+    scale: 1
+    offset: {x: 0, y: 0, z: 0}
+    lifetime: 0
+    note: "\uB5A0 \uC788\uB294 \uBE5B(\uBC18\uBCF5) \u2014 \uC720\uBB3C \uAE30\uC5B5
+      \uBE5B(Hovl RPG Gold dot\uC758 \uD770 \uBE5B\uB9CC \xB7 \uC7AC\uCC44\uC0C9)"
+    recolor: 1
+    mute: Gold dot,Ground,ShockWave
+    vividTint: 1
+  - slot: 9
+    prefab: {fileID: 7581467683277396823, guid: e9a61902ec4cb8f42b1b2a59fe27cf07,
+      type: 3}
+    scale: 1
+    offset: {x: 0, y: 0, z: 0}
+    lifetime: 0
+    note: "\uBCF4\uC0C1 \uB4F1\uAE09 \uAE30\uB465 \u2014 \uC77C\uBC18(Vefects Item
+      Pickup, \uBC18\uBCF5, \uC6D0\uB798 \uBE5B\uAE54)"
+    recolor: 0
+    mute: 
+    vividTint: 0
+  - slot: 10
+    prefab: {fileID: 5043167619198549530, guid: 2f2d4e6b133dd204b98d767461befc6d,
+      type: 3}
+    scale: 1
+    offset: {x: 0, y: 0, z: 0}
+    lifetime: 0
+    note: "\uBCF4\uC0C1 \uB4F1\uAE09 \uAE30\uB465 \u2014 \uB808\uC5B4(\uC6D0\uB798
+      \uCCAD\uBE5B \xB7 \uBC88\uC9D0 \uB054)"
+    recolor: 0
+    mute: Lens,Flare_03
+    vividTint: 0
+  - slot: 11
+    prefab: {fileID: 7235906724420313109, guid: b4f9efd16e8b5c04c91abcf7f00f5166,
+      type: 3}
+    scale: 1
+    offset: {x: 0, y: 0, z: 0}
+    lifetime: 0
+    note: "\uBCF4\uC0C1 \uB4F1\uAE09 \uAE30\uB465 \u2014 \uC5D0\uD53D(\uC6D0\uB798
+      \uBCF4\uB78F\uBE5B \xB7 \uBC88\uC9D0 \uB054)"
+    recolor: 0
+    mute: Lens,Flare_03
+    vividTint: 0
+  - slot: 12
+    prefab: {fileID: 8697400331180497108, guid: fabdc41743036b945ade90d43535856b,
+      type: 3}
+    scale: 1
+    offset: {x: 0, y: 0, z: 0}
+    lifetime: 0
+    note: "\uBCF4\uC0C1 \uB4F1\uAE09 \uAE30\uB465 \u2014 \uC804\uC124(\uC6D0\uB798
+      \uAE08\uBE5B \xB7 \uBC88\uC9D0 \uB054)"
+    recolor: 0
+    mute: Lens,Flare_04,Flare_05
+    vividTint: 0
+  - slot: 8
+    prefab: {fileID: 131587655575345367, guid: ad086e0fe857e42498115575f8a88e39, type: 3}
+    scale: 0.08
+    offset: {x: 0, y: 0, z: 0}
+    lifetime: 0
+    note: "\uCC55\uD130 \uAC8C\uC774\uD2B8 \u2014 \uC11C \uC788\uB294 \uC18C\uC6A9\uB3CC\uC774
+      \uBB38(SSEP 16, \uBC18\uBCF5, \uC6D0\uB798 \uBE5B\uAE54 \xB7 \uC785\uC790 \uC7A5
+      \uD558\uB098 \uB054)"
+    recolor: 0
+    mute: Effect_16_ParticleField
+    vividTint: 0
+  - slot: 13
+    prefab: {fileID: 1105777178367904, guid: 16b914e11b128e54fb9f85a547c95812, type: 3}
+    scale: 1.4
+    offset: {x: 0, y: 0, z: 0}
+    lifetime: 0.6
+    note: "\uC77C\uBC18 \uBAAC\uC2A4\uD130 \uACF5\uACA9 \uC608\uACE0 \uBC18\uC9DD\uC784
+      \u2014 \uB9DE\uD788\uAE30 0.45\uCD08 \uC804 \uBA38\uB9AC\uC5D0\uC11C(Hovl RPG
+      Yellow Flash \xB7 \uC5F0\uAE30 \uB450 \uCE35 \uB054, \uBAB8 \uB192\uC774\uB85C
+      \uD06C\uAE30)"
+    recolor: 0
+    mute: Smoke,Smoke2
+    vividTint: 0
+  guideCircle: {fileID: 2100000, guid: 6ae8763c346894b46b4d8b79f3ed97cd, type: 2}
+  guideArrow: {fileID: 2100000, guid: f11150cb5027606408b87e0ef33e5340, type: 2}

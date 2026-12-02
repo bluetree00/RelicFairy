@@ -26,40 +26,57 @@ MonoBehaviour:
   - name: "\uD558\uB8E8\uC758 \uC21C\uD658"
     kind: 0
     badge: "\uD328\uC2DC\uBE0C \xB7 \uC790\uB3D9 \uC21C\uD658"
-    summary: "\uC5EC\uBA85 \u2192 \uC815\uC624 \u2192 \uD669\uD63C\uC774 \uC2A4\uC2A4\uB85C
-      \uC21C\uD658\uD55C\uB2E4.\n\uC815\uC624\uAC00 \uC544\uB2D0 \uB54C \uC801\uC744
-      \uCC98\uCE58\uD558\uBA74 \uB2E4\uC74C \uD574\uAC00 \uB354 \uBE68\uB9AC \uB73C\uB2E4."
+    summary: "\uC5EC\uBA85 \u2192 \uC815\uC624 \u2192 \uD669\uD63C\uC774 \uC2A4\uC2A4\uB85C \uC21C\uD658\uD55C\uB2E4.\n\uC5EC\uBA85 \xB7 \uD669\uD63C\uC5D0 \uCC98\uCE58\uD560 \uB54C\uB9C8\uB2E4 \uD574 \uAC8C\uC774\uC9C0\uAC00 20% \uBE68\uB9AC \uCC2C\uB2E4(\uCD5C\uB300 3\uBC30)."
     stats:
-    - "\uC5EC\uBA85 (20\uCD08)|\uACF5\uACA9\uC774 \uD654\uC0C1\uC744 \uC2EC\uB294\uB2E4
-      \xB7 80% \uC774\uC0C1 \uACF5\uACA9\uB825 +10%"
-    - "\uD669\uD63C (15\uCD08)|\uC794\uC5F4 \u2014 \uD654\uC0C1\uC774 8\uCD08\uAC04
-      \uAE38\uAC8C \uD0C4\uB2E4"
+    - "\uC5EC\uBA85 (20\uCD08)|\uB9DE\uD78C \uC801\uC5D0 \uD0DC\uC591\uD754 1\uAC1C(\uCD5C\uB300 3) \xB7 \uD574 \uAC8C\uC774\uC9C0 80%\uBD80\uD130 \uACF5\uACA9\uB825 +10%"
+    - "\uD669\uD63C (15\uCD08)|\uB9DE\uD78C \uC801\uC774 8\uCD08 \uB3D9\uC548 \uBD88\uD0C4\uB2E4(\uCD08\uB2F9 \uACF5\uACA9\uB825 10%)"
+    glance: "\uC5EC\uBA85\uC5D4 \uCCD0\uC11C \uD0DC\uC591\uD754 \uC313\uAE30 \xB7 \uD669\uD63C\uC5D4 Q\uAC00 \uC7A0\uAE34\uB2E4"
+    glanceStats:
+    - "\uD0DC\uC591\uD754|\uCD5C\uB300 3"
+    - "\uCC98\uCE58 \uCDA9\uC804|+20%"
   - name: "\uC815\uC624"
     kind: 1
     badge: "\uAC8C\uC774\uC9C0 \uAC00\uB4DD \xB7 10\uCD08"
-    summary: "\uC21C\uD658\uC758 \uC808\uC815. \uC9C4\uC785 \uC21C\uAC04 \uC2EC\uC5B4\uB454
-      \uD654\uC0C1\uC774 \uC804\uBD80 \uD130\uC9C4\uB2E4."
+    summary: "\uC815\uC624\uAC00 \uB418\uB294 \uC21C\uAC04 \uC313\uC544 \uB454 \uD0DC\uC591\uD754\uC774 \uBAA8\uB450 \uD130\uC9C4\uB2E4(1\uAC1C\uB2F9 \uACF5\uACA9\uB825 100% \xB7 2m) \xB7 10\uCD08 \uB3D9\uC548 \uC544\uB798 \uB2A5\uB825\uCE58\uAC00 \uC624\uB978\uB2E4."
     stats:
     - "\uACF5\uACA9 \uC18D\uB3C4|+30%"
     - "\uBAA8\uB4E0 \uD53C\uD574|+20%  (\uC815\uC624 \uCCAB \uD0C0\uACA9\uC740 +50%
       \uCD94\uAC00)"
     - "\uCE58\uBA85\uD0C0|\uD655\uB960 +10%p \xB7 \uD53C\uD574 +20%"
+    glance: "\uC313\uC544 \uB454 \uD0DC\uC591\uD754\uC774 \uD55C\uAEBC\uBC88\uC5D0 \uD130\uC9C4\uB2E4"
+    glanceStats:
+    - "\uACF5\uACA9 \uC18D\uB3C4|+30%"
+    - "\uBAA8\uB4E0 \uD53C\uD574|+20%"
   - name: "\uB099\uC77C"
     kind: 2
     badge: "Q \xB7 \uC815\uC624 \uC911 1\uD68C"
     summary: "\uC815\uC624 \uC911\uC5D0\uB9CC \uC0AC\uC6A9 \uAC00\uB2A5. \uC804\uBC29
-      3m \uC9C0\uC810\uC5D0 \uD0DC\uC591\uC744 \uB0D9\uD558\uC2DC\uD0A8\uB2E4."
+      3m \uC9C0\uC810\uC5D0 \uD0DC\uC591\uC744 \uB099\uD558\uC2DC\uD0A8\uB2E4. \uC2DC\uC804 \uC911\uC5D0\uB294 \uBB34\uC801."
     stats:
-    - "\uCC29\uD0C4 \uD53C\uD574|\uACF5\uACA9\uB825\uC758 350%"
+    - "\uCC29\uD0C4 \uD53C\uD574|\uACF5\uACA9\uB825\uC758 2000%"
     - "\uD654\uC0C1|\uCD08\uB2F9 \uACF5\uACA9\uB825\uC758 15% \xB7 6\uCD08"
-    - "\uC791\uC5F4 \uC9C0\uB300|\uC7A5\uD310 4\uCD08 \xB7 0.5\uCD08\uB9C8\uB2E4
+    - "\uC791\uC5F4 \uC9C0\uB300|\uC7A5\uD310 4\uCD08 \xB7 1\uCD08\uB9C8\uB2E4
       \uD53C\uD574"
+    glance: "\uC804\uBC29\uC5D0 \uD0DC\uC591\uC744 \uB5A8\uC5B4\uB728\uB9B0\uB2E4"
+    glanceStats:
+    - "\uCC29\uD0C4 \uD53C\uD574|2000%"
+    - "\uC791\uC5F4 \uC9C0\uB300|4\uCD08"
   themeColor: {r: 0.98, g: 0.78, b: 0.32, a: 1}
-  portrait: {fileID: 0}
+  portrait: {fileID: 21300000, guid: 4c671a8893ffedc4a9a2fdcdf67608eb, type: 3}
   rosterIllust: {fileID: 0}
+  crest: {fileID: 21300000, guid: 0888ee4819d9eef468a122de7bc24085, type: 3}
   passives: []
   qSkillClipKey: 
+  qSkillClipSequence: []
+  qSkillMainState: RelicQ_Main
+  qSkillMainClipKey: 
   qSkillCinematic: {fileID: 0}
+  qSkillIcon: {fileID: 21300000, guid: 7f65ae5a8a5ce494e8f4785afaa44435, type: 3}
+  qSwordTrailPrefab: {fileID: 0}
+  qSwordBladeVfxKey: 
+  qSwordBladeVfxScale: 0.35
+  qSwordGlowColor: {r: 0, g: 0, b: 0, a: 1}
   stats: []
   auraVfxKey: 
   auraSocket: 
+  costume: {fileID: 11400000, guid: 77d84bf42610d21419d12435736e95c2, type: 2}

@@ -1,0 +1,69 @@
+{
+  "entries": [
+    {
+      "index": 2101,
+      "part_id": "part_split",
+      "part_name": "분열의 시위",
+      "description": "화살이 30° 부채꼴로 갈라진다 — 2발에서 시작해 재련마다 +1발(최대 5발).",
+      "kind": "split",
+      "base_value": 1,
+      "per_level": 0,
+      "milestone_every": 3,
+      "max_level": 12,
+      "cost_base": 4,
+      "cost_growth": 1.30
+    },
+    {
+      "index": 2102,
+      "part_id": "part_pierce",
+      "part_name": "관통의 촉",
+      "description": "화살이 적을 꿰뚫는다 — 관통 1에서 시작해 재련마다 +1(최대 4).",
+      "kind": "pierce",
+      "base_value": 1,
+      "per_level": 0,
+      "milestone_every": 3,
+      "max_level": 12,
+      "cost_base": 3,
+      "cost_growth": 1.28
+    },
+    {
+      "index": 2103,
+      "part_id": "part_explode",
+      "part_name": "작렬의 탄두",
+      "description": "착탄 지점이 폭발한다(화살 피해의 50%) — 반경 1.5m · 재련마다 +0.75m(최대 3.75m).",
+      "kind": "explode",
+      "base_value": 1.5,
+      "per_level": 0.25,
+      "milestone_every": 0,
+      "max_level": 10,
+      "cost_base": 3,
+      "cost_growth": 1.28
+    },
+    {
+      "index": 2104,
+      "part_id": "part_homing",
+      "part_name": "추적의 깃",
+      "description": "화살이 초당 90°로 꺾여 적을 쫓는다 — 재련마다 +90°(최대 360°). 관통과 함께면 관통을 다 쓴 뒤 한 번 되돌아와 다시 때린다.",
+      "kind": "homing",
+      "base_value": 90,
+      "per_level": 30,
+      "milestone_every": 0,
+      "max_level": 10,
+      "cost_base": 3,
+      "cost_growth": 1.30
+    },
+    {
+      "index": 2105,
+      "part_id": "part_power",
+      "part_name": "거력의 축",
+      "description": "화살 크기와 피해 +20% — 재련마다 +30%(최대 +110%).",
+      "kind": "power",
+      "base_value": 0.2,
+      "per_level": 0.1,
+      "milestone_every": 0,
+      "max_level": 10,
+      "cost_base": 4,
+      "cost_growth": 1.32
+    }
+  ]
+}

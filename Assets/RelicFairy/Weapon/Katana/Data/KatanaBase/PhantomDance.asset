@@ -11,30 +11,31 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: b29c78ceac9d18c4cbb3aaf764b949b0, type: 3}
   m_Name: PhantomDance
-  m_EditorClassIdentifier:
-  hitCount: 5
-  hitDelay: 0.12
-  detectRadius: 2
-  detectForwardOffset: 1
-  baseDamagePerHit: 10
+  m_EditorClassIdentifier: 
+  drawHitTimes:
+  - 0.25
+  drawRange: 5
+  drawAngle: 90
+  drawDamage: 600
   knockbackMultiplier: 0.1
+  cutDelay: 0.4
+  cutDamage: 410
   slashProjectileCount: 3
-  slashProjectileDelay: 0.1
-  slashProjectileDamage: 12
-  slashProjectileDistance: 3
-  slashProjectileRadius: 1.5
-  slashProjectileEffectKey: ShinySlash
-  slashProjectileEffectScale: 1
-  slashExplodeDelay: 0.3
+  slashProjectileDelay: 0.08
+  slashProjectileDamage: 100
+  pursuitRadius: 8
+  pursuitHitRadius: 1.2
+  condenseDamageMult: 1.2
+  condenseRadius: 2.4
+  condenseEffectScaleMult: 2
   slashExplodeRadius: 3
-  slashExplodeDamage: 25
-  slashExplodeEffectKey: DoubleSlash
-  slashExplodeEffectScale: 3
-  endDelay: 0.3
-  attackEffectKey: SlashAttack
-  attackEffectScale: 1
+  slashExplodeDamage: 250
+  endDelay: 0.12
+  drawEffectKey: SlashAttack
+  drawEffectScale: 1.25
+  cutEffectKey: KatanaDelayedCut
+  cutEffectScale: 0.15
+  explodeEffectScale: 0.3
   hitEffectKey: SwordHitImpact
-  hitEffectScale: 0.42
-  finishEffectKey: IasenFinishFlash
-  finishEffectScale: 1
-  animationOverride: QSkill_01
+  hitEffectScale: 0.29
+  drawState: QSkill_02

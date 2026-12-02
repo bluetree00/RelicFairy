@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.IO;
 using System.Text;
 using UnityEditor;
+using UnityEditor.AddressableAssets;
+using UnityEditor.AddressableAssets.Settings;
 using UnityEngine;
 
 /// <summary>
@@ -26,12 +28,28 @@ using UnityEngine;
 public static class QuestSOGenerator
 {
     private const string kMenuPath   = "RelicFairy/Gameplay/Quest/Generate From CSV";
+    private const string kMenuPathKeep = "RelicFairy/Gameplay/Quest/Add Missing From CSV (Keep Existing)";
     private const string kCsvPath     = "Assets/RelicFairy/Data/Quest/QuestDefinition.csv";
     private const string kOutputRoot  = "Assets/RelicFairy/Data/Quest/Generated";
 
+    // 생성한 퀘스트/업적 에셋 경로 ↔ 붙일 라벨. 배치 편집(StartAssetEditing) 중에는 GUID가 아직
+    // 잡히지 않을 수 있어, Refresh 뒤에 한 번에 등록한다.
+    private static readonly List<(string path, string label)> s_pendingLabels = new();
+
     [MenuItem(kMenuPath)]
-    public static void GenerateFromCSV()
+    public static void GenerateFromCSV() => Generate(keepExisting: false);
+
+    /// <summary>
+    /// 에셋이 없는 행만 새로 만들고, 이미 있는 행은 <b>이름·설명 문구만 제자리에서</b> 고친다.
+    /// 전체 생성(<see cref="GenerateFromCSV"/>)은 기존 에셋을 지우고 다시 만들어 GUID가 전부 바뀐다 —
+    /// 행 하나를 추가하려고 그걸 돌리면 안 된다.
+    /// </summary>
+    [MenuItem(kMenuPathKeep)]
+    public static void AddMissingFromCSV() => Generate(keepExisting: true);
+
+    private static void Generate(bool keepExisting)
     {
+        s_pendingLabels.Clear();
         string fullCsv = Path.Combine(Application.dataPath, "../", kCsvPath);
         if (!File.Exists(fullCsv))
         {
@@ -59,7 +77,7 @@ public static class QuestSOGenerator
         var afterLinks    = new System.Collections.Generic.List<(string from, string to)>();
 
         AssetDatabase.StartAssetEditing();
-        int quests = 0, achievements = 0, skipped = 0;
+        int quests = 0, achievements = 0, skipped = 0, kept = 0;
         try
         {
             for (int i = 1; i < lines.Length; i++)
@@ -103,6 +121,12 @@ public static class QuestSOGenerator
                 }
 
                 bool isAchievement = type == "achievement";
+
+                if (keepExisting && TryUpdateExistingText(codeName, displayName, description, isAchievement))
+                {
+                    kept++;
+                    continue;
+                }
 
                 var category = GetOrCreateCategory(categoryStr);
                 var action   = GetOrCreateAction(actionStr);
@@ -148,8 +172,36 @@ public static class QuestSOGenerator
         AssetDatabase.SaveAssets();
         AssetDatabase.Refresh();
 
-        Debug.Log($"[QuestSOGenerator] 완료 — Quest {quests}, Achievement {achievements}, 건너뜀 {skipped}. " +
-                  $"다음: RelicFairy/Gameplay/Quest/Rebuild Database 실행 → {kOutputRoot}");
+        ApplyAddressableLabels();
+        AssetDatabase.SaveAssets();
+
+        // 아이콘은 코드 표가 정본이다 — 전체 생성은 에셋을 새로 만들어 icon이 비므로 다시 건다(10-13 Artsystack).
+        QuestIconAssigner.Apply();
+
+        Debug.Log($"[QuestSOGenerator] 완료 — 새로 만듦 Quest {quests}, Achievement {achievements} · " +
+                  $"문구만 갱신 {kept} · 건너뜀 {skipped} → {kOutputRoot}");
+    }
+
+    /// <summary>이미 있는 퀘스트/업적이면 이름·설명(퀘스트와 태스크)만 고치고 true. 없으면 false.</summary>
+    private static bool TryUpdateExistingText(string codeName, string displayName, string description, bool isAchievement)
+    {
+        string folder = isAchievement ? "Achievements" : "Quests";
+        var quest = AssetDatabase.LoadAssetAtPath<Quest>($"{kOutputRoot}/{folder}/{Sanitize(codeName)}.asset");
+        if (quest == null) return false;
+
+        var s = new SerializedObject(quest);
+        s.FindProperty("displayName").stringValue = displayName;
+        s.FindProperty("description").stringValue = description;
+        if (s.ApplyModifiedPropertiesWithoutUndo()) EditorUtility.SetDirty(quest);
+
+        var task = AssetDatabase.LoadAssetAtPath<Task>($"{kOutputRoot}/Tasks/{Sanitize(codeName)}_Task.asset");
+        if (task != null)
+        {
+            var ts = new SerializedObject(task);
+            ts.FindProperty("description").stringValue = description;
+            if (ts.ApplyModifiedPropertiesWithoutUndo()) EditorUtility.SetDirty(task);
+        }
+        return true;
     }
 
     // ── 생성 헬퍼 ──────────────────────────────────────────────
@@ -224,14 +276,29 @@ public static class QuestSOGenerator
         if (string.IsNullOrEmpty(rewardType) || rewardType.ToLowerInvariant() == "none")
             return null;
 
-        // 현재 Gold만 지원. Item은 ItemSO 룩업 필요 — 후속.
-        if (rewardType.ToLowerInvariant() != "gold")
+        string kind = rewardType.ToLowerInvariant();
+        string path = $"{kOutputRoot}/Rewards/{Sanitize(codeName)}_Reward.asset";
+
+        // Essence — 업적의 정본 보상. 계정 영구 재화라 런이 없는 거점에서도 지급된다.
+        if (kind == "essence")
+        {
+            var eso = ScriptableObject.CreateInstance<EssenceReward>();
+            var es = new SerializedObject(eso);
+            es.FindProperty("essenceAmount").intValue = amount;
+            es.FindProperty("quantity").intValue      = amount;
+            es.FindProperty("description").stringValue = $"심연의 정수 {amount}";
+            es.ApplyModifiedPropertiesWithoutUndo();
+            CreateOrReplace(eso, path);
+            return eso;
+        }
+
+        // Gold는 <b>런 재화</b>라 인런 퀘스트 전용이다. 업적에 붙이면 거점 수령 시 런이 없어 증발한다.
+        if (kind != "gold")
         {
             Debug.LogWarning($"[QuestSOGenerator] '{codeName}': rewardType '{rewardType}' 미지원 — 보상 없이 생성.");
             return null;
         }
 
-        string path = $"{kOutputRoot}/Rewards/{Sanitize(codeName)}_Reward.asset";
         var so = ScriptableObject.CreateInstance<GoldReward>();
         var s = new SerializedObject(so);
         s.FindProperty("goldAmount").intValue = amount;
@@ -290,7 +357,61 @@ public static class QuestSOGenerator
 
         s.ApplyModifiedPropertiesWithoutUndo();
         CreateOrReplace(so, path);
+        // 런타임은 이 라벨로 목록을 모은다 — 여기서 붙여야 CSV에 행을 추가하는 것만으로 게임에 반영된다.
+        s_pendingLabels.Add((path, isAchievement ? QuestLabels.Achievement : QuestLabels.Quest));
         return so;
+    }
+
+    /// <summary>
+    /// 이미 생성돼 있는 에셋에 라벨만 다시 붙인다. 재생성(=GUID 교체) 없이 고칠 때 쓴다.
+    /// </summary>
+    [MenuItem("RelicFairy/Gameplay/Quest/Apply Addressable Labels")]
+    public static void ApplyLabelsToExisting()
+    {
+        s_pendingLabels.Clear();
+        Collect($"{kOutputRoot}/Quests",       QuestLabels.Quest);
+        Collect($"{kOutputRoot}/Achievements", QuestLabels.Achievement);
+        ApplyAddressableLabels();
+        AssetDatabase.SaveAssets();
+
+        static void Collect(string folder, string label)
+        {
+            foreach (var guid in AssetDatabase.FindAssets("t:Quest", new[] { folder }))
+                s_pendingLabels.Add((AssetDatabase.GUIDToAssetPath(guid), label));
+        }
+    }
+
+    /// <summary>생성된 퀘스트/업적을 어드레서블 기본 그룹에 등록하고 라벨을 붙인다.</summary>
+    private static void ApplyAddressableLabels()
+    {
+        var settings = AddressableAssetSettingsDefaultObject.Settings;
+        if (settings == null)
+        {
+            Debug.LogError("[QuestSOGenerator] AddressableAssetSettings 없음 — 라벨 등록 실패. " +
+                           "라벨이 없으면 런타임 목록이 비어 퀘스트·업적이 하나도 뜨지 않는다.");
+            return;
+        }
+
+        settings.AddLabel(QuestLabels.Quest, false);
+        settings.AddLabel(QuestLabels.Achievement, false);
+
+        int count = 0;
+        foreach (var (path, label) in s_pendingLabels)
+        {
+            string guid = AssetDatabase.AssetPathToGUID(path);
+            if (string.IsNullOrEmpty(guid))
+            {
+                Debug.LogWarning($"[QuestSOGenerator] GUID 없음 — 라벨 건너뜀: {path}");
+                continue;
+            }
+
+            var entry = settings.CreateOrMoveEntry(guid, settings.DefaultGroup, false, false);
+            entry.SetLabel(label, true, false, false);
+            count++;
+        }
+
+        settings.SetDirty(AddressableAssetSettings.ModificationEvent.EntryMoved, null, true);
+        Debug.Log($"[QuestSOGenerator] 어드레서블 라벨 {count}건 등록.");
     }
 
     private static void EnsureDatabase(string path)

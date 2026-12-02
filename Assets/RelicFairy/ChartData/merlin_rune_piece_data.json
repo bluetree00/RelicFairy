@@ -1,24 +1,384 @@
 {
   "shapes": [
-    {"shape_id":1,"shape_name":"점","r1":"1","r2":"","r3":"","r4":"","cell_size":40,"stat_version":1},
-    {"shape_id":2,"shape_name":"가로2","r1":"11","r2":"","r3":"","r4":"","cell_size":40,"stat_version":1},
-    {"shape_id":3,"shape_name":"세로2","r1":"1","r2":"1","r3":"","r4":"","cell_size":40,"stat_version":1},
-    {"shape_id":4,"shape_name":"가로3","r1":"111","r2":"","r3":"","r4":"","cell_size":40,"stat_version":1},
-    {"shape_id":5,"shape_name":"세로3","r1":"1","r2":"1","r3":"1","r4":"","cell_size":40,"stat_version":1},
-    {"shape_id":6,"shape_name":"ㄱ자","r1":"11","r2":"10","r3":"","r4":"","cell_size":40,"stat_version":1},
-    {"shape_id":7,"shape_name":"역ㄱ자","r1":"11","r2":"01","r3":"","r4":"","cell_size":40,"stat_version":1},
-    {"shape_id":8,"shape_name":"L자","r1":"10","r2":"11","r3":"","r4":"","cell_size":40,"stat_version":1},
-    {"shape_id":9,"shape_name":"역L자","r1":"01","r2":"11","r3":"","r4":"","cell_size":40,"stat_version":1},
-    {"shape_id":10,"shape_name":"정사각형","r1":"11","r2":"11","r3":"","r4":"","cell_size":40,"stat_version":1},
-    {"shape_id":11,"shape_name":"가로4","r1":"1111","r2":"","r3":"","r4":"","cell_size":40,"stat_version":1},
-    {"shape_id":12,"shape_name":"세로4","r1":"1","r2":"1","r3":"1","r4":"1","cell_size":40,"stat_version":1},
-    {"shape_id":13,"shape_name":"T자","r1":"111","r2":"010","r3":"","r4":"","cell_size":40,"stat_version":1},
-    {"shape_id":14,"shape_name":"역T자","r1":"010","r2":"111","r3":"","r4":"","cell_size":40,"stat_version":1},
-    {"shape_id":15,"shape_name":"Z자","r1":"110","r2":"011","r3":"","r4":"","cell_size":40,"stat_version":1},
-    {"shape_id":16,"shape_name":"S자","r1":"011","r2":"110","r3":"","r4":"","cell_size":40,"stat_version":1},
-    {"shape_id":17,"shape_name":"십자","r1":"010","r2":"111","r3":"010","r4":"","cell_size":40,"stat_version":1},
-    {"shape_id":18,"shape_name":"큰L자","r1":"10","r2":"10","r3":"11","r4":"","cell_size":40,"stat_version":1},
-    {"shape_id":19,"shape_name":"직사각형","r1":"111","r2":"111","r3":"","r4":"","cell_size":40,"stat_version":1},
-    {"shape_id":20,"shape_name":"큰정사각형","r1":"111","r2":"111","r3":"111","r4":"","cell_size":40,"stat_version":1}
+    {
+      "shape_id": 1,
+      "shape_name": "점",
+      "r1": "1",
+      "r2": "",
+      "r3": "",
+      "r4": "",
+      "cell_size": 40,
+      "stat_version": 1
+    },
+    {
+      "shape_id": 2,
+      "shape_name": "가로2",
+      "r1": "11",
+      "r2": "",
+      "r3": "",
+      "r4": "",
+      "cell_size": 40,
+      "stat_version": 1
+    },
+    {
+      "shape_id": 3,
+      "shape_name": "세로2",
+      "r1": "1",
+      "r2": "1",
+      "r3": "",
+      "r4": "",
+      "cell_size": 40,
+      "stat_version": 1
+    },
+    {
+      "shape_id": 4,
+      "shape_name": "가로3",
+      "r1": "111",
+      "r2": "",
+      "r3": "",
+      "r4": "",
+      "cell_size": 40,
+      "stat_version": 1
+    },
+    {
+      "shape_id": 5,
+      "shape_name": "세로3",
+      "r1": "1",
+      "r2": "1",
+      "r3": "1",
+      "r4": "",
+      "cell_size": 40,
+      "stat_version": 1
+    },
+    {
+      "shape_id": 6,
+      "shape_name": "ㄱ자",
+      "r1": "11",
+      "r2": "10",
+      "r3": "",
+      "r4": "",
+      "cell_size": 40,
+      "stat_version": 1
+    },
+    {
+      "shape_id": 7,
+      "shape_name": "역ㄱ자",
+      "r1": "11",
+      "r2": "01",
+      "r3": "",
+      "r4": "",
+      "cell_size": 40,
+      "stat_version": 1
+    },
+    {
+      "shape_id": 8,
+      "shape_name": "L자",
+      "r1": "10",
+      "r2": "11",
+      "r3": "",
+      "r4": "",
+      "cell_size": 40,
+      "stat_version": 1
+    },
+    {
+      "shape_id": 9,
+      "shape_name": "역L자",
+      "r1": "01",
+      "r2": "11",
+      "r3": "",
+      "r4": "",
+      "cell_size": 40,
+      "stat_version": 1
+    },
+    {
+      "shape_id": 10,
+      "shape_name": "정사각형",
+      "r1": "11",
+      "r2": "11",
+      "r3": "",
+      "r4": "",
+      "cell_size": 40,
+      "stat_version": 1
+    },
+    {
+      "shape_id": 11,
+      "shape_name": "가로4",
+      "r1": "1111",
+      "r2": "",
+      "r3": "",
+      "r4": "",
+      "cell_size": 40,
+      "stat_version": 1
+    },
+    {
+      "shape_id": 12,
+      "shape_name": "세로4",
+      "r1": "1",
+      "r2": "1",
+      "r3": "1",
+      "r4": "1",
+      "cell_size": 40,
+      "stat_version": 1
+    },
+    {
+      "shape_id": 13,
+      "shape_name": "T자",
+      "r1": "111",
+      "r2": "010",
+      "r3": "",
+      "r4": "",
+      "cell_size": 40,
+      "stat_version": 1
+    },
+    {
+      "shape_id": 14,
+      "shape_name": "역T자",
+      "r1": "010",
+      "r2": "111",
+      "r3": "",
+      "r4": "",
+      "cell_size": 40,
+      "stat_version": 1
+    },
+    {
+      "shape_id": 15,
+      "shape_name": "Z자",
+      "r1": "110",
+      "r2": "011",
+      "r3": "",
+      "r4": "",
+      "cell_size": 40,
+      "stat_version": 1
+    },
+    {
+      "shape_id": 16,
+      "shape_name": "S자",
+      "r1": "011",
+      "r2": "110",
+      "r3": "",
+      "r4": "",
+      "cell_size": 40,
+      "stat_version": 1
+    },
+    {
+      "shape_id": 17,
+      "shape_name": "십자",
+      "r1": "010",
+      "r2": "111",
+      "r3": "010",
+      "r4": "",
+      "cell_size": 40,
+      "stat_version": 1
+    },
+    {
+      "shape_id": 18,
+      "shape_name": "큰L자",
+      "r1": "10",
+      "r2": "10",
+      "r3": "11",
+      "r4": "",
+      "cell_size": 40,
+      "stat_version": 1
+    },
+    {
+      "shape_id": 19,
+      "shape_name": "직사각형",
+      "r1": "111",
+      "r2": "111",
+      "r3": "",
+      "r4": "",
+      "cell_size": 40,
+      "stat_version": 1
+    },
+    {
+      "shape_id": 20,
+      "shape_name": "큰정사각형",
+      "r1": "111",
+      "r2": "111",
+      "r3": "111",
+      "r4": "",
+      "cell_size": 40,
+      "stat_version": 1
+    },
+    {
+      "shape_id": 21,
+      "shape_name": "불_역L",
+      "r1": "01111",
+      "r2": "11111",
+      "r3": "11100",
+      "r4": "",
+      "cell_size": 40,
+      "stat_version": 1
+    },
+    {
+      "shape_id": 22,
+      "shape_name": "불_이중줄",
+      "r1": "11111",
+      "r2": "11111",
+      "r3": "",
+      "r4": "",
+      "cell_size": 40,
+      "stat_version": 1
+    },
+    {
+      "shape_id": 23,
+      "shape_name": "불_투사체",
+      "r1": "111",
+      "r2": "111",
+      "r3": "111",
+      "r4": "",
+      "cell_size": 40,
+      "stat_version": 1
+    },
+    {
+      "shape_id": 24,
+      "shape_name": "물_위계단",
+      "r1": "11",
+      "r2": "111",
+      "r3": "1111",
+      "r4": "",
+      "cell_size": 40,
+      "stat_version": 1
+    },
+    {
+      "shape_id": 25,
+      "shape_name": "물_이중줄",
+      "r1": "11111",
+      "r2": "11111",
+      "r3": "",
+      "r4": "",
+      "cell_size": 40,
+      "stat_version": 1
+    },
+    {
+      "shape_id": 26,
+      "shape_name": "물_투사체",
+      "r1": "111",
+      "r2": "111",
+      "r3": "111",
+      "r4": "",
+      "cell_size": 40,
+      "stat_version": 1
+    },
+    {
+      "shape_id": 27,
+      "shape_name": "전기_위계단",
+      "r1": "0011",
+      "r2": "0111",
+      "r3": "011111",
+      "r4": "",
+      "cell_size": 40,
+      "stat_version": 1
+    },
+    {
+      "shape_id": 28,
+      "shape_name": "전기_이중줄",
+      "r1": "11111",
+      "r2": "11111",
+      "r3": "",
+      "r4": "",
+      "cell_size": 40,
+      "stat_version": 1
+    },
+    {
+      "shape_id": 29,
+      "shape_name": "전기_투사체",
+      "r1": "111",
+      "r2": "111",
+      "r3": "111",
+      "r4": "",
+      "cell_size": 40,
+      "stat_version": 1
+    },
+    {
+      "shape_id": 30,
+      "shape_name": "풀_위깔때기",
+      "r1": "00111",
+      "r2": "11111",
+      "r3": "01110",
+      "r4": "",
+      "cell_size": 40,
+      "stat_version": 1
+    },
+    {
+      "shape_id": 31,
+      "shape_name": "풀_중간역T",
+      "r1": "11111",
+      "r2": "01110",
+      "r3": "1111",
+      "r4": "",
+      "cell_size": 40,
+      "stat_version": 1
+    },
+    {
+      "shape_id": 32,
+      "shape_name": "풀_투사체",
+      "r1": "111",
+      "r2": "111",
+      "r3": "111",
+      "r4": "",
+      "cell_size": 40,
+      "stat_version": 1
+    },
+    {
+      "shape_id": 33,
+      "shape_name": "빛_상단역L",
+      "r1": "01111111",
+      "r2": "0011111",
+      "r3": "",
+      "r4": "",
+      "cell_size": 40,
+      "stat_version": 1
+    },
+    {
+      "shape_id": 34,
+      "shape_name": "빛_계단",
+      "r1": "11111",
+      "r2": "011111",
+      "r3": "",
+      "r4": "",
+      "cell_size": 40,
+      "stat_version": 1
+    },
+    {
+      "shape_id": 35,
+      "shape_name": "빛_투사체",
+      "r1": "111",
+      "r2": "111",
+      "r3": "111",
+      "r4": "",
+      "cell_size": 40,
+      "stat_version": 1
+    },
+    {
+      "shape_id": 36,
+      "shape_name": "어둠_역L",
+      "r1": "1111",
+      "r2": "11111",
+      "r3": "11100",
+      "r4": "",
+      "cell_size": 40,
+      "stat_version": 1
+    },
+    {
+      "shape_id": 37,
+      "shape_name": "어둠_이중줄",
+      "r1": "11111",
+      "r2": "11111",
+      "r3": "",
+      "r4": "",
+      "cell_size": 40,
+      "stat_version": 1
+    },
+    {
+      "shape_id": 38,
+      "shape_name": "어둠_투사체",
+      "r1": "111",
+      "r2": "111",
+      "r3": "111",
+      "r4": "",
+      "cell_size": 40,
+      "stat_version": 1
+    }
   ]
 }

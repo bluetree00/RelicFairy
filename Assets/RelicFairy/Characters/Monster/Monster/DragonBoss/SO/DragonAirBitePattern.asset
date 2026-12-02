@@ -26,10 +26,10 @@ MonoBehaviour:
   _takeoffDuration: 0.55
   _takeoffHeight: 3
   _hoverHeight: 7
-  _approachSpeed: 6
-  _approachDuration: 0.46
-  _maxApproachDuration: 2.5
-  _recoveryDuration: 0.9
+  _approachSpeed: 10
+  _approachDuration: 0.3
+  _maxApproachDuration: 0.8
+  _recoveryDuration: 0.35
   _airTurnAngleThreshold: 21
   _airChaseRotationSpeed: 3.2
   _airTurnMoveMultiplier: 0.58
@@ -39,7 +39,7 @@ MonoBehaviour:
   _maxAnchorDistance: 4.2
   _fallbackForwardOffset: 3.49
   _biteDuration: 1.2
-  _warningTime: 0.28
+  _warningTime: 0.08
   _hitTime: 0.62
   _biteAttackHeight: 6
   _biteTriggerDistance: 3.15
@@ -48,7 +48,7 @@ MonoBehaviour:
   _attackDamage: 24
   _fireballPrefab: {fileID: 1839445213900760, guid: 35e4510b293ebbf41b420c5953592cb1,
     type: 3}
-  _fireballScale: 1.5
+  _fireballScale: 0.49
   _explosionPrefab: {fileID: 0}
   _explosionScale: 1
   _warningMarkerPrefab: {fileID: 1173698457435006, guid: a8b2d1c44c0f47ac9aab7c77d9f3b891,

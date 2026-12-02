@@ -3,7 +3,7 @@ using UnityEngine;
 /// <summary>
 /// 가이드라인 비주얼(플레이스홀더) 정적 파사드 — 룬/서약/유물 효과를 단순 도형+색+라벨로 인게임 표시.
 ///
-/// • 전역 토글 <see cref="Enabled"/>(에디터·개발빌드만 기본 ON, 출시 빌드는 OFF).
+/// • 전역 토글 <see cref="Enabled"/>(10-11부터 어디서나 기본 OFF — 켜기는 Debug 메뉴).
 ///   OFF면 모든 호출이 즉시 무동작(분기 1개) — 회귀 0.
 /// • 효과 발생 지점에서 이 파사드의 메서드를 "통지"로 1줄 호출한다(효과 로직은 변경하지 않음).
 /// • 카테고리(즉발/상태/장판/원뿔/체인/토스트) → 색/도형/수명 스펙은 여기 한 곳에 모았다.
@@ -14,13 +14,10 @@ using UnityEngine;
 public static class GuidelineVisual
 {
     // ── 토글 ────────────────────────────────────────────
-    // 개발용 플레이스홀더라 출시 빌드에는 나가면 안 된다. Enabled/Toggle 호출처가 0이라
-    // 기본값이 곧 유일한 스위치 — 에디터·개발빌드만 ON으로 둔다.
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
-    private static bool s_enabled = true;
-#else
+    // 개발용 플레이스홀더라 출시 빌드에는 나가면 안 된다. 10-11 이펙트 톤 2차(D-1): 에디터 · 개발 빌드에서도 기본 OFF —
+    // 시너지 피해마다 구체 · 「CRIT」 · 연쇄 선 · 장판 원반이 진짜 이펙트와 같은 순간에 겹쳐, 사용자가 보는 에디터 플레이 화면이 어지러웠다.
+    // 켜기: 메뉴 RelicFairy/Debug/가이드라인 표시 켜기·끄기 (플레이 중) 또는 Enabled/Toggle.
     private static bool s_enabled = false;
-#endif
 
     /// <summary>전역 디버그 표시 토글. OFF로 바꾸면 기존 표시도 즉시 정리된다.</summary>
     public static bool Enabled
@@ -48,6 +45,7 @@ public static class GuidelineVisual
     private static readonly Color Light    = new(1.00f, 0.96f, 0.60f, 0.80f);
     private static readonly Color Dark     = new(0.60f, 0.30f, 0.90f, 0.90f);
 
+    private static readonly Color Blood    = new(0.78f, 0.12f, 0.16f, 0.90f);   // 출혈 — 진홍
     private static readonly Color Synergy  = new(1.00f, 0.70f, 0.25f, 0.85f);
     private static readonly Color CritCol  = new(1.00f, 0.30f, 0.30f, 0.90f);
     private static readonly Color RelicCol = new(1.00f, 0.72f, 0.20f, 1.00f);
@@ -91,7 +89,9 @@ public static class GuidelineVisual
     {
         // [실제 VFX] 속성 상태 이펙트 — 개발 토글과 무관하게 항상(릴리스 포함). 모든 상태부여 지점의 단일 choke.
         // 적 '몸'에 붙인다(바닥 원반 아님) — 장판으로 오독되면 전투 판단을 흐린다.
-        if (target != null && duration > 0f && RuneElementMap.FromStatusId(statusId, out var element))
+        // 서리(둔화 -12%)는 몸 이펙트를 붙이지 않는다 — 매 타격 얼음 방패 거품이 떠 「막았다」로 읽혔다(10-11 톤 2차 D-4).
+        // 상태는 HP바 디버프 아이콘이 보여 준다. 빙결 · 분쇄는 그대로.
+        if (target != null && duration > 0f && statusId != "frost" && RuneElementMap.FromStatusId(statusId, out var element))
             ElementVfxPlayer.AttachStatus(element, target, duration);
 
         // 이하 개발용 플레이스홀더 마커(기본 OFF)
@@ -102,20 +102,22 @@ public static class GuidelineVisual
         Color c; string label;
         switch (statusId)
         {
-            case "ignite": case "burn":   c = Fire;     label = "점화"; break;
+            case "ignite": case "burn": case "item_burn": c = Fire; label = "점화"; break;
             case "frost":                 c = Ice;      label = "서리"; break;
             case "freeze":                c = IceDeep;  label = "빙결"; break;
             case "shatter":               c = IceDeep;  label = "분쇄"; break;
             case "poison": case "item_poison": c = Grass; label = "독";   break;
+            case "bleed":                 c = Blood;    label = "출혈"; break;
             case "poison_atk":            c = Grass;    label = "약화"; break;
             case "vulnerable":            c = Grass;    label = "취약"; break;
             case "item_mark":             c = Dark;     label = "표식"; break;
             case "shock": case "static":  c = Electric; label = "감전"; break;
+            case "shocked":               c = Electric; label = "감전 취약"; break;
             case "stun":                  c = Electric; label = "기절"; break;
             case "brand":                 c = Dark;     label = "낙인"; break;
             default:                      c = Neutral; c.a = 0.9f; label = statusId; break;
         }
-        r.SpawnMarker(target, statusId, label, c, duration);
+        r.SpawnMarker(target, statusId, Loc.T(label), c, duration);   // 상태 이름표 — 화면 언어(11-02 Q11)
     }
 
     /// <summary>장판/필드 — 대상 추적형 반투명 디스크. 타입명으로 속성색 추정. 반환=해제 핸들.</summary>
@@ -165,8 +167,9 @@ public static class GuidelineVisual
     public static void Toast(Vector3 pos, string label, ToastKind kind)
     {
         if (!s_enabled || string.IsNullOrEmpty(label)) return;
+        if (GameRunBootstrapper.Instance?.Run?.InCutscene == true) return;   // 끝 장면 보스 몸 위에 떴다(10-01 f5)
         var r = GuidelineVisualRunner.Instance; if (r == null) return;
-        r.SpawnToast(pos, label, TintColor(kind), 1.1f);
+        r.SpawnToast(pos, Loc.T(label), TintColor(kind), 1.1f);   // 알림 출구 — 화면 언어(11-02 Q11)
     }
 
     /// <summary>플레이어 머리 위 지속 배지 — 상태키별 1개(정오/각인/광기 N/전기 N 등). 같은 키 재호출=갱신.</summary>

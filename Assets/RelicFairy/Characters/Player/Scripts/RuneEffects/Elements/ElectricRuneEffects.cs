@@ -24,7 +24,6 @@ public abstract class ElectricRuneEffectBase : RuneElementEffectBase
     protected const string KEY_STACK      = "ElecStatic";          // 정전기 스택
     protected const string KEY_CONSUMED   = "ElecConsumedStacks";  // 방전이 소모한 스택 수(감전이 읽음)
     protected const string KEY_TARGET     = "ElecDischargeTarget"; // 방전 대상(감전이 공유)
-    protected const string KEY_SHOCK_AS   = "ElecShockAtkSpeed";   // 감전 중 공속 기여(정전기가 합산)
 }
 
 /// <summary>
@@ -38,7 +37,8 @@ public sealed class ElecStaticEffect : ElectricRuneEffectBase
     {
         var res = Res(player);
         if (res == null) return;
-        int max = Entry.max_stack > 0 ? Entry.max_stack : 10;
+        // 상한 10 + 연격 각인 단계마다 5(10-14 A3) — 연타 빌드에 투자할수록 공속이 더 오른다
+        int max = (Entry.max_stack > 0 ? Entry.max_stack : 10) + 5 * BuildImprint.Stage(BuildFamily.Combo);
         float dur = Entry.duration > 0f ? Entry.duration : 10f;
         res.AddStack(KEY_STACK, max, dur);
     }
@@ -50,9 +50,8 @@ public sealed class ElecStaticEffect : ElectricRuneEffectBase
         if (res == null || stats == null) return;
 
         int stacks   = res.GetStack(KEY_STACK);
-        float own    = Entry.value + stacks * Entry.value2;        // 기본 + 스택당
-        float total  = own + res.GetFloat(KEY_SHOCK_AS);           // 감전 중 +8% 합산
-        stats.SetSynergyDynamicAttackSpeed(total);                 // 무변동 시 내부에서 재계산 생략
+        float total  = Entry.value + stacks * Entry.value2;        // 기본 + 스택당
+        stats.SetSynergyDynamicAttackSpeed(total);
     }
 
     public override void OnDeactivate()
@@ -69,6 +68,7 @@ public sealed class ElecStaticEffect : ElectricRuneEffectBase
 public sealed class ElecDischargeEffect : ElectricRuneEffectBase
 {
     private const float DISCHARGE_RANGE = 14f;
+    private const float DISCHARGE_VFX_RADIUS = 1f;   // 판정은 대상 하나 — 2 m 면적 낙뢰가 광역으로 읽혀 맞힘 크기로(10-13 이펙트 = 판정 · 큰 한 방은 빔과 소리가 맡는다)
     private readonly List<MonsterBase> _buf = new();
 
     public override void OnSkillUsed(PlayerController player)
@@ -92,7 +92,7 @@ public sealed class ElecDischargeEffect : ElectricRuneEffectBase
 
         // [실제 VFX] 방전 볼트(플레이어→대상) 번개 아크 + 대상 임팩트
         ElementVfxPlayer.PlayBeam(RuneElement.Electric, player.transform.position + Vector3.up, target.transform.position + Vector3.up);
-        ElementVfxPlayer.PlayBurst(RuneElement.Electric, target.transform.position);
+        ElementVfxPlayer.PlayBurst(RuneElement.Electric, target.transform.position, DISCHARGE_VFX_RADIUS);
         // [가이드라인 비주얼] 방전 볼트(개발 전용)
         GuidelineVisual.Chain(player.transform.position + Vector3.up, target.transform.position + Vector3.up);
     }
@@ -100,13 +100,12 @@ public sealed class ElecDischargeEffect : ElectricRuneEffectBase
 
 /// <summary>
 /// 3단계 감전 — 방전 시 대상 감전(마비). 기본 1초 + 소모 스택당 가산, 최대 3초.
-/// 감전 동안 플레이어 공속 +8%(정전기가 합산). value=기본지속(1), value2=최대지속(3), value3=공속(0.08).
+/// 감전 동안 해당 적 받는 피해 +8%(ApplyDamageTakenAmp). value=기본지속(1), value2=최대지속(3), value3=받는피해증폭(0.08).
 /// 방전(2단계)과 동일 OnSkillUsed에 반응하되, 활성 순서상 방전이 먼저 소모/대상 기록 후 실행된다.
 /// </summary>
 public sealed class ElecShockEffect : ElectricRuneEffectBase
 {
-    private const int STATIC_MAX_STACKS = 10;   // 지속 보간 분모
-    private float _shockUntil;
+    private const int STATIC_MAX_STACKS = 10;
 
     public override void OnSkillUsed(PlayerController player)
     {
@@ -116,32 +115,23 @@ public sealed class ElecShockEffect : ElectricRuneEffectBase
         int consumed = res.GetRegister(KEY_CONSUMED);
         if (consumed <= 0) return;
 
-        float perStack = (Entry.value2 - Entry.value) / STATIC_MAX_STACKS;        // (3-1)/10 = 0.2s
+        float perStack = (Entry.value2 - Entry.value) / STATIC_MAX_STACKS;
         float dur = Mathf.Min(Entry.value2, Entry.value + consumed * perStack);
 
         var targetGo = res.GetTarget(KEY_TARGET);
         var mb = targetGo != null ? targetGo.GetComponentInParent<MonsterBase>() : null;
-        if (mb != null) mb.ApplyStun(dur);
+        if (mb == null) return;
 
-        _shockUntil = Time.time + dur;
-    }
-
-    public override void Tick(float dt, PlayerController player)
-    {
-        var res = Res(player);
-        if (res == null) return;
-        res.SetFloat(KEY_SHOCK_AS, Time.time < _shockUntil ? Entry.value3 : 0f);
-    }
-
-    public override void OnDeactivate()
-    {
-        CachedPlayer?.RuneEffects?.Resources?.SetFloat(KEY_SHOCK_AS, 0f);
+        mb.ApplyStun(dur);
+        if (Entry.value3 > 0f)
+            mb.ApplyDamageTakenAmp(Entry.value3, dur, "shocked");
     }
 }
 
 /// <summary>
-/// 4단계 과부하 — 공격 시 체인 라이트닝: 주변 최대 2명에게 적중 피해의 50%.
-/// 주변에 없으면 같은 적을 2회 추가 타격. value=피해비율(0.5), value2=체인수(2).
+/// 4단계 과부하 — 공격 시 체인 라이트닝: 주변 최대 value2명에게 적중 피해의 value(차트 0.25 · 3명).
+/// 주변에 없으면 그 적에게 한 번(10-16 — 예전엔 체인 수만큼 같은 적을 때려 혼자인 보스에게 한 타마다 +150%였다.
+/// 레벨디자인 시뮬: 타수 많은 무기의 단일 대상 화력이 이 규칙 하나로 크게 뛰었다 — 기획/RelicFairy_레벨디자인_성장·클리어시뮬_20261015.md).
 /// 체인 피해는 TakeSynergyDamage 경로라 OnPostDealDamage를 안 타 재귀 없음.
 /// </summary>
 public sealed class ElecOverloadEffect : ElectricRuneEffectBase
@@ -165,18 +155,16 @@ public sealed class ElecOverloadEffect : ElectricRuneEffectBase
             for (int i = 0; i < _buf.Count; i++)
             {
                 CombatQuery.DealSynergyDamage(_buf[i], dmg, player.gameObject, element: RuneElement.Electric);
-                // [실제 VFX] 원점→대상 번개 아크 + 대상 임팩트 버스트
+                // [실제 VFX] 원점→대상 번개 아크 — 아크 끝이 곧 맞은 자리다. 대상마다 임팩트 폭발을 또 얹으면 타격마다 (체인 수)개가 겹쳤다(10-11 이펙트 톤 점검)
                 ElementVfxPlayer.PlayBeam(RuneElement.Electric, origin + Vector3.up, _buf[i].transform.position + Vector3.up);
-                ElementVfxPlayer.PlayBurst(RuneElement.Electric, _buf[i].transform.position);
                 // [가이드라인 비주얼] 체인 라이트닝(개발 전용)
                 GuidelineVisual.Chain(origin + Vector3.up, _buf[i].transform.position + Vector3.up);
             }
         }
         else
         {
-            // 주변에 없으면 같은 적 추가 타격
-            for (int i = 0; i < chainCount; i++)
-                CombatQuery.DealSynergyDamage(hit.Target, dmg, player.gameObject, element: RuneElement.Electric);
+            // 주변에 없으면 그 적에게 한 번(체인 수만큼 거듭 때리지 않는다)
+            CombatQuery.DealSynergyDamage(hit.Target, dmg, player.gameObject, element: RuneElement.Electric);
             ElementVfxPlayer.PlayBurst(RuneElement.Electric, hit.Target.transform.position);   // [실제 VFX] 임팩트
         }
     }

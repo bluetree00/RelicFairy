@@ -172,6 +172,8 @@ public class BoardManager : MonoBehaviour
                 foreach (var t in found)
                     if (t.gameObject.name == "GridNameText") { gridNameText = t; break; }
         }
+        // 11-09 피드백 「빛 룬 가운데 줄을 못 건드린다」 — 이 글자 칸(보통 빈 글)이 판 위쪽 가운데 칸 3개를 덮고 클릭을 먹었다. 글자는 클릭을 받지 않는다.
+        if (gridNameText != null) gridNameText.raycastTarget = false;
 
         // BackButton 자동 탐색 및 연결
         if (backButton == null)
@@ -309,7 +311,7 @@ public class BoardManager : MonoBehaviour
 
         activeAsset = gridSO;
         ActivateSession(gridSO);
-        UpdateGridNameUI(data.displayName);
+        UpdateGridNameUI(Loc.T(data.displayName));
     }
 
     /// <summary>동일 id의 퍼즐을 새 데이터로 완전 교체한다. 기존 SO/세션을 모두 재생성한다.</summary>
@@ -658,7 +660,9 @@ public class BoardManager : MonoBehaviour
         var owningAsset = activeAsset;
         if (owningAsset == null)
         {
-            var ownerGrid = squares[0] != null ? squares[0].GetComponentInParent<Grid>() : null;
+            // 11-05 #15 — 판(UI_GridPanel)이 닫혀 칸이 꺼져 있다 · 꺼진 칸에서 GetComponentInParent()는 null이라 소속 판이 비고,
+            // 첫 오픈이 이 배치를 「다른 판 것」으로 걷어 조각이 숨은 보관 자리로 갔다(칸엔 바탕 그림만 = 「투명한 룬」) → 꺼진 것도 찾는다
+            var ownerGrid = squares[0] != null ? squares[0].GetComponentInParent<Grid>(true) : null;
             if (ownerGrid != null) owningAsset = ownerGrid.gridAsset;
         }
 

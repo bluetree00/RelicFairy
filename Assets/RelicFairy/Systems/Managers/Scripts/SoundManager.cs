@@ -19,7 +19,14 @@ public sealed class SoundManager
     private const string kMixerParamUi     = "UiVolume";
     private const string kMixerGroupBgm = "Master/BGM";
     private const string kMixerGroupSfx = "Master/SFX";
+    private const string kMixerGroupUi  = "Master/UI";
+    private const string kMixerResourcePath = "GameAudioMixer";
     private const float MinVolumeDb = -80f;
+
+#if UNITY_EDITOR
+    /// <summary>편집기 전용 — 이벤트 소리 요청을 확인 도구(UiSfxProbeEditor)에 알린다. (eventId, 표가 고른 주소 · 표에 없으면 null)</summary>
+    public static event System.Action<string, string> EditorEventRequested;
+#endif
 
     private readonly AudioSource[] _audioSources = new AudioSource[(int)Define.Sound.MaxCount];
     private readonly Dictionary<string, AudioClip> _audioClips = new();
@@ -31,6 +38,7 @@ public sealed class SoundManager
     private int _bgmRequestVersion;
     private int _effectPoolVersion;
     private System.Threading.CancellationTokenSource _bgmFadeCts;
+    private string _currentBgmKey;   // 지금 틀었거나 틀려는 BGM 주소 — 같은 곡 요청이면 처음부터 다시 틀지 않는다(12-03 방 종류별 곡)
     private int _nextPoolId;
     private float _bgmVolume    = 1f;
     private float _effectVolume = 1f;
@@ -40,11 +48,16 @@ public sealed class SoundManager
     private AudioMixer _mixer;
     private AudioMixerGroup _bgmGroup;
     private AudioMixerGroup _sfxGroup;
+    private AudioMixerGroup _uiGroup;
 
     public float BgmVolume    => _bgmVolume;
     public float EffectVolume => _effectVolume;
     public float MasterVolume => _masterVolume;
     public float UiVolume     => _uiVolume;
+    /// <summary>믹서(Resources/GameAudioMixer)가 연결됐는가 — false면 채널 볼륨은 폴백(곱셈)으로 간다.</summary>
+    public bool  HasMixer     => _mixer != null;
+    /// <summary>지금 틀었거나 틀려는 BGM 주소 — 꺼졌으면 null. 잠깐 다른 곡을 튼 화면이 닫힐 때 되돌릴 곡.</summary>
+    public string CurrentBgmKey => _currentBgmKey;
 
     private sealed class PooledAudioSource
     {
@@ -52,47 +65,78 @@ public sealed class SoundManager
         public int Version;
     }
 
-    public void SetMasterVolume(float volume)
+    /// <param name="save">false면 PlayerPrefs 기록을 건너뛴다. 슬라이더 드래그처럼 값이 초당 수십 번
+    /// 바뀌는 경로에서 매번 <c>PlayerPrefs.Save()</c>(윈도우는 레지스트리 flush)를 치면 끊긴다.
+    /// 드래그 중엔 false로 즉시 반영만 하고, 손을 뗄 때 <see cref="SaveVolumePrefs"/>로 한 번 저장한다.</param>
+    public void SetMasterVolume(float volume, bool save = true)
     {
         _masterVolume = Mathf.Clamp01(volume);
-        PlayerPrefs.SetFloat(kMasterVolKey, _masterVolume);
-        PlayerPrefs.Save();
+        if (save)
+        {
+            PlayerPrefs.SetFloat(kMasterVolKey, _masterVolume);
+            PlayerPrefs.Save();
+        }
+
         if (_mixer != null)
             _mixer.SetFloat(kMixerParamMaster, LinearToDb(_masterVolume));
+        else
+            ApplyFallbackBgmVolume(); // 폴백에선 마스터도 ChannelScale에 곱해진다 — 재생 중 BGM에 즉시 반영
     }
 
-    public void SetBgmVolume(float volume)
+    /// <inheritdoc cref="SetMasterVolume(float, bool)" path="/param[@name='save']"/>
+    public void SetBgmVolume(float volume, bool save = true)
     {
         _bgmVolume = Mathf.Clamp01(volume);
-        PlayerPrefs.SetFloat(kBgmVolKey, _bgmVolume);
-        PlayerPrefs.Save();
+        if (save)
+        {
+            PlayerPrefs.SetFloat(kBgmVolKey, _bgmVolume);
+            PlayerPrefs.Save();
+        }
 
         if (_mixer != null)
             _mixer.SetFloat(kMixerParamBgm, LinearToDb(_bgmVolume));
         else
-        {
-            var src = GetAudioSource(Define.Sound.Bgm);
-            if (src != null) src.volume = _bgmVolume; // 폴백: 채널 곱셈
-        }
+            ApplyFallbackBgmVolume(); // 폴백: 채널 곱셈
     }
 
-    public void SetEffectVolume(float volume)
+    /// <inheritdoc cref="SetMasterVolume(float, bool)" path="/param[@name='save']"/>
+    public void SetEffectVolume(float volume, bool save = true)
     {
         _effectVolume = Mathf.Clamp01(volume);
-        PlayerPrefs.SetFloat(kEffectVolKey, _effectVolume);
-        PlayerPrefs.Save();
+        if (save)
+        {
+            PlayerPrefs.SetFloat(kEffectVolKey, _effectVolume);
+            PlayerPrefs.Save();
+        }
+
         if (_mixer != null)
             _mixer.SetFloat(kMixerParamSfx, LinearToDb(_effectVolume));
-        // 폴백: 풀 이펙트는 재생 시점에 _effectVolume를 곱하므로 별도 처리 불필요
+        // 폴백: 풀 이펙트는 재생 시점에 ChannelScale을 곱하므로 별도 처리 불필요
     }
 
-    public void SetUiVolume(float volume)
+    /// <summary>드래그 중 save:false로 미뤄 둔 볼륨 값을 한 번에 기록한다.</summary>
+    public void SaveVolumePrefs()
+    {
+        PlayerPrefs.SetFloat(kMasterVolKey, _masterVolume);
+        PlayerPrefs.SetFloat(kBgmVolKey,    _bgmVolume);
+        PlayerPrefs.SetFloat(kEffectVolKey, _effectVolume);
+        PlayerPrefs.SetFloat(kUiVolKey,     _uiVolume);
+        PlayerPrefs.Save();
+    }
+
+    /// <inheritdoc cref="SetMasterVolume(float, bool)" path="/param[@name='save']"/>
+    public void SetUiVolume(float volume, bool save = true)
     {
         _uiVolume = Mathf.Clamp01(volume);
-        PlayerPrefs.SetFloat(kUiVolKey, _uiVolume);
-        PlayerPrefs.Save();
+        if (save)
+        {
+            PlayerPrefs.SetFloat(kUiVolKey, _uiVolume);
+            PlayerPrefs.Save();
+        }
+
         if (_mixer != null)
             _mixer.SetFloat(kMixerParamUi, LinearToDb(_uiVolume));
+        // 폴백에선 UiChannelScale이 재생 시점에 곱해지므로 여기서 할 일이 없다(효과음과 동형).
     }
 
     public void SetEventTable(SoundEventTableSO table) => _eventTable = table;
@@ -105,6 +149,7 @@ public sealed class SoundManager
 
         _bgmGroup = FindGroup(kMixerGroupBgm);
         _sfxGroup = FindGroup(kMixerGroupSfx);
+        _uiGroup  = FindGroup(kMixerGroupUi);
 
         RouteExistingSources();
         ApplyAllVolumesToMixer();
@@ -112,8 +157,32 @@ public sealed class SoundManager
 
     public void PlayEvent(string eventId)
     {
-        if (_eventTable == null || !_eventTable.TryGet(eventId, out var sfxKey, out var volume)) return;
-        PlayEffectAsync(sfxKey, volume).Forget();
+        if (_eventTable == null || !_eventTable.TryGet(eventId, out var sfxKey, out var volume, out var jitter))
+        {
+            TraceEditor(eventId, null);
+            return;
+        }
+        float pitch = jitter > 0f ? 1f + Random.Range(-jitter, jitter) : 1f;
+        TraceEditor(eventId, sfxKey);
+        PlayEffectAsync(sfxKey, volume, pitch).Forget();
+    }
+
+    /// <summary>
+    /// UI 조작음을 효과음 표(SoundEventTable)로 낸다(10-12) — 주소 · 볼륨 · 피치 흔들림은 표가, 출력은 UI 채널(<see cref="PlayUiAsync"/>)이 맡는다.
+    /// <paramref name="pitchMul"/> · <paramref name="volumeMul"/>은 표 값에 곱한다(등급 · 연속 피치처럼 그 순간에만 다른 몫).
+    /// 표에 없는 이벤트면 아무것도 내지 않고 false를 돌려준다 — 호출 측이 폴백을 고른다(<see cref="ShopUIStyle"/>).
+    /// </summary>
+    public bool PlayUiEvent(string eventId, float pitchMul = 1f, float volumeMul = 1f)
+    {
+        if (_eventTable == null || !_eventTable.TryGet(eventId, out var sfxKey, out var volume, out var jitter))
+        {
+            TraceEditor(eventId, null);
+            return false;
+        }
+        float pitch = (jitter > 0f ? 1f + Random.Range(-jitter, jitter) : 1f) * pitchMul;
+        TraceEditor(eventId, sfxKey);
+        PlayUiAsync(sfxKey, volume * volumeMul, pitch).Forget();
+        return true;
     }
 
     public void Init()
@@ -122,8 +191,8 @@ public sealed class SoundManager
             return;
 
         _bgmVolume    = PlayerPrefs.GetFloat(kBgmVolKey,    0.25f);
-        // 효과음 기본값 — 전투 타격음이 체감상 과했다. 믹서 에셋이 아직 없어 마스터 볼륨이
-        // 폴백 경로에서 적용되지 않으므로, 실질적인 조절 레버는 이 채널 값이다.
+        // 효과음 기본값 0.6 — 전투 타격음이 체감상 과했다. 믹서(Resources/GameAudioMixer)가 연결돼 있으면
+        // 이 값은 Master/SFX 그룹 볼륨으로, 못 잡았으면 폴백 곱셈(ChannelScale)으로 걸린다 — 어느 쪽이든 같은 레버다.
         _effectVolume = PlayerPrefs.GetFloat(kEffectVolKey, 0.6f);
         _masterVolume = PlayerPrefs.GetFloat(kMasterVolKey, 1f);
         _uiVolume     = PlayerPrefs.GetFloat(kUiVolKey,     1f);
@@ -136,6 +205,16 @@ public sealed class SoundManager
         EnsureAudioSource(root.transform, Define.Sound.Bgm, loop: true);
         EnsureAudioSource(root.transform, Define.Sound.Effect, loop: false);
         EnsureEffectPool(root.transform);
+
+        // 믹서는 Resources에서 집는다 — 정본은 Resources/GameAudioMixer 하나다. Addressables에는 올리지 않는다
+        // (번들에 한 벌 더 들어가 인스턴스가 둘이 된다). 예전 AppBootstrapper의 Addressables 조회는 늘 null이라
+        // 「믹서 없음」 거짓 경보만 찍었다(10-12 지움). 잡았는지는 여기서 한 번 남긴다(빌드 증거용).
+        if (_mixer == null)
+        {
+            SetMixer(Resources.Load<AudioMixer>(kMixerResourcePath));
+            if (_mixer != null) Debug.Log($"[SoundManager] 믹서 연결됨 — Resources/{kMixerResourcePath}");
+            else                Debug.LogWarning($"[SoundManager] 믹서 없음 — Resources/{kMixerResourcePath} 로드 실패, 폴백 볼륨(곱셈) 사용");
+        }
 
         var bgmSrc = GetAudioSource(Define.Sound.Bgm);
         if (bgmSrc != null) bgmSrc.volume = ChannelScale(Define.Sound.Bgm);
@@ -156,6 +235,7 @@ public sealed class SoundManager
         _bgmFadeCts = null;
         _bgmRequestVersion++;
         _effectPoolVersion++;
+        _currentBgmKey = null;
         _availableEffects.Clear();
 
         for (int i = 0; i < _audioSources.Length; i++)
@@ -185,6 +265,7 @@ public sealed class SoundManager
     public async UniTask FadeOutBgmAsync(float duration = 1.5f, System.Threading.CancellationToken ct = default)
     {
         _bgmRequestVersion++;
+        _currentBgmKey = null;
         _bgmFadeCts?.Cancel();
         _bgmFadeCts?.Dispose();
         _bgmFadeCts = new System.Threading.CancellationTokenSource();
@@ -212,8 +293,12 @@ public sealed class SoundManager
     public async UniTask CrossfadeBgmAsync(string key, float fadeOutDuration = 1.5f, System.Threading.CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(key)) return;
+        // 같은 곡이 이미 흐르거나 그 곡으로 넘어가는 중이면 그대로 둔다 — 전투방마다 곡이 처음부터 다시 시작하지 않게(12-03)
+        var playing = GetAudioSource(Define.Sound.Bgm);
+        if (key == _currentBgmKey && playing != null && playing.isPlaying) return;
 
         _bgmRequestVersion++;
+        _currentBgmKey = key;
         _bgmFadeCts?.Cancel();
         _bgmFadeCts?.Dispose();
         _bgmFadeCts = new System.Threading.CancellationTokenSource();
@@ -248,6 +333,28 @@ public sealed class SoundManager
     public UniTask PlayEffectAsync(string key, float volume = 1f, float pitch = 1f)
         => PlayAsync(key, Define.Sound.Effect, volume, pitch);
 
+    /// <summary>
+    /// UI 조작음 전용 재생. 효과음과 같은 풀을 쓰되 출력을 Master/UI 그룹으로 빼고
+    /// 음량도 UI 채널(<see cref="UiVolume"/>)로 계산한다.
+    ///
+    /// <para>이 경로가 없을 땐 UI 클릭음이 전부 <see cref="PlayEffectAsync"/>로 나가 SFX 그룹에
+    /// 섞였고, 그래서 UI 볼륨은 믹서에 파라미터만 있고 통과하는 소리가 없는 죽은 노브였다.
+    /// <c>Define.Sound</c>에 항목을 늘리지 않은 건 그 enum이 전용 AudioSource 배열의 인덱스라
+    /// (BGM처럼) 단일 소스가 필요한 채널에만 해당하기 때문이다 — UI는 풀링 재생이면 충분하다.</para>
+    /// </summary>
+    public async UniTask PlayUiAsync(string key, float volume = 1f, float pitch = 1f)
+    {
+        if (string.IsNullOrWhiteSpace(key))
+            return;
+
+        var audioClip = await GetOrAddAudioClipAsync(key);
+        if (audioClip == null)
+            return;
+
+        PlayPooledEffect(audioClip, null, volume, pitch, 0f, 1f, 500f,
+                         AudioRolloffMode.Logarithmic, uiChannel: true);
+    }
+
     public async UniTask PlayEffectAtAsync(
         string key,
         Vector3 position,
@@ -274,6 +381,7 @@ public sealed class SoundManager
         {
             _bgmFadeCts?.Cancel(); // 진행 중인 페이드아웃 중단
             requestVersion = ++_bgmRequestVersion;
+            _currentBgmKey = key;
         }
         else
         {
@@ -393,12 +501,33 @@ public sealed class SoundManager
     }
 
     // 믹서가 있으면 채널 음량은 믹서가 처리 → 소스엔 per-clip 상대볼륨(1f)만.
-    // 믹서가 없으면(폴백) 기존처럼 소스 볼륨에 채널 음량을 곱한다.
+    // 믹서가 없으면(폴백 — Resources/GameAudioMixer를 못 잡았을 때) 소스 볼륨에 채널 음량을 곱한다.
+    // ⚠️ 마스터도 여기서 곱한다. 예전엔 마스터가 믹서 파라미터로만 나가서, 믹서가 없을 때
+    //    마스터 볼륨을 어떻게 움직여도 소리가 그대로였다(설정 화면의 죽은 노브).
     private float ChannelScale(Define.Sound type)
     {
         if (_mixer != null)
             return 1f;
-        return type == Define.Sound.Bgm ? _bgmVolume : _effectVolume;
+        return _masterVolume * (type == Define.Sound.Bgm ? _bgmVolume : _effectVolume);
+    }
+
+    /// <summary>UI 채널 음량. 믹서가 있으면 Master/UI 그룹이 처리하므로 소스엔 1f만 준다.</summary>
+    private float UiChannelScale() => _mixer != null ? 1f : _masterVolume * _uiVolume;
+
+    /// <summary>폴백 경로에서 재생 중인 BGM 소스에 현재 채널 음량을 다시 적용한다.</summary>
+    private void ApplyFallbackBgmVolume()
+    {
+        var src = GetAudioSource(Define.Sound.Bgm);
+        if (src != null) src.volume = ChannelScale(Define.Sound.Bgm);
+    }
+
+    /// <summary>편집기에서만 — 이벤트 요청을 확인 도구에 알린다. 빌드에선 호출째 빠진다.</summary>
+    [System.Diagnostics.Conditional("UNITY_EDITOR")]
+    private static void TraceEditor(string eventId, string sfxKey)
+    {
+#if UNITY_EDITOR
+        EditorEventRequested?.Invoke(eventId, sfxKey);
+#endif
     }
 
     private static float LinearToDb(float linear)
@@ -555,7 +684,8 @@ public sealed class SoundManager
         AudioRolloffMode rolloffMode,
         bool loop = false,
         bool autoRelease = true,
-        float startTime = 0f)
+        float startTime = 0f,
+        bool uiChannel = false)
     {
         if (audioClip == null)
             return null;
@@ -570,8 +700,9 @@ public sealed class SoundManager
         source.gameObject.SetActive(true);
         source.transform.position = position ?? Vector3.zero;
         source.clip = audioClip;
-        source.volume = volume * ChannelScale(Define.Sound.Effect);
-        source.outputAudioMixerGroup = _sfxGroup; // 믹서 없으면 null = 기본 출력
+        source.volume = volume * (uiChannel ? UiChannelScale() : ChannelScale(Define.Sound.Effect));
+        // 믹서 없으면 null = 기본 출력. UI는 Master/UI로 빼서 UI 볼륨 슬라이더가 실제로 걸리게 한다.
+        source.outputAudioMixerGroup = uiChannel ? _uiGroup : _sfxGroup;
         source.pitch = pitch;
         source.loop = loop;
         source.playOnAwake = false;

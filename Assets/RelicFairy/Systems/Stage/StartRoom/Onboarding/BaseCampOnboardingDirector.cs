@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Threading;
 using Cysharp.Threading.Tasks;
 using UnityEngine;
@@ -16,7 +17,7 @@ using UnityEngine;
 /// 각 단계 완료를 퀘스트 보고 카테고리(SwordAwaken/Equip/Relic)로 감지해 다음 구역 배리어를 제거하고,
 /// 단계 진입 시 그 대상을 카메라 연출(RevealAsync → PlayOnboardingRevealAsync)로 보여준다.
 /// 연출 시점은 <b>현재 카메라 heading 기준</b>으로 오프셋이 회전하므로 접근 방향에 맞춰 자연스럽게 잡힌다.
-/// 가이드 화살표·가이드 문구 동반. 완료는 PlayerPrefs(슬롯별)로 영속 → 2회차부터 전 구역 개방·연출 스킵.
+/// 가이드 화살표·가이드 문구 동반. 완료는 ProgressPrefs(슬롯별)로 영속 → 2회차부터 전 구역 개방·연출 스킵.
 /// </summary>
 public sealed class BaseCampOnboardingDirector : MonoBehaviour
 {
@@ -51,7 +52,7 @@ public sealed class BaseCampOnboardingDirector : MonoBehaviour
     [SerializeField] private Transform  swordAwakenTarget;
     [Tooltip("각성 완료 시 해제할 다음 구역 배리어(무기대 등, 선택).")]
     [SerializeField] private GameObject swordAwakenBarrier;
-    [TextArea, SerializeField] private string swordAwakenGuideline = "제단의 검을 쥐어라 — [F]";
+    [TextArea, SerializeField] private string swordAwakenGuideline = "무형검을 쥐어라 — [F]";
 
     [Header("게이트 (장비 완료 후 목표)")]
     [SerializeField] private Transform gateTarget;
@@ -71,15 +72,23 @@ public sealed class BaseCampOnboardingDirector : MonoBehaviour
     private bool _entered;
     private bool _swordPhase;
     private CancellationTokenSource _cts;
+    private readonly HashSet<string> _reported = new();   // 받은 보고 카테고리 — 순서 밖에서 먼저 끝낸 단계도 기억한다
 
     /// <summary>현재 활성 슬롯의 온보딩 완료 여부. 초회 판정(입구 스폰 + 가이드) 근거.</summary>
-    public static bool IsCompleted => PlayerPrefs.GetInt(SaveKeyFor(ActiveSlot), 0) == 1;
+    public static bool IsCompleted => ProgressPrefs.GetInt(SaveKeyFor(ActiveSlot), 0) == 1;
+
+    /// <summary>첫 판 온보딩이 도는 중인가 — 구역 표지는 이 동안 목표 구역만 알린다(한 순간에 하나만, 2차 개편 09-29).</summary>
+    public static bool InProgress { get; private set; }
+
+    // 도메인 리로드가 꺼져 있으면 정적 값이 이전 플레이에서 남는다
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetStatics() => InProgress = false;
 
     /// <summary>슬롯 삭제 시 온보딩 기록도 함께 초기화 → 그 슬롯으로 새로 시작하면 초회로 다시 진행된다.</summary>
     public static void ClearForSlot(int slot)
     {
-        PlayerPrefs.DeleteKey(SaveKeyFor(slot));
-        PlayerPrefs.Save();
+        ProgressPrefs.DeleteKey(SaveKeyFor(slot));
+        ProgressPrefs.Save();
     }
 
     private void Start()
@@ -92,6 +101,7 @@ public sealed class BaseCampOnboardingDirector : MonoBehaviour
         }
 
         _active = true;
+        InProgress = true;
         _cts = new CancellationTokenSource();
         QuestEvents.OnReported += HandleReport;
         EnsureBarriersLocked();
@@ -128,11 +138,13 @@ public sealed class BaseCampOnboardingDirector : MonoBehaviour
     {
         _swordPhase = true;
         guideArrow?.SetTarget(swordAwakenTarget);
+        ZoneSign.SetObjective(swordAwakenTarget);
         ShowStepGuideAsync(swordAwakenGuideline, waitDialogue: false, _cts.Token).Forget();
     }
 
     private void OnDestroy()
     {
+        InProgress = false;
         if (_active) QuestEvents.OnReported -= HandleReport;
         _cts?.Cancel();
         _cts?.Dispose();
@@ -149,7 +161,10 @@ public sealed class BaseCampOnboardingDirector : MonoBehaviour
         // 대상(target)이 없는 단계는 BaseCamp에 실물이 없는 단계다 — 구역만 열고 자동 통과한다.
         // 현재 해당: 서약(획득처가 심연 대기방 WorldCovenantAltar/조립으로 이동함).
         // 퀘스트 체인도 유물 → 장비 → 게이트(tut_enter_gate) → 서약(심연) 순으로 맞춰져 있다. 소프트락 방지.
-        if (steps[i].target == null)
+        // 이미 끝낸 단계도 같이 넘긴다 — 구역 배리어가 없어 유물을 장비 · 파츠보다 먼저 고를 수 있는데, 그 보고를 버려
+        // 유물 단계에서 영영 멈췄다(가리킴이 고른 제단에 남고 완료 기록 · 성문 안내가 오지 않음, 10-24 「유물을 먹고 지나쳐도 가이드 화살표가 안 사라진다」).
+        // 대상이 꺼져 있으면(10-29 파츠 공방 걷음) 그 단계는 건너뛴다
+        if (steps[i].target == null || !steps[i].target.gameObject.activeInHierarchy || _reported.Contains(steps[i].questCategory))
         {
             Unlock(steps[i].unlockBarrier);
             AdvanceFrom(i);
@@ -157,6 +172,7 @@ public sealed class BaseCampOnboardingDirector : MonoBehaviour
         }
 
         guideArrow?.SetTarget(steps[i].target);
+        ZoneSign.SetObjective(steps[i].target);
         ShowStepGuideAsync(steps[i].guideline, waitDialogue: !initial, _cts.Token).Forget();
     }
 
@@ -172,8 +188,10 @@ public sealed class BaseCampOnboardingDirector : MonoBehaviour
         {
             _stepIndex = steps.Length;
             guideArrow?.SetTarget(gateTarget);
+            ZoneSign.SetObjective(gateTarget);
             ShowStepGuideAsync(gateGuideline, waitDialogue: true, _cts.Token).Forget();
             MarkCompleted();
+            InProgress = false;   // 남은 목표는 성문 하나 — 다른 구역 첫 배너는 이제 들어가면 뜬다
         }
     }
 
@@ -245,8 +263,8 @@ public sealed class BaseCampOnboardingDirector : MonoBehaviour
 
     private static void MarkCompleted()
     {
-        PlayerPrefs.SetInt(SaveKeyFor(ActiveSlot), 1);
-        PlayerPrefs.Save();
+        ProgressPrefs.SetInt(SaveKeyFor(ActiveSlot), 1);
+        ProgressPrefs.Save();
     }
 
     // ── Event Handlers ────────────────────────────────────────
@@ -254,6 +272,7 @@ public sealed class BaseCampOnboardingDirector : MonoBehaviour
     private void HandleReport(string category, object target, int amount)
     {
         if (!_active) return;
+        if (!string.IsNullOrEmpty(category)) _reported.Add(category);
 
         // 인트로 첫 단계: 무형검 각성 완료 → 다음 구역 개방 후 기존 단계 시작.
         if (_swordPhase)

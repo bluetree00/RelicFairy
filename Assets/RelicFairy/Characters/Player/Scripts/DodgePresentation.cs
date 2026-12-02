@@ -5,6 +5,7 @@ using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
 using INab.Common;
+using RelicFairy.UI.Overlay;
 
 /// <summary>
 /// 회피(닷지) 시각 연출 — 잔상(afterimage) / i-frame 색 틴트 / 대시 먼지·트레일.
@@ -31,6 +32,21 @@ public class DodgePresentation : MonoBehaviour
     private const float  DashTrailFadeIn  = 0.02f;
     private const float  DashTrailFadeOut = 0.1f;
 
+    // 저스트 회피 보상 연출(설계 B안) — 시간은 모두 실제시간(슬로모 중에도 늘어지지 않게)
+    private const float StrikePulseSeconds   = 0.12f;   // 반격 공격마다 몸 발광을 올리는 시간
+    private const float DashGhostBurstSeconds = 0.15f;  // 추격 동안 매 프레임 잔상을 찍는 시간(경로가 잔상으로 남는다)
+    private const float DashZoomIntensity    = 0.28f;   // 추격 속도선 세기(09-21 실측으로 0.6에서 낮춤 — 빛살이 화면을 덮었다)
+    private const float DashZoomDuration     = 0.22f;
+
+    // 유물 Q 무적(11-02 Q23 「랜슬롯 Q가 무적이라는 걸 느낄 수 있게」) — 시전 동안 몸에 옅은 금빛 · 막은 타격마다 잠깐 밝게 + 「틱」
+    private static readonly Color RelicGuardTint = new(1f, 0.84f, 0.5f, 0.25f);   // 알파 = 세기(회피 틴트와 같은 규약)
+    private const float RelicGuardEmission     = 0.6f;
+    private const float RelicGuardPulseScale   = 3f;      // 막은 순간 발광 배수
+    private const float RelicGuardPulseSeconds = 0.1f;
+    private const float RelicGuardSfxGap       = 0.12f;
+    private const float RelicGuardSfxVolume    = 0.45f;
+    private const float RelicGuardSfxPitch     = 1.7f;    // 보스 무적이 막을 때와 같은 「틱」(BossImmunityLook)
+
     // ── Private (refs, Awake 캐싱) ─────────────────────────────────
     private PlayerController     _controller;
     private CharacterData        _data;
@@ -53,6 +69,13 @@ public class DodgePresentation : MonoBehaviour
     private int   _perfectGen;             // 중첩 발동 시 이전 연출 무효화
     private float _ghostIntervalOverride = -1f;  // >0이면 이 간격으로 잔상 스폰
     private bool  _ghostUnscaled;                // 잔상 간격을 실제시간(슬로모 무시)으로 셀지
+    private int   _strikePulseGen;               // 반격 발광 펄스 — 겹치면 마지막 것만 원복
+
+    // ── Private (유물 Q 무적) ─────────────────────────────────────
+    private bool  _relicGuard;
+    private bool  _iframeOn;            // 회피 무적 틴트가 켜져 있나 — 유물 무적이 끝날 때 되돌릴 틴트
+    private int   _guardPulseGen;
+    private float _guardSfxAt = -1f;
 
     // ── Private (잔상 풀 — 인스턴스 범위) ──────────────────────────
     private sealed class Ghost
@@ -67,6 +90,10 @@ public class DodgePresentation : MonoBehaviour
     private readonly List<Ghost>  _allGhosts = new();   // 풀+활성 전체 — OnDestroy에서 Mesh/GO 파괴
     private bool _ghostSpawnActive;
     private int  _ghostGen;   // 스폰 루프 무효화용 세대 카운터(토글/중단 안전)
+
+    // ── Properties ────────────────────────────────────────────────
+    /// <summary>회피 무적·저스트 회피 틴트가 몸(머티리얼 블록)을 쓰는 중인가 — 피격 번쩍임이 양보·보존하는 기준.</summary>
+    public bool BodyTintActive => _tintActive;
 
     // ── Lifecycle ─────────────────────────────────────────────────
     private void Awake()
@@ -88,6 +115,10 @@ public class DodgePresentation : MonoBehaviour
         _controller.OnDodgeStart  += HandleDodgeStart;
         _controller.OnDodgeEnd    += HandleDodgeEnd;
         _controller.OnPerfectDodge += HandlePerfectDodge;
+        _controller.OnCounterStrike      += HandleCounterStrike;
+        _controller.OnCounterWindowEnded += HandleCounterWindowEnded;
+        _controller.OnRelicGuard         += HandleRelicGuard;
+        _controller.OnDamageResolved     += HandleDamageResolved;
     }
 
     private void OnDisable()
@@ -98,7 +129,13 @@ public class DodgePresentation : MonoBehaviour
             _controller.OnDodgeStart  -= HandleDodgeStart;
             _controller.OnDodgeEnd    -= HandleDodgeEnd;
             _controller.OnPerfectDodge -= HandlePerfectDodge;
+            _controller.OnCounterStrike      -= HandleCounterStrike;
+            _controller.OnCounterWindowEnded -= HandleCounterWindowEnded;
+            _controller.OnRelicGuard         -= HandleRelicGuard;
+            _controller.OnDamageResolved     -= HandleDamageResolved;
         }
+        _relicGuard = false;
+        _iframeOn   = false;
 
         // 저스트 연출이 걸린 채 비활성화되면 화면이 회색으로 남는다 → 반드시 원복.
         EndPerfectFx();
@@ -111,6 +148,9 @@ public class DodgePresentation : MonoBehaviour
 
     private void OnDestroy()
     {
+        // 회색 필터 Volume · 프로필 — HideAndDontSave라 씬을 넘어 남았다(10-09 출시 점검)
+        if (_pdVolume != null) Destroy(_pdVolume.gameObject);
+        if (_pdProfile != null) Destroy(_pdProfile);
         _ghostSpawnActive = false;
         for (int i = 0; i < _allGhosts.Count; i++)
         {
@@ -127,6 +167,7 @@ public class DodgePresentation : MonoBehaviour
     // OnDodgeIFrame ON → 잔상 스폰 시작 + 틴트, OFF → 스폰 중지 + 틴트 원복 (1:1, 중복 토글 안전).
     private void HandleDodgeIFrame(bool active)
     {
+        _iframeOn = active;
         if (active)
         {
             ApplyIFrameTint();
@@ -136,7 +177,8 @@ public class DodgePresentation : MonoBehaviour
         {
             // 저스트 연출 중이면 i-frame이 끝나도 틴트/잔상을 걷지 않는다(연출이 자기 수명까지 소유).
             if (_perfectActive) return;
-            ClearIFrameTint();
+            if (_relicGuard) ApplyRelicGuardTint(1f);   // 유물 Q 무적이 아직이면 금빛으로 돌아간다
+            else ClearIFrameTint();
             StopGhostSpawn();
         }
     }
@@ -149,6 +191,29 @@ public class DodgePresentation : MonoBehaviour
 
     private void HandleDodgeEnd() => DisableTrail();
 
+    // 유물 Q 무적 켜짐 · 꺼짐 — 회피 · 저스트 틴트가 몸을 쓰는 중이면 그쪽이 먼저(끝날 때 금빛으로 돌아온다)
+    private void HandleRelicGuard(bool on)
+    {
+        _relicGuard = on;
+        _guardPulseGen++;
+        if (_perfectActive) return;
+        if (on) { if (!_iframeOn) ApplyRelicGuardTint(1f); }
+        else if (_iframeOn) ApplyIFrameTint();
+        else ClearIFrameTint();
+    }
+
+    // 유물 Q 무적이 막은 타격 — 금빛을 잠깐 밝히고 「틱」(보스 무적이 막을 때와 같은 소리)
+    private void HandleDamageResolved(GameObject attacker, int raw, int final, PlayerController.DamageOutcome outcome)
+    {
+        if (!_relicGuard || outcome != PlayerController.DamageOutcome.Invincible) return;
+        if (Time.unscaledTime - _guardSfxAt >= RelicGuardSfxGap)
+        {
+            _guardSfxAt = Time.unscaledTime;
+            Managers.Sound?.PlayEffectAtAsync(SoundKey.Sfx.MonsterHit1, transform.position, RelicGuardSfxVolume, RelicGuardSfxPitch).Forget();
+        }
+        if (!_perfectActive && !_iframeOn) RelicGuardPulseAsync(++_guardPulseGen).Forget();
+    }
+
     // ── 저스트 회피 연출 ───────────────────────────────────────────
     // 레퍼런스: 베요네타 Witch Time — "세계는 변하고 플레이어는 안 변한다".
     // 화면 채도를 빼 세계를 회색으로 만들고(공유 프로파일은 건드리지 않고 런타임 Volume으로),
@@ -157,6 +222,7 @@ public class DodgePresentation : MonoBehaviour
     {
         if (_data == null || duration <= 0f) return;
 
+        PlaySfx(_data.perfectDodgeTriggerSfx);   // E1 — 성공했다는 첫 신호는 소리
         _perfectActive = true;
         int gen = ++_perfectGen;
 
@@ -222,6 +288,72 @@ public class DodgePresentation : MonoBehaviour
         }
     }
 
+    // ── 저스트 회피 보상 연출(설계 B안) ─────────────────────────────
+    // 보상이 설명 없이 일어나면 결함으로 읽힌다 — 반격 공격마다 몸이 번쩍이고(가속의 이유),
+    // 먼 거리 첫 추격은 경로에 잔상·속도선·소리를 남긴다(순간이동이 아니라 '간파 돌진').
+    private void HandleCounterStrike(Vector3 from, Vector3 to, bool isFirst)
+    {
+        if (_data == null) return;
+
+        if (_perfectActive) StrikePulseAsync(++_strikePulseGen).Forget();   // E4
+
+        if (!isFirst) return;
+        Vector3 d = to - from;
+        d.y = 0f;
+        if (d.magnitude < _data.perfectDodgeDashTrailMinDistance) return;
+
+        DashGhostBurstAsync().Forget();                                                      // E3 잔상
+        Managers.UI?.GetOverlayUI<FXLayer>()?.ZoomIn(DashZoomIntensity, DashZoomDuration);   // E3 속도선
+        PlaySfx(_data.perfectDodgeCounterDashSfx);                                           // E3 소리
+    }
+
+    // E6 — 보상이 끝났다는 신호. 화면 색 복귀와 함께 들린다.
+    private void HandleCounterWindowEnded()
+    {
+        if (_data == null) return;
+        PlaySfx(_data.perfectDodgeCounterEndSfx);
+    }
+
+    private async UniTaskVoid StrikePulseAsync(int gen)
+    {
+        ApplyPerfectTint(Mathf.Max(1f, _data.perfectDodgeStrikePulse));
+        try
+        {
+            await UniTask.Delay(TimeSpan.FromSeconds(StrikePulseSeconds), DelayType.UnscaledDeltaTime,
+                cancellationToken: destroyCancellationToken);
+        }
+        catch (OperationCanceledException) { return; }
+
+        // 창이 이미 끝났으면(틴트 원복됨) 다시 칠하지 않는다.
+        if (gen == _strikePulseGen && _perfectActive) ApplyPerfectTint();
+    }
+
+    // 추격 동안 매 프레임 잔상 — 한 프레임에 1.5m씩 옮겨 가는 추격이 경로를 따라 끊김 없이 남는다.
+    private async UniTaskVoid DashGhostBurstAsync()
+    {
+        if (_data.dodgeGhostMaterial == null) return;
+        EnsureRenderers();
+
+        var token = destroyCancellationToken;
+        try
+        {
+            float t = 0f;
+            while (t < DashGhostBurstSeconds)
+            {
+                SpawnGhostSnapshot();
+                await UniTask.Yield(PlayerLoopTiming.Update, token);
+                t += Time.unscaledDeltaTime;
+            }
+        }
+        catch (OperationCanceledException) { }
+    }
+
+    private static void PlaySfx(string key)
+    {
+        if (string.IsNullOrEmpty(key)) return;
+        Managers.Sound?.PlayEffectAsync(key).Forget();
+    }
+
     // 연출 종료 — 화면/틴트/잔상 전부 원복. 중단(비활성/파괴/중첩 발동) 경로에서도 호출된다.
     private void EndPerfectFx()
     {
@@ -262,7 +394,8 @@ public class DodgePresentation : MonoBehaviour
     }
 
     // 저스트 전용 틴트 — i-frame 틴트와 같은 MPB 경로를 쓰되 색/발광을 더 강하게(회색 대비용).
-    private void ApplyPerfectTint()
+    // emissionScale: 반격 공격 순간 발광을 잠깐 올릴 때 쓴다(평소 1).
+    private void ApplyPerfectTint(float emissionScale = 1f)
     {
         if (_data == null) return;
         EnsureRenderers();
@@ -275,7 +408,7 @@ public class DodgePresentation : MonoBehaviour
         Color tintRgb  = new Color(tint.r, tint.g, tint.b, 1f);
         Color baseC    = Color.Lerp(Color.white, tintRgb, strength);
         baseC.a = 1f;
-        Color emis = tintRgb * (_data.perfectDodgeTintEmission * strength);
+        Color emis = tintRgb * (_data.perfectDodgeTintEmission * strength * emissionScale);
 
         _mpb.Clear();
         _mpb.SetColor(BaseColorId, baseC);
@@ -317,6 +450,31 @@ public class DodgePresentation : MonoBehaviour
             if (_renderers[i] != null) _renderers[i].SetPropertyBlock(_mpb);
 
         _tintActive = true;
+    }
+
+    // 유물 Q 무적 금빛 — i-frame 틴트와 같은 MPB 경로 · 옅게(scale = 막은 순간 발광 배수)
+    private void ApplyRelicGuardTint(float scale)
+    {
+        EnsureRenderers();
+        if (_renderers == null || _renderers.Length == 0) return;
+        float strength = Mathf.Clamp01(RelicGuardTint.a);
+        Color tintRgb  = new Color(RelicGuardTint.r, RelicGuardTint.g, RelicGuardTint.b, 1f);
+        Color baseC    = Color.Lerp(Color.white, tintRgb, strength);
+        baseC.a = 1f;
+        _mpb.Clear();
+        _mpb.SetColor(BaseColorId, baseC);
+        _mpb.SetColor(EmissionColorId, tintRgb * (RelicGuardEmission * strength * scale));
+        for (int i = 0; i < _renderers.Length; i++)
+            if (_renderers[i] != null) _renderers[i].SetPropertyBlock(_mpb);
+        _tintActive = true;
+    }
+
+    private async UniTaskVoid RelicGuardPulseAsync(int gen)
+    {
+        ApplyRelicGuardTint(RelicGuardPulseScale);
+        try { await UniTask.Delay(TimeSpan.FromSeconds(RelicGuardPulseSeconds), DelayType.Realtime, cancellationToken: this.GetCancellationTokenOnDestroy()); }
+        catch (OperationCanceledException) { return; }
+        if (gen == _guardPulseGen && _relicGuard && !_perfectActive && !_iframeOn) ApplyRelicGuardTint(1f);
     }
 
     private void ClearIFrameTint()
@@ -456,18 +614,43 @@ public class DodgePresentation : MonoBehaviour
     }
 
     // ── 먼지 VFX (1회 스폰) ───────────────────────────────────────
-    // 프리팹 미할당 → 스킵. 풀 미등록 일회성 VFX이므로 플레이어 자체 VFX(SpawnHitBloodVfx)와 동일하게
-    // Instantiate + 파티클 수명 후 Destroy. 부모 없음 → 회피 출발 지점에 고정(대시로 멀어져도 그 자리).
+    /// <summary>
+    /// 회피 출발 지점의 먼지. 부모 없음 → 대시로 멀어져도 출발한 자리에 남는다.
+    ///
+    /// 회피는 전투 중 가장 자주 눌리는 키라 매번 Instantiate/Destroy하면 할당과 히칭이 누적된다
+    /// (잔상은 공들여 풀링해 놓고 먼지만 새고 있었다). 프리팹이 CharacterData의 직접 참조라
+    /// Addressables 키가 없으므로 <see cref="ObjectPoolerManager.SpawnFromPrefab"/>로 인스턴스ID 키잉해 푼다.
+    /// </summary>
     private void SpawnDust()
     {
         if (_data == null || _data.dodgeDustVfxPrefab == null) return;
 
         Vector3 pos = transform.position + Vector3.up * _data.dodgeDustHeightOffset;
-        var go = Instantiate(_data.dodgeDustVfxPrefab, pos, _data.dodgeDustVfxPrefab.transform.rotation);
+        Quaternion rot = _data.dodgeDustVfxPrefab.transform.rotation;
 
+        var pooler = Managers.ObjectPooler;
+        if (pooler == null)
+        {
+            // 풀러가 없는 컨텍스트(부트 이전·씬 정리 중) — 연출을 통째로 죽이지 않고 예전 방식으로 폴백.
+            var fallback = Instantiate(_data.dodgeDustVfxPrefab, pos, rot);
+            Destroy(fallback, DustLifetime(fallback));
+            return;
+        }
+
+        var go = pooler.SpawnFromPrefab(_data.dodgeDustVfxPrefab, ObjectPoolerManager.PoolType.Effect, pos, rot);
+        if (go == null) return;
+
+        // 파티클 Clear+Play·스케일 원복·수명 후 자동 반환을 PooledOneShotVfx가 전담한다
+        // (풀 재사용 시 이전 회피의 파티클이 남아 보이는 것을 막는 안전장치가 그 안에 있다).
+        if (!go.TryGetComponent<PooledOneShotVfx>(out var vfx)) vfx = go.AddComponent<PooledOneShotVfx>();
+        vfx.Play(DustLifetime(go));
+    }
+
+    /// <summary>파티클이 완전히 사그라들 때까지의 시간. 시스템이 없으면 보수적으로 2초.</summary>
+    private static float DustLifetime(GameObject go)
+    {
         var ps = go.GetComponent<ParticleSystem>() ?? go.GetComponentInChildren<ParticleSystem>();
-        float life = ps != null ? ps.main.duration + ps.main.startLifetimeMultiplier + 0.3f : 2f;
-        Destroy(go, life);
+        return ps != null ? ps.main.duration + ps.main.startLifetimeMultiplier + 0.3f : 2f;
     }
 
     // ── 트레일 ────────────────────────────────────────────────────

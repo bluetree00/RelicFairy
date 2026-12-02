@@ -1,0 +1,33 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9c45c0b85a7fa1643b9a07636c7fbe8c, type: 3}
+  m_Name: NamelessIasen
+  m_EditorClassIdentifier: Assembly-CSharp::IasenSlashBehaviorSO
+  dashDuration: 0.15
+  dashDistance: 8
+  detectRadius: 2
+  slashCount: 5
+  slashDelay: 0.15
+  baseDamagePerSlash: 180
+  knockbackMultiplier: 0.2
+  tier2ExtraSlashCount: 2
+  tier2FinishEffectKey: NamelessCut
+  tier2FinishEffectScale: 0.28
+  endDelay: 0.08
+  dashEffectKey: 
+  dashTrailKey: IasenDashFire
+  slashEffectKey: NamelessIasenFinish
+  hitEffectKey: SwordHitImpact
+  hitEffectScale: 1.4
+  playerTrailKey: 
+  playerTrailScale: 1
+  animationOverride: QSkill_02

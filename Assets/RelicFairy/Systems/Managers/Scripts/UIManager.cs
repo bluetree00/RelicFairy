@@ -8,7 +8,7 @@ public class UIManager
     // 팝업 정렬 베이스. Canvas_HUD(100)보다 위, Canvas_Overlay(2000)보다 아래에 위치해야
     // 팝업/대사가 HUD 위에, 토스트·로딩·페이드(Overlay) 아래에 렌더된다.
     // ⚠️ 리셋(ClearOnSceneTransition)도 반드시 이 상수로 — 과거 10으로 리셋해 전환 후 대사가 HUD 뒤로 묻힌 버그.
-    const int PopupBaseOrder = 200;
+    const int PopupBaseOrder = UISortingOrder.PopupStack;
     int _order = PopupBaseOrder;
 
     Stack<UI_Popup> _popupStack = new Stack<UI_Popup>();
@@ -26,7 +26,6 @@ public class UIManager
     private Transform _worldRoot;   // Canvas_WorldSpace
 
     // 루트가 주입된 경우 DDOL 캔버스 자식으로, 아니면 레거시 @UI_Root 사용
-    private Transform SceneParent => _sceneRoot != null ? _sceneRoot : GetLegacyRoot();
     private Transform PopupParent => _popupRoot != null ? _popupRoot : GetLegacyRoot();
 
     private bool IsRootInjected => _sceneRoot != null;
@@ -44,13 +43,28 @@ public class UIManager
     }
 
     /// <summary>
-    /// 레거시 폴백: @UIRoot 미사용 환경(테스트 씬 등)에서 자체 Root 생성
+    /// 레거시 폴백: @UIRoot 미사용 환경(테스트 씬 등)에서 자체 Root 생성.
+    /// ⚠️ 과거엔 Canvas 없는 빈 GameObject였다 — 팝업이 자기 Canvas로 홀로 서면서
+    /// CanvasScaler가 없어 Constant Pixel Size로 동작(저해상도 잘림/고해상도 축소).
+    /// 프로젝트 표준(1920×1080 / ScaleWithScreenSize / Match 0.5) 캔버스를 부착한다.
     /// </summary>
     private Transform GetLegacyRoot()
     {
         GameObject root = GameObject.Find("@UI_Root");
         if (root == null)
             root = new GameObject { name = "@UI_Root" };
+
+        Canvas canvas = Util.GetOrAddComponent<Canvas>(root);
+        canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+
+        var scaler = Util.GetOrAddComponent<UnityEngine.UI.CanvasScaler>(root);
+        scaler.uiScaleMode = UnityEngine.UI.CanvasScaler.ScaleMode.ScaleWithScreenSize;
+        scaler.referenceResolution = new Vector2(1920f, 1080f);
+        scaler.screenMatchMode = UnityEngine.UI.CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
+        scaler.matchWidthOrHeight = 0.5f;
+
+        Util.GetOrAddComponent<UnityEngine.UI.GraphicRaycaster>(root);
+
         return root.transform;
     }
 
@@ -150,7 +164,13 @@ public class UIManager
             _menuUI.gameObject.SetActive(false);
 
         ui.gameObject.SetActive(true);
-        ui.Init();
+
+        // Init은 '구조 바인딩 1회'다. @UIRoot는 DDOL이라 같은 인스턴스가 다시 보여지는데,
+        // 매번 Init을 부르면 onClick 리스너가 겹겹이 쌓여 버튼 1회 클릭이 N번 실행됐다.
+        // 표시할 때마다 되돌려야 하는 상태는 각 UI의 OnEnable이 담당한다.
+        if (!ui.IsInitialized)
+            ui.Init();
+
         _menuUI = ui;
     }
 
@@ -185,6 +205,13 @@ public class UIManager
             {
                 existing.SetActive(true);
                 var cached = existing.GetComponent<T>();
+
+                // 이미 스택에 있는 인스턴스는 다시 push하지 않는다.
+                // 같은 인스턴스가 두 겹 쌓이면 닫기 1회로는 한 겹만 빠져 좀비 항목이 남고,
+                // 그 항목 때문에 ESC가 먹히지 않거나 게임플레이 차단(시간정지)이 안 풀린다.
+                if (cached != null && _popupStack.Contains(cached))
+                    return cached;
+
                 _popupStack.Push(cached);
                 RefreshGameplayBlock();
                 cached.PlayOpenAnimation();
@@ -202,6 +229,7 @@ public class UIManager
 
             GameObject go = Object.Instantiate(prefab, PopupParent);
             go.name = name;
+            LocTextGuard.AttachTree(go);   // 11-02 Q11 — 첫 프레임부터 지금 언어로
 
             T popup = Util.GetOrAddComponent<T>(go);
             popup.Init();
@@ -259,11 +287,16 @@ public class UIManager
     /// </summary>
     public bool TryCloseTopPopupOnEscape()
     {
+        // 파괴됐는데 아직 pop되지 않은 '좀비' 항목을 먼저 걷어낸다.
+        // 남겨두면 Peek()이 계속 null을 돌려주고 ESC는 true(소비)로만 끝나 아무 것도 닫히지 않는다
+        // — 일시정지도 못 열고 팝업도 못 닫는 소프트락. CloseTopPopup이 null 항목을 안전하게 처리한다.
+        while (_popupStack.Count > 0 && _popupStack.Peek() == null)
+            CloseTopPopup(immediate: true);
+
         if (_popupStack.Count == 0) return false;
 
         UI_Popup top = _popupStack.Peek();
-        // 파괴됐는데 아직 pop되지 않은 항목은 건드리지 않는다(_order/_uiObjects 정합 유지).
-        if (top != null && top.CloseOnEscape)
+        if (top.CloseOnEscape)
             top.ClosePopupUI();
 
         return true;
@@ -338,6 +371,10 @@ public class UIManager
             TimeScaleArbiter.Release(this);
             SetPlayerInput(true);
         }
+
+        // 차단 팝업이 떠 있는 동안 HUD를 걷는다 — 막 없는 팝업 가장자리에 무기·스킬 칸이 걸치고 반투명 창 안으로 비쳤다(09-28).
+        var uiRoot = UIRootBootstrapper.Instance;
+        if (uiRoot != null) uiRoot.SetHudPopupHidden(shouldBlock);
     }
 
     /// <summary>
@@ -366,6 +403,13 @@ public class UIManager
     {
         CloseAllPopupUI();
         CloseMenuUI();
+
+        // 룬판(UI_GridPanel)은 UI_Popup이 아니라 팝업 스택에 없다 — CloseAllPopupUI가 못 닫는다.
+        // 열린 채 씬이 넘어가면 OpenPanel의 TimeScaleArbiter.Acquire(0)가 풀리지 않아 시간이 고착된다.
+        // Close()가 Release + ExitGridSynergy까지 수행하므로 열려 있을 때만 호출한다.
+        if (UI_GridPanel.Instance != null && UI_GridPanel.Instance.IsOpen)
+            UI_GridPanel.Instance.Close();
+
         _order = PopupBaseOrder;
 
         if (!IsRootInjected)

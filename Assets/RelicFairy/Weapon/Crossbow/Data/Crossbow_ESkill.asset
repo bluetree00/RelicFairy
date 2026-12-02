@@ -13,7 +13,11 @@ MonoBehaviour:
   m_Name: Crossbow_ESkill
   m_EditorClassIdentifier: Assembly-CSharp::SkillSO
   skillName: "\uBE68\uB9AC\uC3D8\uAE30"
-  description: "5\uCD08\uAC04 \uACF5\uACA9\uC18D\uB3C4\uAC00 \uC0C1\uC2B9\uD55C\uB2E4."
-  icon: {fileID: 21300000, guid: f8812c8b8c4fbcf43b333cf968a94855, type: 3}
+  description: "5초간 공격속도가 오른다. 움직이며 쓸 수 있다."
+  icon: {fileID: 21300000, guid: dd684d057a55f3a429efac6f983dba2e, type: 3}
+  iconTier2: {fileID: 21300000, guid: cdc85ea82a8542441a03a081239d7de6, type: 3}
+  iconTier3: {fileID: 21300000, guid: 97ce6a0507c7dba4b902d92640d17597, type: 3}
+  _tier2Change: "\uACF5\uC18D +50%"
+  _tier3Change: "\uACF5\uC18D +70%"
   cooldown: 10
   behavior: {fileID: 11400000, guid: ce663bb1f2507bb4aa6a7231db0e3f63, type: 2}

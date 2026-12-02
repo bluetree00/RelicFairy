@@ -13,6 +13,9 @@ public sealed class RunFuelBank
     /// <summary>연료 잔량 변경 시 발행(HUD 연동).</summary>
     public event Action OnFuelChanged;
 
+    /// <summary>연료가 <b>들어왔을</b> 때만(양수) 발행 — 결과창 「얻은 양」 집계(10-07).</summary>
+    public event Action<FuelKind, int> OnGained;
+
     public int Get(FuelKind kind) => _amounts.TryGetValue(kind, out var v) ? v : 0;
 
     /// <summary>연료 추가(음수는 감산, 0 미만으로는 안 내려감).</summary>
@@ -21,6 +24,7 @@ public sealed class RunFuelBank
         if (amount == 0) return;
         _amounts[kind] = Math.Max(0, Get(kind) + amount);
         OnFuelChanged?.Invoke();
+        if (amount > 0) OnGained?.Invoke(kind, amount);
     }
 
     /// <summary>차감 시도 — 잔량 부족이면 false(무변경). #1/#2 소비처가 호출.</summary>
@@ -29,6 +33,32 @@ public sealed class RunFuelBank
         if (amount <= 0) return true;
         if (Get(kind) < amount) return false;
         _amounts[kind] = Get(kind) - amount;
+        OnFuelChanged?.Invoke();
+        return true;
+    }
+
+    /// <summary>
+    /// 한 연료를 같은 양의 다른 연료로 바꾼다(정제소 「재료 녹이기」 1 : 1). 부족하면 false(무변경).
+    /// 새로 들어온 것이 아니라 <see cref="OnGained"/>(결과창 「얻은 양」)는 내지 않는다 — 런 종료 환산 총량도 그대로다.
+    /// </summary>
+    public bool Convert(FuelKind from, FuelKind to, int amount)
+    {
+        if (amount <= 0 || from == to || Get(from) < amount) return false;
+        _amounts[from] = Get(from) - amount;
+        _amounts[to]   = Get(to) + amount;
+        OnFuelChanged?.Invoke();
+        return true;
+    }
+
+    /// <summary>
+    /// 환전소(11-02 Q18 · <see cref="RunExchange"/>) — 더하거나(양수) 덜어 낸다(음수). 번 것이 아니라 바꾼 것이라 <see cref="OnGained"/>(결과창 「얻은 양」)는 내지 않는다.
+    /// 덜 때 모자라면 false(무변경).
+    /// </summary>
+    public bool Exchange(FuelKind kind, int delta)
+    {
+        if (delta == 0) return true;
+        if (delta < 0 && Get(kind) < -delta) return false;
+        _amounts[kind] = Get(kind) + delta;
         OnFuelChanged?.Invoke();
         return true;
     }

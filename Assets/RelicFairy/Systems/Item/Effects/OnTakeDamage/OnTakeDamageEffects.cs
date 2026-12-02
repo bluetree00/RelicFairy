@@ -1,4 +1,4 @@
-using UnityEngine;
+﻿using UnityEngine;
 
 // ═══════════════════════════════════════════════════════════
 // 피격 시 발동하는 효과
@@ -14,7 +14,7 @@ public sealed class DamageNegateEffect : ItemEffectBase
         {
             pkt.Negated = true;
             pkt.FinalDamage = 0f;
-            Debug.Log("[DamageNegate] 피해 무효화!");
+            RFLog.D("[DamageNegate] 피해 무효화!");
         }
     }
 }
@@ -34,11 +34,12 @@ public sealed class DamageReflectEffect : ItemEffectBase
         if (report.Attacker.TryGetComponent<IDamageable>(out var damageable))
         {
             var instigator = ctx.Player != null ? ctx.Player.gameObject : null;
-            damageable.TakeDamage(reflect, instigator, knockbackMultiplier: 0f);
+            using (DamageSourceScope.Enter(DamageSource.Rune))   // 반사는 룬 몫(10-16)
+                damageable.TakeDamage(reflect, instigator, knockbackMultiplier: 0f);
 
             ItemEffectVfxHelper.SpawnOneShotAt(ResolveVfxKey(DefaultVfxKey), report.Attacker.transform.position);
-            ItemEffectVfxHelper.ShowNotice($"<color=#88CCFF>피해 반사</color> {reflect:F0} → {report.Attacker.name}");
-            Debug.Log($"[DamageReflect] {reflect:F0} 반사 → {report.Attacker.name}");
+            // HUD 왼쪽 알림은 뺐다 — 맞을 때마다 떠 같은 순간 이펙트 · 피해 숫자와 같은 말을 했다(10-11 톤 2차 V-12)
+            RFLog.D($"[DamageReflect] {reflect:F0} 반사 → {report.Attacker.name}");
         }
     }
 }
@@ -50,8 +51,6 @@ public sealed class DamageReflectEffect : ItemEffectBase
 /// </summary>
 public sealed class FireReflectEffect : ItemEffectBase
 {
-    private const string DefaultVfxKey = "VFX_FireReflect";
-
     public FireReflectEffect(ItemEffectSlot s) : base(s) { }
 
     public override void OnPostTakeDamage(ItemEffectContext ctx, DamageReport report)
@@ -63,11 +62,15 @@ public sealed class FireReflectEffect : ItemEffectBase
         if (report.Attacker.TryGetComponent<IDamageable>(out var damageable))
         {
             var instigator = ctx.Player != null ? ctx.Player.gameObject : null;
-            damageable.TakeDamage(reflect, instigator, knockbackMultiplier: 0f);
+            using (DamageSourceScope.Enter(DamageSource.Rune))   // 반사는 룬 몫(10-16)
+                damageable.TakeDamage(reflect, instigator, knockbackMultiplier: 0f);
 
-            ItemEffectVfxHelper.SpawnOneShotAt(ResolveVfxKey(DefaultVfxKey), report.Attacker.transform.position);
-            ItemEffectVfxHelper.ShowNotice($"<color=#FF7744>불 반사</color> {reflect:F0} → {report.Attacker.name}");
-            Debug.Log($"[FireReflect] {reflect:F0} 불 반사 → {report.Attacker.name}");
+            // 기본 키 「VFX_FireReflect」는 없는 키라 아무것도 안 보였다 — 슬롯 키가 없으면 불 속성 충격(10-18 이펙트 점검)
+            string vfxKey = ResolveVfxKey(null);
+            if (!string.IsNullOrEmpty(vfxKey)) ItemEffectVfxHelper.SpawnOneShotAt(vfxKey, report.Attacker.transform.position);
+            else ElementVfxPlayer.PlayBurst(RuneElement.Fire, report.Attacker.transform.position, 1f);
+            // HUD 왼쪽 알림은 뺐다(피해 반사와 같은 까닭 · 10-11 톤 2차 V-12)
+            RFLog.D($"[FireReflect] {reflect:F0} 불 반사 → {report.Attacker.name}");
         }
     }
 }
@@ -94,8 +97,8 @@ public sealed class DefenseOnHitEffect : ItemEffectBase
         }
 
         _cooldownEnd = Time.time + cooldown;
-        if (ctx.Player != null) ItemGuide.Toast(ctx.Player.transform.position, $"방어 +{_value}");
-        Debug.Log($"[DefenseOnHit] 방어력 +{_value} ({_duration}초), 쿨다운 {cooldown}초");
+        if (ctx.Player != null) ItemGuide.Toast(ctx.Player.transform.position, Loc.F("방어 +{0}", _value));
+        RFLog.D($"[DefenseOnHit] 방어력 +{_value} ({_duration}초), 쿨다운 {cooldown}초");
     }
 }
 
@@ -115,7 +118,7 @@ public sealed class ExtraDamageOnHitEffect : ItemEffectBase
 
         int extraLoss = Mathf.Max(1, Mathf.RoundToInt(stats.MaxHp * Mathf.Abs(_value)));
         stats.Damage(extraLoss);   // 실드/사망무효 우회 — 직접 차감
-        ItemGuide.Toast(ctx.Player.transform.position, $"자해 -{extraLoss}");
+        ItemGuide.Toast(ctx.Player.transform.position, Loc.F("자해 -{0}", extraLoss));
 
         // 자해로 HP가 0이 되면 다음 피격까지 생존하는 버그 방지 — 즉시 사망 판정.
         if (stats.Hp <= 0) ctx.Player.NotifyHpDepleted();

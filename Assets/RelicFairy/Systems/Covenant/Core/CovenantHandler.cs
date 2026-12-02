@@ -10,7 +10,14 @@ using UnityEngine;
 public sealed class CovenantHandler
 {
     // ── 상수 ────────────────────────────────────────────
+    /// <summary>
+    /// 서약 칸의 <b>절대 상한</b>(HUD 칸 수). 지금 맺을 수 있는 수는 <see cref="Capacity"/>다 —
+    /// 기억의 제단 「서약 칸 +1」 전에는 3이다.
+    /// </summary>
     public const int MaxCovenants = 4;
+
+    /// <summary>이번 런에 새로 맺을 수 있는 서약 수(3 → 해금 시 4).</summary>
+    public static int Capacity => MemoryAltarService.CovenantSlots;
 
     // ── 상태 ────────────────────────────────────────────
     private readonly List<CovenantBase> _covenants = new();
@@ -24,6 +31,19 @@ public sealed class CovenantHandler
 
     public IReadOnlyList<CovenantBase> Covenants => _covenants;
 
+    /// <summary>이번 런에 연쇄가 처음 끝 절까지 닿았다는 한 마디를 했는가(설계서 §4 — 런당 1회).</summary>
+    public bool ChainEndSaid { get; set; }
+
+    /// <summary>서약서(문장) — 「한 장의 서약서」에선 런마다 한 장. 없으면 null.</summary>
+    public CovenantSentence Sentence
+    {
+        get
+        {
+            foreach (var c in _covenants) if (c is CovenantSentence s) return s;
+            return null;
+        }
+    }
+
     // ── 이벤트 ──────────────────────────────────────────
     public event Action OnCovenantListChanged;
 
@@ -32,9 +52,11 @@ public sealed class CovenantHandler
     {
         _ctx = ctx ?? throw new ArgumentNullException(nameof(ctx));
         _initialized = true;
+        CovenantFxService.Preload();   // 첫 발동에서 효과 VFX가 빠지지 않게
 
         foreach (var c in _covenants)
             c.Initialize(_ctx);
+        RefreshStats();   // 다시 묶을 때(새 챕터의 새 플레이어) 서약 스탯 기여를 새 스탯에 다시 얹는다
     }
 
     // 무기 교체 어댑터 상태 (OnWeaponSwap 디스패치용)
@@ -42,14 +64,11 @@ public sealed class CovenantHandler
     private WeaponData _lastWeapon;
     private Action<WeaponData, GameObject> _onWeaponChanged;
 
-    // [가이드라인 비주얼] 발동 토스트 위치/스로틀(매 적중·매 프레임 spam 방지)
     private PlayerController _player;
-    private readonly Dictionary<string, float> _procThrottle = new();
-    private const float ProcThrottle = 0.4f;
 
     public void BindPlayer(PlayerController player)
     {
-        _player = player;   // [가이드라인 비주얼] 토스트 위치
+        _player = player;
         foreach (var c in _covenants)
             c.OnBoundToPlayer(player);
 
@@ -87,13 +106,32 @@ public sealed class CovenantHandler
 
     // ── 획득 / 강화 / 진화 ──────────────────────────────
     /// <summary>새 서약 추가 (런 시작 or 분기 구간)</summary>
-    public bool TryAdd(string covenantId)
+    public bool TryAdd(string covenantId) => TryAdd(covenantId, restoring: false);
+
+    /// <param name="restoring">
+    /// 이어하기 복원 경로. 목록·스탯·HUD는 똑같이 세우되 <b>'획득'의 부작용</b>
+    /// (퀘스트 보고·획득 토스트·즉시 저장)은 건너뛴다.
+    ///
+    /// 복원은 새로 얻는 게 아니라 이미 갖고 있던 것을 되세우는 일이다. 구분하지 않으면
+    /// 이어하기 한 번마다 퀘스트에 서약 획득이 다시 쌓이고(퀘스트 진행도는 슬롯 공용
+    /// PlayerPrefs라 오염이 다른 슬롯까지 남는다), 판이 뜨자마자 이미 가진 서약이
+    /// "서약 획득!" 토스트로 떠오른다.
+    /// </param>
+    private bool TryAdd(string covenantId, bool restoring)
     {
-        if (_covenants.Count >= MaxCovenants) return false;
+        // 복원은 절대 상한까지 받는다 — 칸이 3으로 줄기 전에 4개를 맺어 둔 세이브가 네 번째를 잃지 않게.
+        if (_covenants.Count >= (restoring ? MaxCovenants : Capacity)) return false;
         if (_covenants.Any(c => c.CovenantId == covenantId)) return false;
 
         var covenant = CovenantFactory.Create(covenantId);
         if (covenant == null) return false;
+
+        // 봉인된 짝·이미 가진 짝(등급 무관)은 새로 벼릴 수 없다. 조립 화면은 애초에 그런 조합을 제시하지 않지만
+        // 그것뿐이라, UI 밖 조립 진입점이 하나라도 생기면 그대로 들어온다 — 방어를 서비스단까지 내린다.
+        // 복원(restoring)은 통과시킨다: 이미 이 짝을 저장해 둔 런의 서약이 통째로 사라지기 때문이다.
+        if (!restoring && covenant is AssembledCovenant asm
+            && !CovenantPalette.CanPair(asm.CauseId, asm.EffectId, _covenants))
+            return false;
 
         if (_initialized)
             covenant.Initialize(_ctx);
@@ -102,15 +140,39 @@ public sealed class CovenantHandler
         RefreshStats();
         OnCovenantListChanged?.Invoke();
 
+        if (restoring) return true;
+
         // 퀘스트: 서약 획득 보고 (target='*'이면 어떤 서약이든 수용)
         QuestEvents.Report("Covenant", covenantId);
 
         // S3: 서약 획득 확정 → 즉시 저장(방 경계 전에 종료해도 보존)
         RunFlowController.Active?.SaveNow("covenant-add");
+        return true;
+    }
 
-        // [가이드라인 비주얼] 서약 획득 토스트
-        if (_player != null)
-            GuidelineVisual.Toast(_player.transform.position + Vector3.up * 2.8f, "서약 획득: " + covenant.DisplayName, GuidelineVisual.ToastKind.Covenant);
+    /// <summary>
+    /// 서약서를 쓰거나 바꾼다(첫 쓰기 · 이어 쓰기 · 고쳐 쓰기 = 새 문장 id) — 대기방 제단에서만(설계서 §3).
+    /// 옛 문장은 내려놓고 새 문장을 맺는다(귀 · 창 · 충전이 새로 시작). 남아 있는 옛 조립 서약도 함께 걷는다 — 칸 개념은 끝났다.
+    /// </summary>
+    public bool TryWriteSentence(string sentenceId)
+    {
+        if (CovenantFactory.Create(sentenceId) is not CovenantSentence made) return false;
+
+        for (int i = _covenants.Count - 1; i >= 0; i--)
+        {
+            if (_covenants[i] is not CovenantSentence && _covenants[i] is not AssembledCovenant) continue;
+            _covenants[i].Dispose();
+            _covenants.RemoveAt(i);
+        }
+
+        if (_initialized) made.Initialize(_ctx);
+        if (_player != null) made.OnBoundToPlayer(_player);
+        _covenants.Add(made);
+        RefreshStats();
+        OnCovenantListChanged?.Invoke();
+
+        QuestEvents.Report("Covenant", sentenceId);
+        RunFlowController.Active?.SaveNow("covenant-write");
         return true;
     }
 
@@ -142,10 +204,30 @@ public sealed class CovenantHandler
     public void RestoreSelections(IEnumerable<CovenantSaveEntry> entries)
     {
         if (entries == null) return;
-        foreach (var e in entries)
+
+        // 옛 조립 서약(asm: 여러 개) → 서약서 한 장(sen:) — 「한 장의 서약서」 이행(10-02)
+        var list = new List<CovenantSaveEntry>(entries);
+        var asmIds = new List<string>();
+        foreach (var e in list) if (e != null && e.id != null && e.id.StartsWith(AssembledCovenant.Prefix)) asmIds.Add(e.id);
+        if (asmIds.Count > 0)
+        {
+            string migrated = CovenantSentenceMigration.FromAssembled(asmIds);
+            list.RemoveAll(e => e != null && e.id != null && e.id.StartsWith(AssembledCovenant.Prefix));
+            if (migrated != null && !list.Exists(e => e != null && e.id != null && e.id.StartsWith(CovenantSentence.Prefix)))
+                list.Insert(0, new CovenantSaveEntry { id = migrated, stage = 0 });
+            Debug.Log($"[CovenantHandler] 옛 조립 서약 {asmIds.Count}개 → 서약서 {migrated ?? "(없음)"}");
+        }
+
+        foreach (var e in list)
         {
             if (e == null || string.IsNullOrEmpty(e.id)) continue;
-            if (!TryAdd(e.id)) continue;
+            if (!TryAdd(e.id, restoring: true))
+            {
+                // 해석 못 한 id는 슬롯을 차지하지 않는다(CovenantFactory가 null 반환).
+                // 조용히 넘기면 "서약이 하나 사라졌다"가 버그 리포트로만 돌아온다 — 흔적을 남긴다.
+                Debug.LogWarning($"[CovenantHandler] 서약 복원 실패(미해결 id·중복·슬롯 초과): {e.id}");
+                continue;
+            }
 
             var stage = (CovenantStage)e.stage;
             if (stage >= CovenantStage.Enhanced) TryEnhance(e.id);
@@ -212,35 +294,12 @@ public sealed class CovenantHandler
     // ── 피해 파이프라인 ──────────────────────────────────
     public void ModifyOutgoingDamage(ref float damage, CombatContext ctx)
     {
-        foreach (var c in _covenants)
-        {
-            float before = damage;
-            c.ModifyOutgoingDamage(ref damage, ctx);
-            // [가이드라인 비주얼] 실제 피해 변조한 서약만 통지(스로틀)
-            if (ctx.Target != null && !Mathf.Approximately(before, damage))
-                ProcToast(c.CovenantId + "_out", c.DisplayName, ctx.Target.transform.position + Vector3.up * 1.8f, GuidelineVisual.ToastKind.Covenant);
-        }
+        foreach (var c in _covenants) c.ModifyOutgoingDamage(ref damage, ctx);
     }
 
     public void ModifyIncomingDamage(ref float damage, CombatContext ctx)
     {
-        foreach (var c in _covenants)
-        {
-            float before = damage;
-            c.ModifyIncomingDamage(ref damage, ctx);
-            // [가이드라인 비주얼] 받피 변조한 서약만 통지(스로틀)
-            if (_player != null && !Mathf.Approximately(before, damage))
-                ProcToast(c.CovenantId + "_in", c.DisplayName, _player.transform.position + Vector3.up * 2.4f, GuidelineVisual.ToastKind.Covenant);
-        }
-    }
-
-    // [가이드라인 비주얼] 스로틀 토스트 헬퍼
-    private void ProcToast(string throttleKey, string name, Vector3 pos, GuidelineVisual.ToastKind kind)
-    {
-        float now = UnityEngine.Time.unscaledTime;
-        if (_procThrottle.TryGetValue(throttleKey, out var last) && now - last < ProcThrottle) return;
-        _procThrottle[throttleKey] = now;
-        GuidelineVisual.Toast(pos, name, kind);
+        foreach (var c in _covenants) c.ModifyIncomingDamage(ref damage, ctx);
     }
 
     /// <summary>통보 한 줄용 float 반환 래퍼 — 호출부: dmg = handler?.ModifyIncoming(dmg, ctx) ?? dmg;</summary>
@@ -273,13 +332,7 @@ public sealed class CovenantHandler
         foreach (var c in _covenants)
         {
             if (c.TryProvideCritOverride(weapon, out forceCrit, out minFloorRatio))
-            {
-                // [가이드라인 비주얼] 치명 오버라이드 통지(스로틀)
-                if (_player != null)
-                    ProcToast(c.CovenantId + "_crit", c.DisplayName + (forceCrit ? " 확정치명" : " 치명보정"),
-                              _player.transform.position + Vector3.up * 2.6f, GuidelineVisual.ToastKind.Crit);
                 return true;
-            }
         }
         forceCrit = false; minFloorRatio = 0f; return false;
     }

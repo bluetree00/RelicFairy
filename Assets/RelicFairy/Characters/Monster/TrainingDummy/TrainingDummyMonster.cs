@@ -73,6 +73,9 @@ public class TrainingDummyMonster : MonsterBase
     protected override string ConfigAddress => configAddress;
     protected override string DataAddress   => dataAddress;
 
+    /// <summary>머리 위 이름 — 흉내 대상(configAddress의 몬스터) 이름이 아니라 허수아비 자신(09-28: 「Orc」로 떴다).</summary>
+    public override string DisplayName => "Training Dummy";
+
     // ── Lifecycle ───────────────────────────────────────────────────
 
     /// <summary>
@@ -153,7 +156,8 @@ public class TrainingDummyMonster : MonsterBase
             _navAgent.velocity  = Vector3.zero;
         }
 
-        if (TryGetComponent<Rigidbody>(out var rb))
+        // kinematic 바디엔 속도를 넣지 않는다 — 효과 없이 경고만 난다(몬스터 바디는 평소 kinematic).
+        if (TryGetComponent<Rigidbody>(out var rb) && !rb.isKinematic)
         {
             rb.linearVelocity  = Vector3.zero;
             rb.angularVelocity = Vector3.zero;
@@ -222,9 +226,9 @@ public class TrainingDummyMonster : MonsterBase
 
         bar.SetSubLabel(
             $"DPS {dps:F0}\n" +
-            $"최근 {_lastHit:F0}{(_lastHitCrit ? " CRIT" : string.Empty)}\n" +
-            $"최대 {_maxHit:F0}\n" +
-            $"타수 {_hitCount}  크리 {critRate:F0}%");
+            Loc.F("최근 {0:F0}{1}", _lastHit, _lastHitCrit ? " CRIT" : string.Empty) + "\n" +
+            Loc.F("최대 {0:F0}", _maxHit) + "\n" +
+            Loc.F("타수 {0}  크리 {1:F0}%", _hitCount, critRate));
     }
 
     private void Regenerate()

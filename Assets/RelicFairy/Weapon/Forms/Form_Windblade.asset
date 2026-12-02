@@ -1,0 +1,56 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2211c700bf510cc46a9386530ae8a35b, type: 3}
+  m_Name: Form_Windblade
+  m_EditorClassIdentifier: Assembly-CSharp::WeaponFormSO
+  formId: windblade
+  displayName: "\uCE7C\uBC14\uB78C"
+  triggerName: "\uD48D\uC808"
+  line: "\uB04A\uAE30\uC9C0 \uC54A\uACE0 \uBAB0\uC544\uCE58\uBA74, \uB9C8\uC9C0\uB9C9
+    \uD0C0\uAC00 \uBA40\uB9AC \uB2FF\uB294\uB2E4"
+  tint: {r: 0.95, g: 0.32, b: 0.3, a: 1}
+  maxStacks: 5
+  triggerAtkRatio: 1.5
+  triggerRange: 8
+  idleSeconds: 3
+  temperCosts: 0c00000014000000
+  variants:
+  - id: twin_wind
+    tier: 2
+    displayName: "\uC30D\uD48D"
+    traitTag: "\uB113\uAC8C"
+    line: "\uD48D\uC808\uC774 \uB450 \uAC08\uB798(\xB112\xB0)\uB85C \uB098\uAC04\uB2E4"
+  - id: return_wind
+    tier: 2
+    displayName: "\uB418\uAC10\uB294 \uBC14\uB78C"
+    traitTag: "\uD55C \uC904\uB85C \uB450 \uBC88"
+    line: "\uD48D\uC808\uC774 \uB05D\uC5D0\uC11C \uB418\uB3CC\uC544\uC624\uBA70 \uD55C
+      \uBC88 \uB354 \uBCA4\uB2E4"
+  - id: still_wind
+    tier: 3
+    displayName: "\uBB34\uD48D"
+    traitTag: "\uD68C\uD53C\uAC00 \uACF5\uACA9"
+    line: "\uCE7C\uBC14\uB78C 5\uC778 \uCC44 \uD68C\uD53C\uD558\uBA74 \uC9C0\uB098\uAC04
+      \uAE38\uC758 \uC801\uC744 \uBCA4\uB2E4"
+  - id: storm_eye
+    tier: 3
+    displayName: "\uD3ED\uD48D\uC758 \uB208"
+    traitTag: "\uBB34\uB9AC \uC18D \uC5F0\uC1C4"
+    line: "\uD48D\uC808\uC5D0 \uB9DE\uC740 \uC801 \uD558\uB098\uB2F9 \uCE7C\uBC14\uB78C
+      +1\uC744 \uB3CC\uB824\uBC1B\uB294\uB2E4(\uCD5C\uB300 3)"
+  reforgeVariants:
+  - twin_wind
+  - still_wind
+  triggerVfxKey: vfx_form_windcut_red
+  triggerVfxScale: 1.3
+  fullTrailPrefab: {fileID: 1298082800965881913, guid: 833bd2bfddf27ff4494b0bc4356e2a28,
+    type: 3}

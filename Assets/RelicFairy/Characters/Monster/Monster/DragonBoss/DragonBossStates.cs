@@ -1,3 +1,4 @@
+﻿using Cysharp.Threading.Tasks;
 using UnityEngine;
 
 namespace RelicFairy.Monster
@@ -14,9 +15,10 @@ internal sealed class DragonSummonedAtCondition : ICondition
     public bool Evaluate(BossPatternContext ctx)
     {
         if (ctx.Blackboard is not DragonBossBlackboard bb) return false;
-        var rt  = ctx.Ctx.Runtime;
-        var cfg = ctx.Ctx.Config;
-        float hp = cfg?.stat.maxHp > 0 ? (float)rt.CurrentHp / cfg.stat.maxHp : 1f;
+        // 2페이지(전환 포함)엔 새끼 용 소환이 없다(09-28 설계 §4)
+        if (ctx.Ctx.Monster is DragonBossMonster dragon && dragon.IsAbyssPage) return false;
+        // 체력 비율은 보스가 보고하는 값 — 2페이지 보스(악몽기)는 1페이지 기준(1 → 0)이라 70/40/10 경계가 1페이지 안에서 돈다
+        float hp = ctx.Boss?.HpRatio ?? 1f;
         return _phase switch
         {
             DragonSummonPhase.At70 => hp <= 0.7f && !bb.HasSummonedAt70,
@@ -33,7 +35,10 @@ public enum DragonSummonPhase { At70, At40, At10 }
 // DragonBoss 속성 페이즈 조건 (HP 비율 범위)
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-/// <summary>Ice 100~70% / Thunder 70~40% / Fire 40~0% 속성 페이즈 판정.</summary>
+/// <summary>
+/// Ice 100~70% / Thunder 70~40% / Fire 40~0% 속성 페이즈 판정.
+/// 2페이지(심연)엔 셋 다 거짓 — 원소가 Abyss로 고정돼 1페이지 풀이 다시 켜지지 않는다.
+/// </summary>
 internal sealed class DragonElementPhaseCondition : ICondition
 {
     private readonly DragonElementPhase _phase;
@@ -41,6 +46,18 @@ internal sealed class DragonElementPhaseCondition : ICondition
 
     public bool Evaluate(BossPatternContext ctx)
     {
+        if (ctx.Ctx.Monster is DragonBossMonster dragon)
+        {
+            var element = dragon.CurrentElement;
+            return _phase switch
+            {
+                DragonElementPhase.Ice     => element == DragonBossBlackboard.DragonElement.Ice,
+                DragonElementPhase.Thunder => element == DragonBossBlackboard.DragonElement.Thunder,
+                DragonElementPhase.Fire    => element == DragonBossBlackboard.DragonElement.Fire,
+                _                          => false,
+            };
+        }
+
         var cfg = ctx.Ctx.Config;
         var rt  = ctx.Ctx.Runtime;
         if (cfg?.stat == null || cfg.stat.maxHp == 0) return false;
@@ -132,10 +149,13 @@ public class DragonWalkChaseState : IMonsterState
 {
     private static readonly float DestSqThreshold = 0.09f;
     private const float DirThreshold = 50f;
+    private const float StartMoveSpeed = 0.3f;    // 이만큼 움직이기 시작하면 걷기 동작(공용 ChaseState와 같은 값)
+    private const float IdleBlend      = 0.15f;
 
     private Vector3 _lastDest      = Vector3.positiveInfinity;
     private string  _currentAnim;
     private float   _savedAngularSpeed;
+    private bool    _waitingToMove;   // 서 있는 채 들어왔다 — 움직이기 전엔 전투 대기(11-02 착지 · 공격 뒤 제자리 걷기 0.2~0.45초)
 
     public void Enter(MonsterContext ctx)
     {
@@ -149,9 +169,23 @@ public class DragonWalkChaseState : IMonsterState
             ctx.Agent.stoppingDistance = ctx.Monster.GetCombatStopDistance(ctx);
             ctx.Agent.angularSpeed     = dragon != null ? dragon.ChaseAngularSpeed : 35f;
         }
-        _lastDest    = Vector3.positiveInfinity;
-        _currentAnim = null;
-        UpdateDirectionAnim(ctx);
+        _lastDest      = Vector3.positiveInfinity;
+        _currentAnim   = null;
+        _waitingToMove = EnterIdleIfStill(ctx);
+        if (!_waitingToMove) UpdateDirectionAnim(ctx);
+    }
+
+    /// <summary>아직 서 있으면 전투 대기로 — 진입부터 걷기를 틀면 움직이기 전까지 제자리 걷기였다(공용 ChaseState.EnterIdleIfStill과 같은 규칙).</summary>
+    private static bool EnterIdleIfStill(MonsterContext ctx)
+    {
+        if (ctx.Animator == null || ctx.Agent == null || !ctx.Agent.isOnNavMesh || string.IsNullOrEmpty(ctx.Animation.attackReadyStateName)) return false;
+        int idle = Animator.StringToHash(ctx.Animation.attackReadyStateName);
+        if (!ctx.Animator.HasState(0, idle)) return false;
+        Vector3 v = ctx.Agent.velocity; v.y = 0f;
+        if (v.magnitude >= StartMoveSpeed) return false;
+        ctx.Animator.speed = 1f;
+        ctx.Animator.CrossFadeInFixedTime(idle, IdleBlend, 0);
+        return true;
     }
 
     private static void EnsureAgentReady(MonsterContext ctx)
@@ -178,13 +212,22 @@ public class DragonWalkChaseState : IMonsterState
             return;
         }
 
+        if (_waitingToMove)
+        {
+            Move(ctx);
+            if (ctx.Agent == null) { _waitingToMove = false; return; }
+            Vector3 v = ctx.Agent.velocity; v.y = 0f;
+            if (v.magnitude < StartMoveSpeed) return;   // 아직 서 있다 — 대기 자세 그대로
+            _waitingToMove = false;
+        }
         UpdateDirectionAnim(ctx);
         Move(ctx);
     }
 
     public void Exit(MonsterContext ctx)
     {
-        _currentAnim = null;
+        _currentAnim   = null;
+        _waitingToMove = false;
         if (ctx.Agent != null)
         {
             ctx.Agent.angularSpeed = _savedAngularSpeed;
@@ -426,12 +469,12 @@ public class DragonBossAttackReadyState : IMonsterState
     public void Enter(MonsterContext ctx)
     {
         var bbRaw = (ctx.Monster as IBoss)?.Blackboard as DragonBossBlackboard;
-        Debug.Log($"[DragonAttackReady.Enter] BodyState={bbRaw?.BodyState} GCC={GameCameraController.Instance != null}");
+        RFLog.D($"[DragonAttackReady.Enter] BodyState={bbRaw?.BodyState} GCC={GameCameraController.Instance != null}");
 
         // 지상 상태 진입 시 Agent 가 이전 공중 패턴으로 disabled 되어 있으면 복구한다.
         if (bbRaw != null && bbRaw.BodyState == BodyState.Grounded)
         {
-            Debug.Log("[DragonAttackReady.Enter] → Grounded 분기, DeactivateTopDown");
+            RFLog.D("[DragonAttackReady.Enter] → Grounded 분기, DeactivateTopDown");
             GameCameraController.Instance?.DeactivateDragonTopDownView();
             RestoreGroundAgent(ctx);
             if (ctx.Agent != null && ctx.Agent.isOnNavMesh) ctx.Agent.ResetPath();
@@ -439,7 +482,7 @@ public class DragonBossAttackReadyState : IMonsterState
             return;
         }
 
-        Debug.Log($"[DragonAttackReady.Enter] → Airborne 분기, SpawnPos={ctx.Runtime.SpawnPosition}");
+        RFLog.D($"[DragonAttackReady.Enter] → Airborne 분기, SpawnPos={ctx.Runtime.SpawnPosition}");
         if (ctx.Agent != null && ctx.Agent.enabled) ctx.Agent.enabled = false;
         _currentAirAnim = null;
         _orbitDirection = ResolveOrbitDirection(ctx);
@@ -673,9 +716,12 @@ public class DragonBossAttackReadyState : IMonsterState
         Vector3 dir = targetPos - ctx.Transform.position;
         dir.y = 0f;
         if (dir.sqrMagnitude < 0.001f) return;
-        ctx.Transform.rotation = Quaternion.Slerp(
-            ctx.Transform.rotation, Quaternion.LookRotation(dir), Time.deltaTime * speed);
+        // 초당 상한 — Slerp(dt×k)는 큰 각도 · 긴 프레임에서 한 번에 돌았다(10-18 실측 공격 대기 690°/s · 73°/프레임)
+        ctx.Transform.rotation = Quaternion.RotateTowards(ctx.Transform.rotation,
+            Quaternion.Slerp(ctx.Transform.rotation, Quaternion.LookRotation(dir), Time.deltaTime * speed), DragonTurnCap * Time.deltaTime);
     }
+
+    private const float DragonTurnCap = 180f;   // 화룡 회전 초당 상한(10-18)
 
     private static void PlayAnim(MonsterContext ctx, string stateName)
     {
@@ -804,6 +850,99 @@ public class DragonDieState : DieState
         }
 
         base.Enter(ctx);
+        FallInsideThenEndSceneAsync(ctx).Forget();
+    }
+
+    private const float CorpseFallSeconds = 0.35f;
+
+    /// <summary>
+    /// 공중 · 맵 밖에서 쓰러지면 그 자리에 떠 있거나 벽 너머에 남았다(키네마틱이라 떨어지지 않는다) —
+    /// 아레나 안 바닥으로 떨어뜨린 뒤 끝 장면(봉인기 = 봉인 · 해방기 = 처치)을 튼다(09-30).
+    /// </summary>
+    private static async UniTaskVoid FallInsideThenEndSceneAsync(MonsterContext ctx)
+    {
+        var     body = ctx.Transform;
+        Vector3 from = body.position;
+        Vector3 to   = from;
+        to.y = ctx.Runtime.SpawnPosition.y;
+        to   = DragonPatternFloorUtils.PullInsideArena(ctx, to);
+
+        if ((to - from).sqrMagnitude > 0.04f)
+        {
+            var ct = ctx.Monster.GetCancellationTokenOnDestroy();
+            try
+            {
+                // 실시간 기준 — 막타 히트스톱(시간 배율 ↓) 동안 떨어지다 멈춰 있지 않게
+                for (float t = 0f; t < CorpseFallSeconds; t += Time.unscaledDeltaTime)
+                {
+                    float k = t / CorpseFallSeconds;
+                    body.position = Vector3.Lerp(from, to, k * k);   // 떨어지듯 가속
+                    await UniTask.Yield(PlayerLoopTiming.Update, ct);
+                }
+            }
+            catch (System.OperationCanceledException) { return; }
+            body.position = to;
+            Debug.Log($"[DragonBoss] 쓰러진 자리 {from} → 아레나 안 바닥 {to}", ctx.Monster);
+        }
+        BossStoryScenes.PlayEnd(ctx, StoryProgress.Dragon);
+    }
+}
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// 수동 운석 부르기 (10-23 B4)
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+/// <summary>
+/// 수동 운석 버스트 앞 「하늘을 부르는 동작」(10-23 B4 사용자 「메테오를 떨어뜨리면 그만한 상호작용 애니메이션 · 이펙트」).
+/// 지상에서 쫓거나 기다리던 중에만(<see cref="DragonBossMonster.CanMeteorCastPose"/>) — 멈춰 플레이어를 보고, 공허 낙하 지상 시전 · 2페이지 포효와 같은
+/// <c>UAttackWindHighStart</c>(몸을 세우고 날개를 친다) → <see cref="ReleaseAt"/>초에 입 섬광 · 부르는 소리 → <see cref="Seconds"/>초 뒤 공격 대기.
+/// 패턴(특수 상태)이 아니다 — 패턴 러너의 쉬는 시간 · 연계 계산을 건드리지 않는다. 포이즈가 깨지면 경직이 덮는다(그때도 신호는 낸다).
+/// </summary>
+public class DragonMeteorCastState : IMonsterState
+{
+    public const float   ReleaseAt = 0.45f;
+    public const float   Seconds   = 1.0f;
+    private const string CastAnim  = "UAttackWindHighStart";
+    private const float  TurnCap   = 180f;   // 화룡 회전 초당 상한(10-18)
+
+    private float _t;
+    private bool  _released;
+
+    public void Enter(MonsterContext ctx)
+    {
+        _t        = 0f;
+        _released = false;
+        if (ctx.Agent != null && ctx.Agent.enabled && ctx.Agent.isOnNavMesh) ctx.Agent.ResetPath();
+        if (ctx.Animator != null && ctx.Animator.HasState(0, Animator.StringToHash(CastAnim)))
+        {
+            ctx.Animator.speed = 1f;
+            ctx.Animator.CrossFade(CastAnim, 0.15f, 0, 0f);
+        }
+    }
+
+    public void Update(MonsterContext ctx)
+    {
+        _t += Time.deltaTime;
+        if (ctx.Runtime.PlayerTarget != null)
+        {
+            Vector3 dir = ctx.Runtime.PlayerTarget.position - ctx.Transform.position;
+            dir.y = 0f;
+            if (dir.sqrMagnitude > 0.001f)
+                ctx.Transform.rotation = Quaternion.RotateTowards(ctx.Transform.rotation, Quaternion.LookRotation(dir), TurnCap * Time.deltaTime);
+        }
+        if (!_released && _t >= ReleaseAt) Release(ctx);
+        if (_t >= Seconds) ctx.Monster.ChangeState<AttackReadyState>();
+    }
+
+    public void Exit(MonsterContext ctx)
+    {
+        if (!_released && !ctx.Runtime.IsDead) Release(ctx);   // 경직 등으로 끊겨도 운석의 까닭은 보인다
+    }
+
+    private void Release(MonsterContext ctx)
+    {
+        _released = true;
+        (ctx.Monster as DragonBossMonster)?.PlayMeteorCastCue();
     }
 }
 

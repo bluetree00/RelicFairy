@@ -20,10 +20,30 @@ namespace RelicFairy.Monster
 /// ━━ 패턴 시스템 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 ///  BossPatternRunner 가 Update() 에서 틱되어 BossConfigSO 의
 ///  patternEntries 를 평가하고 패턴 SpecialState 를 발동한다.
+///
+/// ━━ 2페이지 「심연의 화룡」 (악몽기만, 09-28 설계 §4) ━━━━━━━━━━
+///  BossPages 가 체력 두 줄 · 전환 · 간판(검은 태양) 시점을 정한다. 2페이지 동안 원소는 Abyss 로 고정되고
+///  (1페이지 원소 풀 · 소환이 다시 켜지지 않는다) 아레나 가장자리에 검은 불 띠가 영구로 남는다.
 /// </summary>
-public class DragonBossMonster : MonsterBase, IBoss, IBossEntrance
+public class DragonBossMonster : MonsterBase, IBoss, IBossEntrance, IPagedBoss, IBossHudSource
 {
+    // ── 상수 (10-22 E3) ───────────────────────────────────
+    private const int   LandingBoostStreak     = 2;    // D1 공중 패턴이 이만큼 이어지면 착지 가중치 ×8(예전 3)
+    private const float ArenaGuideBoost        = 1.35f;   // 붉은 바닥 아레나 — 예고 밝기 배율(10-23 공격 색 대비)
+    private const float ArenaGuideEdgeLift     = 0.5f;    // 공격 예고 테두리를 흰빛 쪽으로(채움은 공격 색 그대로)
+    private const float GroundChainHoldSeconds = 4f;   // D1 착지 뒤 이 시간 안의 다음 패턴은 지상 패턴(할퀴기 · 지상 브레스) — 그동안 이륙 · 얼음 내려찍기를 막는다
+
     // ── 드래곤 전용 설정 (Inspector) ──────────────────────
+    [Header("Dragon — 표시")]
+    [Tooltip("보스 체력바 이름. config.monsterName은 퀘스트 처치 키라 바꾸지 않는다")]
+    [SerializeField] private string _bossDisplayName = "화룡";
+
+    [Header("Dragon — 패턴 가이드 (SkillIndicator)")]
+    [Tooltip("원형 가이드 머티리얼 — 리치 가이드를 화룡 문양으로 바꾼 것. 비우면 프리미티브로 폴백")]
+    [SerializeField] private Material _circleGuideMaterial;
+    [Tooltip("직선 가이드 머티리얼(돌진·브레스·폭풍 날개). 비우면 프리미티브로 폴백")]
+    [SerializeField] private Material _arrowGuideMaterial;
+
     [Header("Dragon — 애니메이션 상태 이름")]
     [SerializeField] private string _walkChaseStateName  = "WalkChase";
     [SerializeField] private string _runChaseStateName   = "RunChase";
@@ -161,6 +181,35 @@ public class DragonBossMonster : MonsterBase, IBoss, IBossEntrance
     [Tooltip("걷기/달리기 클립 1회 재생 중 발이 닿는 시점들 (normalizedTime, 0~1). 48프레임 클립 기준 24프레임마다 = {0, 0.5}")]
     [SerializeField] private float[] _footstepPhases = new float[] { 0f, 0.5f };
 
+    [Header("Dragon — 공중 패시브 메테오")]
+    [Tooltip("공중 상태일 때 독자 쿨타임으로 발동할 메테오 SO. null이면 비활성.")]
+    [SerializeField] private DragonFireballRainPatternSO _passiveMeteorSO;
+    [Tooltip("메테오 쿨타임 하한 (초)")]
+    [SerializeField] private float _passiveMeteorCooldownMin = 12f;
+    [Tooltip("메테오 쿨타임 상한 (초)")]
+    [SerializeField] private float _passiveMeteorCooldownMax = 20f;
+    [Tooltip("공중 진입 직후 첫 발동까지 대기 시간 (초)")]
+    [SerializeField] private float _passiveMeteorInitialDelay = 4f;
+    [Tooltip("메테오 버스트 지속 시간 하한 (초)")]
+    [SerializeField] private float _passiveMeteorBurstMin = 5f;
+    [Tooltip("메테오 버스트 지속 시간 상한 (초)")]
+    [SerializeField] private float _passiveMeteorBurstMax = 10f;
+
+    [Header("Dragon — 2페이지 「심연의 화룡」 무대 (악몽기)")]
+    [Tooltip("전환 때 아레나 가장자리에 영구로 타오르는 검은 불 띠 폭 (m)")]
+    [SerializeField] private float _abyssEdgeBandWidth = 3f;
+    [Tooltip("띠 안에 있으면 0.5초마다 받는 피해 = 공격력 × 이 값")]
+    [SerializeField] private float _abyssEdgeDamageMult = 0.08f;
+    [Tooltip("띠를 따라 늘어놓는 검은 불 이펙트 — 비우면 바닥 띠만")]
+    [SerializeField] private GameObject _abyssEdgeVfxPrefab;
+    [SerializeField] private float _abyssEdgeVfxScale = 1f;
+    [Tooltip("띠 이펙트 간격(m) — 반복 검은 불이라 넓게(10-11 이펙트 톤 2차 · 3.5 m에 최대 56개였다)")]
+    [SerializeField] private float _abyssEdgeVfxSpacing = 7f;
+    [Tooltip("2페이지 몸 색상 회전(셰이더 _Hue, 1 = 한 바퀴) — 붉은 몸을 검보라로. 셰이더에 _BaseColor가 없어 원소 틴트(MPB)는 보이지 않는다")]
+    [SerializeField] private float _abyssBodyHueShift = -0.2f;
+    [Tooltip("2페이지 몸 색 곱(셰이더 _Tint) — 조금 어둡게")]
+    [SerializeField] private Color _abyssBodyTint = new Color(0.8f, 0.7f, 0.9f, 1f);
+
     // ── 읽기 전용 프로퍼티 (상태 클래스에서 접근) ──────────
     public string WalkChaseStateName   => _walkChaseStateName;
     public string RunChaseStateName    => _runChaseStateName;
@@ -181,7 +230,15 @@ public class DragonBossMonster : MonsterBase, IBoss, IBossEntrance
     public float  AirChaseSpeedMult   => _airChaseSpeedMult;
     public float  AirTurnAngleThreshold => _airTurnAngleThreshold;
     // Floor에 내접하는 원의 반지름(짧은 변 기준) * 비율 = 선회 반경 — 비율이 1보다 작으면 카메라 안쪽으로 들어옴
-    public float  AirOrbitRadius      => Mathf.Min(DragonBossRoomContext.Width, DragonBossRoomContext.Height) * DragonBossRoomContext.CellSize * 0.5f * _airOrbitRadiusRatio;
+    // 「벽 안면 − 몸 반경」은 넘지 않는다 — 선회 중심은 맵 중앙(10-03 개선 1-3)
+    public float  AirOrbitRadius
+    {
+        get
+        {
+            float half = Mathf.Min(DragonBossRoomContext.Width, DragonBossRoomContext.Height) * DragonBossRoomContext.CellSize * 0.5f;
+            return Mathf.Min(half * _airOrbitRadiusRatio, Mathf.Max(1f, half - DragonPatternFloorUtils.WallInset - _bodyRadius));
+        }
+    }
     public float  AirOrbitAngularSpeed => _airOrbitAngularSpeed;
     public float  AirOrbitCatchUpSpeedMult => _airOrbitCatchUpSpeedMult;
     public float  AirOrbitRadiusTolerance => _airOrbitRadiusTolerance;
@@ -213,19 +270,95 @@ public class DragonBossMonster : MonsterBase, IBoss, IBossEntrance
     public float   EntranceBreathSfxLeadTime  => _entranceBreathSfxLeadTime;
 
     // ── IBoss ─────────────────────────────────────────────
+    /// <summary>
+    /// 페이즈 · 원소 · 소환 경계가 읽는 체력 비율. 악몽기(2페이지 있음)엔 1페이지 기준(1 → 0),
+    /// 2페이지엔 0.4 → 0 — 1페이지용 경계가 다시 켜지지 않는다. 봉인기엔 예전 공식 그대로.
+    /// </summary>
     public float HpRatio =>
-        (_config != null && _config.stat.maxHp > 0)
-            ? (float)_runtime.CurrentHp / _config.stat.maxHp
+        (_config != null && _runtime != null && _config.stat.maxHp > 0)
+            ? Pages.PhaseRatio(_runtime.CurrentHp, _config.stat.maxHp)
             : 1f;
 
     public BossAttackBlackboard Blackboard => _dragonBB;
 
+    // ── 2페이지 (BossPages) ───────────────────────────────
+    /// <summary>체력 두 줄 · 전환 · 간판 시점. 초기화 중 EffectiveMaxHp가 먼저 읽을 수 있어 처음 읽을 때 만든다.</summary>
+    public BossPages Pages => _pages ??= CreatePages();
+    public string StoryBossId => StoryProgress.Dragon;
+
+    /// <summary>2페이지(전환 포함) — 원소 Abyss 고정 · 소환 없음.</summary>
+    public bool IsAbyssPage => Pages.IsPage2 || Pages.Transitioning;
+
+    /// <summary>지금 원소. 1페이지 = 체력 비율(Ice &gt;70% · Thunder 40~70% · Fire ≤40%), 2페이지 = Abyss.</summary>
+    public DragonBossBlackboard.DragonElement CurrentElement
+    {
+        get
+        {
+            if (IsAbyssPage) return DragonBossBlackboard.DragonElement.Abyss;
+            float ratio = HpRatio;
+            if (ratio > 0.7f) return DragonBossBlackboard.DragonElement.Ice;
+            if (ratio > 0.4f) return DragonBossBlackboard.DragonElement.Thunder;
+            return DragonBossBlackboard.DragonElement.Fire;
+        }
+    }
+
+    protected override float BossHpScale   => Pages.HpScale;
+    protected override int   DamageHpFloor => Mathf.Max(Pages.HpFloor(base.DamageHpFloor), SummonFloorHp);
+
+    /// <summary>
+    /// 다음 소환 기준선(70 · 40 · 10%, 아직 안 한 것 중 가장 높은 것)의 체력 — 소환 패턴이 시작할 때까지 그 아래로 안 내려간다(10-06).
+    /// 예전엔 기준선을 넘는 순간 무적을 켜 소환이 시작될 때까지(실측 7.2초) 잡을 새끼 용도 없이 화살이 막혔고, 룬 시너지는 그 무적을 지나쳤다.
+    /// 내림이라 소환 조건(HpRatio ≤ 기준선)을 언제나 만족한다. 2페이지엔 소환이 없다.
+    /// </summary>
+    private int SummonFloorHp
+    {
+        get
+        {
+            if (_dragonBB == null || IsAbyssPage) return 0;
+            float t = !_dragonBB.HasSummonedAt70 ? 0.7f : !_dragonBB.HasSummonedAt40 ? 0.4f : !_dragonBB.HasSummonedAt10 ? 0.1f : -1f;
+            return t < 0f ? 0 : Pages.Page2Hp + Mathf.FloorToInt(Pages.Page1Hp * t);
+        }
+    }
+
+    /// <summary>착지 뒤 지상 사슬(10-22 E3 D1) — 지상이고, 착지한 지 <see cref="GroundChainHoldSeconds"/>초 안이며, 아직 지상 패턴을 안 썼다.</summary>
+    private bool GroundChainPending => _dragonBB != null && _dragonBB.BodyState == BodyState.Grounded && Time.time < _groundChainUntil;
+
+    // ── IBossHudSource ────────────────────────────────────
+    public float[] HudPageMarkers  => Pages.HudPageMarkers;
+    public int     HudPage         => Pages.HudPage;
+    public bool    HudInvulnerable => IsDamageImmuneNow;
+    public event Action<bool>       HudInvulnerableChanged;
+    public event Action<float>      HudVulnerableWindow;
+    public event Action             HudPageMarkersChanged;
+    public event Action<int, float> HudPageRefill;
+
     // ── 보스 전용 필드 ────────────────────────────────────
-    private DragonBossBlackboard  _dragonBB;
-    private BossPatternContext    _patternCtx;
-    private BossPatternRunner     _runner;
-    private DragonDormantState    _dormantState;
-    private bool                  _pendingTriggerEntrance;
+    private DragonBossBlackboard         _dragonBB;
+    private BossPatternContext           _patternCtx;
+    private BossPatternRunner            _runner;
+    private DragonDormantState           _dormantState;
+    private bool                         _pendingTriggerEntrance;
+    private DragonTailSweepPatternSO     _tailSweepSO;        // 꼬리 휩쓸기 — 등 뒤 머묾 판정(10-22 E3 D5) · 컨피그에 없으면 null
+    private DragonAirMeteorPassiveRunner _meteorPassiveRunner;
+    private System.Threading.CancellationTokenSource _meteorPassiveCts;
+    private DragonMeteorCastState        _meteorCastState;      // 수동 운석 부르는 동작(10-23 B4) — 처음 쓸 때 만든다
+    private Vector3                      _preEntranceSpawnPos;
+    private bool                         _hasPreEntranceSpawnPos;
+    private float                        _groundChainUntil;   // 착지 뒤 지상 사슬이 끝나는 시각(Time.time · 10-22 E3 D1)
+
+    // ── 2페이지 ───────────────────────────────────────────
+    private BossPages                    _pages;
+    private BossStageHazard              _stageHazard;       // 가장자리 검은 불 띠(영구) — 풀 반환 때 거둔다
+    private static readonly int          HueId  = Shader.PropertyToID("_Hue");
+    private static readonly int          TintId = Shader.PropertyToID("_Tint");
+    private Material[]                   _abyssMats;         // 몸 · 날개 머티리얼 인스턴스(눈 제외) — 처음 2페이지 때 만든다
+    private float[]                      _abyssBaseHue;
+    private Color[]                      _abyssBaseTint;
+    private bool                         _abyssLook;
+    private bool                         _abyssBlending;     // 전환 동안 서서히 바뀌는 중
+    private float                        _arenaGuardTimer;
+    private bool                         _lastHudInvulnerable;
+    private System.Threading.CancellationTokenSource _pageTransitionCts;
 
     // ── 공중 히트박스 ─────────────────────────────────────
     private CapsuleCollider _capsule;
@@ -249,10 +382,13 @@ public class DragonBossMonster : MonsterBase, IBoss, IBossEntrance
     private float            _normalSfxNextInterval;
     private float            _airOrbitCurrentLockDegrees;
     private BodyState        _prevBodyState;
+    private float            _bodyRadius = 3f;   // 몸 반경(m) — OnInitialized에서 렌더러 크기로 잰다(10-03 개선 1-3)
 
     // ── 외부 접근 ─────────────────────────────────────────
     public DragonBossBlackboard DragonBlackboard => _dragonBB;
     public DragonClawTrailController ClawTrailController => _clawTrailCtrl;
+    /// <summary>몸 반경(m) — 공중 위치를 「벽 안면 − 이 값」 안에 둔다(<see cref="DragonPatternFloorUtils.ClampInsideWalls"/>).</summary>
+    public float BodyRadius => _bodyRadius;
 
     // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
     // MonsterBase 추상 멤버
@@ -261,6 +397,8 @@ public class DragonBossMonster : MonsterBase, IBoss, IBossEntrance
     protected override string ConfigAddress => "DragonBossConfig";
     // ConfigAddress에 '/'가 없어 기본 ServerStatId 추출이 "DragonBossConfig"가 되어 CSV id("DragonBoss")와 불일치 → 명시 지정.
     protected override string ServerStatId  => "DragonBoss";
+
+    public override string BossName => _bossDisplayName;
     protected override string DataAddress   => null;
     protected override bool   UseWorldHPBar => false;
 
@@ -309,7 +447,18 @@ public class DragonBossMonster : MonsterBase, IBoss, IBossEntrance
 
     protected override void OnInitialized()
     {
+        // OnEnable에서 고공으로 이동했으므로 InitAsync가 잘못된 위치를 SpawnPosition으로 저장했을 수 있음 → 착지 지점으로 복원
+        if (_hasPreEntranceSpawnPos && _runtime != null)
+        {
+            _runtime.SpawnPosition  = _preEntranceSpawnPos;
+            _hasPreEntranceSpawnPos = false;
+        }
+
         InitializeRoomContext(); // OnEnable이 _runtime 생성 전에 호출된 경우를 위한 재시도
+        // 가이드는 정적 주입 — 보스마다 자기 것을 넣는다(리치 뒤에 오면 리치 것이 남아 있다)
+        PatternGuideHelper.SetMaterials(_circleGuideMaterial, _arrowGuideMaterial);
+        // BreathSweep/FireballRain 경고장판 풀 사전 워밍 — 전투 중 첫 스폰 시 CreatePrimitive 렉 방지
+        QuadTilePool.Prewarm(DragonBossRoomContext.Width * DragonBossRoomContext.Height);
         BindBossHud();
         if (_clawTrailCtrl == null)
             _clawTrailCtrl = GetComponent<DragonClawTrailController>();
@@ -321,6 +470,7 @@ public class DragonBossMonster : MonsterBase, IBoss, IBossEntrance
             // 프리팹 저장 상태와 무관하게 지상 히트박스로 초기화
             _airborneHitboxActive = true;           // 다음 SyncAirborneHitbox 호출 시 else(지상) 분기 강제 진입
         }
+        _bodyRadius = MeasureBodyRadius();
         // 초기 상태: Ice 페이즈 (HP 100%) 색상
         DragonBossVisualHelper.ApplyBodyTint(transform,
             DragonBossVisualHelper.GetElementColor(DragonBossBlackboard.DragonElement.Ice));
@@ -356,10 +506,13 @@ public class DragonBossMonster : MonsterBase, IBoss, IBossEntrance
         base.Update();
         if (_runtime == null || _runtime.IsDead || _dragonBB == null) return;
 
+        TickHudInvulnerable();
+
         // 등장 연출 중에는 패턴 러너와 무브먼트 완전 정지
         if (_dormantState != null && _dormantState.IsActive) return;
 
         _dragonBB.TickCooldowns(Time.deltaTime);
+        TickRearStay();
 
         if (_runner != null)
         {
@@ -369,6 +522,10 @@ public class DragonBossMonster : MonsterBase, IBoss, IBossEntrance
                 _dragonBB.NormalModeTimer = 0f;
         }
 
+        // 공중→지상(착지) — 다음 한 패턴은 지상 패턴으로(10-22 E3 D1). 가중치 갱신보다 먼저 건다
+        if (_dragonBB.BodyState == BodyState.Grounded && _prevBodyState == BodyState.Airborne)
+            _groundChainUntil = Time.time + GroundChainHoldSeconds;
+
         UpdateTransitionPatternWeights();
 
         // 지상→공중 전환 시 선회 잠금 임계값 랜덤 재설정
@@ -377,15 +534,35 @@ public class DragonBossMonster : MonsterBase, IBoss, IBossEntrance
         _prevBodyState = _dragonBB.BodyState;
 
         // 공중 진입 직후 랜덤 선회량 채울 때까지 패턴 발동 잠금
+        // 단 2페이지 전환 · 간판(검은 태양)은 선회 잠금을 기다리지 않는다 — 체력이 경계에 붙잡힌 채 선회만 돌지 않게
         bool airPatternLocked = _dragonBB.BodyState == BodyState.Airborne
             && _dragonBB.AirOrbitAccumulatedDegrees < _airOrbitCurrentLockDegrees;
-        if (!airPatternLocked)
+        bool pageUrgent = Pages.TransitionDue(_runtime.CurrentHp) || Pages.SignatureDue(_runtime.CurrentHp);
+        if (!airPatternLocked || pageUrgent)
             _runner?.Tick(Time.deltaTime);
 
+        TickArenaGuard();
         SyncAirborneHitbox();
         UpdateWingFlapSound();
         UpdateFootstepSound();
         UpdateNormalSfx();
+    }
+
+    /// <summary>등 뒤 머묾(초) — 지상에서 플레이어가 꼬리 휩쓸기 부채꼴 안이면 쌓이고 벗어나면 0(10-22 E3 D5). 패턴 중에도 센다.</summary>
+    private void TickRearStay()
+    {
+        bool behind = _tailSweepSO != null
+            && _dragonBB.BodyState == BodyState.Grounded
+            && _tailSweepSO.IsPlayerBehind(_ctx);
+        _dragonBB.RearStaySeconds = behind ? _dragonBB.RearStaySeconds + Time.deltaTime : 0f;
+    }
+
+    /// <summary>지상에서 패턴이 없을 때 1초마다 — 맵 밖(벽 너머 · 외딴 NavMesh)에 서 있으면 안쪽으로 되돌린다(09-30).</summary>
+    private void TickArenaGuard()
+    {
+        if (_dragonBB.BodyState != BodyState.Grounded || (_runner != null && _runner.IsPatternActive)) return;
+        if (!BossArenaGuard.Due(ref _arenaGuardTimer, Time.deltaTime)) return;
+        BossArenaGuard.ReturnInside(transform, _agent, _runtime.PlayerTarget, DragonBossRoomContext.WorldCenter);
     }
 
     /// <summary>평시(지상 + 패턴 비활성) 상태에서 랜덤 간격으로 Normal 사운드를 재생해 "살아있는 보스" 느낌을 준다.</summary>
@@ -466,6 +643,16 @@ public class DragonBossMonster : MonsterBase, IBoss, IBossEntrance
         Managers.Sound?.PlayEffectAt(clip, transform.position);
     }
 
+    /// <summary>
+    /// 날개 클립의 「Wing Flap」 애니 이벤트(에셋 기본 · <see cref="MonsterAnimEventReceiver"/>가 넘긴다) — 떠오름 · 맴돎 · 바람 공격의 날갯짓.
+    /// 공중 추격 중엔 <see cref="UpdateWingFlapSound"/>가 다운스트로크마다 이미 내므로 건너뛴다.
+    /// </summary>
+    public void OnClipWingFlap()
+    {
+        if (_wingFlapStateHash != 0) return;
+        PlayWingFlapSfxOnce();
+    }
+
     /// <summary>AirChase/AirChaseLeft/AirChaseRight 재생 중, UPFly 클립의 다운스트로크 프레임(normalizedTime)을
     /// 지나갈 때마다 날개 펄럭임 사운드를 재생한다. 애니메이션 속도가 바뀌어도 항상 같은 프레임에 맞는다.</summary>
     private void UpdateWingFlapSound()
@@ -537,6 +724,10 @@ public class DragonBossMonster : MonsterBase, IBoss, IBossEntrance
 
     protected override void OnEnable()
     {
+        // 풀 재사용 — 이번 전투가 악몽기인지 다시 정한다. base.OnEnable이 HP를 EffectiveMaxHp(= 페이지 배율 포함)로 채우므로 그 전에 비운다.
+        _pages = null;
+        DestroyStageHazard();
+        PatternGuideHelper.SetArenaContrast(ArenaGuideBoost, ArenaGuideEdgeLift);   // 붉은 바닥에서 예고가 묻혔다(10-23)
         base.OnEnable();
         InitializeRoomContext();
         _dragonBB?.Reset();
@@ -544,18 +735,23 @@ public class DragonBossMonster : MonsterBase, IBoss, IBossEntrance
         CacheTransitionPatternBaseWeights();
         UpdateTransitionPatternWeights();
         BindBossHud();
+        HudPageMarkersChanged?.Invoke();    // 같은 보스를 다시 묶으면 HUD가 눈금을 다시 읽지 않는다 — 새 전투의 두 줄 여부를 알린다
+        _lastHudInvulnerable        = false;
         _airborneHitboxActive       = true; // 다음 프레임 SyncAirborneHitbox에서 지상 상태로 강제 복원
         _prevBodyState              = BodyState.Grounded;
         _airOrbitCurrentLockDegrees = 0f;
         _pendingTriggerEntrance     = false;
+        _groundChainUntil           = 0f;
         _normalSfxTimer = 0f;
         _normalSfxNextInterval = UnityEngine.Random.Range(_normalSfxIntervalMin, _normalSfxIntervalMax);
+        StopMeteorPassiveRunner();
         // pool 재활성: 등장 연출 재진입
         if (_dormantState != null)
             ChangeState(_dormantState);
         // pool 재활성 시 Ice 페이즈 색상으로 리셋
         DragonBossVisualHelper.ApplyBodyTint(transform,
             DragonBossVisualHelper.GetElementColor(DragonBossBlackboard.DragonElement.Ice));
+        SetAbyssBodyLook(false);
     }
 
     // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -566,26 +762,28 @@ public class DragonBossMonster : MonsterBase, IBoss, IBossEntrance
     // 피격 처리 (쉴드)
     // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
+    /// <summary>소환 게이트(무적) 구간도 「막힘」으로 읽히게 한다(공용 규약).</summary>
+    // 소환 기준선에 닿은 뒤 소환이 시작할 때까진 체력 하한(SummonFloorHp)만 — 무적 · 막힘 표시는 소환 패턴이 켠다(10-29 사용자 — 무적은 패턴 발동이 보인 뒤에)
+    public override bool IsDamageImmuneNow => base.IsDamageImmuneNow || (_dragonBB != null && _dragonBB.IsSummonGated) || EntranceShielded;
+
+    /// <summary>
+    /// 등장 연출(등장 대기 상태) 중엔 피해를 통째로 막는다 — 맞으면 공용 규칙(MonsterBase.TakeDamage)이 전투 상태로 깨워 연출과 전투 AI가 함께 돌며
+    /// 카메라가 묶였다(11-05 #1 · #12 · 리치 10-23과 같은 규칙). 지금 그 상태에 있을 때만 — 다른 길로 상태가 바뀌면 바로 풀린다.
+    /// </summary>
+    private bool EntranceShielded => _fsm != null && _fsm.IsCurrent(_dormantState);   // 등장 대기는 등록 키 없이 넣는 상태 — IsInState<T>로는 늘 거짓
+
     public override void TakeDamage(float amount, GameObject instigator,
         float knockbackMultiplier = 1f,
         bool isCrit = false)
     {
+        if (EntranceShielded) { NotifyBlockedHit(transform.position + Vector3.up); return; }   // 파이프라인을 거치지 않는 직접 피해도
         if (_dragonBB != null && instigator != null)
         {
             Vector3 dir = instigator.transform.position - transform.position;
             _dragonBB.SetHitDirection(dir, transform.forward);
         }
 
-        // HP가 소환 임계값에 이미 도달해 있고 해당 소환이 미발동이면 데미지 전 즉시 무적
-        if (_dragonBB != null && _config != null && _runtime != null && _config.stat.maxHp > 0)
-        {
-            float ratio = HpRatio;
-            if ((!_dragonBB.HasSummonedAt70 && ratio <= 0.7f) ||
-                (!_dragonBB.HasSummonedAt40 && ratio <= 0.4f) ||
-                (!_dragonBB.HasSummonedAt10 && ratio <= 0.1f))
-                _dragonBB.SetSummonGated(true);
-        }
-
+        // 소환 무적(소환 패턴이 이륙을 마친 뒤 ~ 새끼 용을 다 잡을 때) — 막힘. 기준선에 닿아 소환을 기다리는 동안은 체력 하한만(10-29)
         if (_dragonBB != null && _dragonBB.IsSummonGated) return;
 
         base.TakeDamage(amount, instigator, knockbackMultiplier, isCrit);
@@ -593,7 +791,8 @@ public class DragonBossMonster : MonsterBase, IBoss, IBossEntrance
         // 지상 피격 시 히트스톱 (poise 파괴 = 강타격, 일반 = 약타격)
         // TimeScaleArbiter를 경유하는 HitFeelService 사용 — KillImpact 보호 윈도 자동 적용됨
         bool isAirborne = _dragonBB != null && _dragonBB.BodyState == BodyState.Airborne;
-        if (!isAirborne)
+        // 공격 멈칫 끔(10-24 · DealtHitStop false)을 여기서도 따른다 — 화살이 연달아 맞으면 세상이 5%로 거의 계속 멈췄다(10-29 47 · 4c 실측)
+        if (!isAirborne && HitFeelService.DealtHitStop)
         {
             float dur = (_dragonBB != null && _dragonBB.IsPoiseBroken) ? 0.14f : 0.05f;
             HitFeelService.HitStop(0.05f, dur);
@@ -604,14 +803,7 @@ public class DragonBossMonster : MonsterBase, IBoss, IBossEntrance
     {
         if (_dragonBB == null) return;
 
-        // 소환 임계값 돌파 시 무적 게이트 설정 — 소환 패턴 완료까지 이후 데미지 차단
-        float ratio = HpRatio;
-        if ((!_dragonBB.HasSummonedAt70 && ratio <= 0.7f) ||
-            (!_dragonBB.HasSummonedAt40 && ratio <= 0.4f) ||
-            (!_dragonBB.HasSummonedAt10 && ratio <= 0.1f))
-        {
-            _dragonBB.SetSummonGated(true);
-        }
+        // 소환 기준선은 체력 하한(SummonFloorHp)이 지킨다 — 무적은 소환 패턴이 시작할 때 건다(10-06).
 
         // 공중 상태 또는 쉴드가 이미 파괴된 상태에서는 GetHit 스킵
         if (_dragonBB.BodyState == BodyState.Airborne)
@@ -620,9 +812,155 @@ public class DragonBossMonster : MonsterBase, IBoss, IBossEntrance
             return;
         }
 
-        bool poiseBroke = _dragonBB.ApplyPoiseDamage();
+        // 화살은 보스 포이즈를 깎지 않는다 — 타수 많은 화살이 보스를 계속 경직시켰다(10-15 사용자 「넉백 같은 건 보스에서 최소화」)
+        bool poiseBroke = !MonsterPoise.PendingNoFlinch && _dragonBB.ApplyPoiseDamage();
         if (!poiseBroke)
             _suppressGetHitThisHit = true;
+    }
+
+    protected override void OnDisable()
+    {
+        StopMeteorPassiveRunner();
+        _pageTransitionCts?.Cancel();
+        _pageTransitionCts?.Dispose();
+        _pageTransitionCts = null;
+        DestroyStageHazard();
+        PatternGuideHelper.ClearArenaContrast();
+        base.OnDisable();
+    }
+
+    /// <summary>
+    /// 2페이지 몸 색(검보라) — 화룡 셰이더(Malbers)엔 _BaseColor가 없어 <see cref="DragonBossVisualHelper.ApplyBodyTint"/>(MPB)가 보이지 않고,
+    /// 피격 번쩍임(VictimHitFeedback)도 끝날 때 MPB를 비운다 → 머티리얼 인스턴스의 색상 회전(_Hue) · 곱(_Tint)을 바꾼다. 눈 머티리얼은 뺀다.
+    /// </summary>
+    private void SetAbyssBodyLook(bool on)
+    {
+        if (on == _abyssLook && !_abyssBlending) return;
+        if (on && _abyssMats == null) CacheAbyssMaterials();
+        if (_abyssMats == null) return;
+        _abyssBlending = false;   // 서서히 바뀌던 중이면 여기서 끝
+        _abyssLook = on;
+        ApplyAbyssBlend(on ? 1f : 0f);
+    }
+
+    /// <summary>0 = 원래 몸 · 1 = 심연(검보라).</summary>
+    private void ApplyAbyssBlend(float k)
+    {
+        for (int i = 0; i < _abyssMats.Length; i++)
+        {
+            var m = _abyssMats[i];
+            if (m == null) continue;
+            Color t = _abyssBaseTint[i];
+            m.SetFloat(HueId, _abyssBaseHue[i] + _abyssBodyHueShift * k);
+            m.SetColor(TintId, Color.Lerp(t, new Color(t.r * _abyssBodyTint.r, t.g * _abyssBodyTint.g, t.b * _abyssBodyTint.b, t.a), k));
+        }
+    }
+
+    /// <summary>전환 — 바가 차오르는 <paramref name="seconds"/> 동안 몸이 서서히 검보라로. 도중에 초기화되면 멈춘다.</summary>
+    private async UniTaskVoid BlendAbyssBodyAsync(float seconds)
+    {
+        if (_abyssLook) return;
+        if (_abyssMats == null) CacheAbyssMaterials();
+        if (_abyssMats == null) return;
+        _abyssBlending = true;
+        var ct = destroyCancellationToken;
+        try
+        {
+            for (float t = 0f; t < seconds && _abyssBlending; t += Time.unscaledDeltaTime)
+            {
+                ApplyAbyssBlend(t / seconds);
+                await UniTask.Yield(PlayerLoopTiming.Update, ct);
+            }
+        }
+        catch (OperationCanceledException) { return; }
+        if (_abyssBlending) SetAbyssBodyLook(true);
+    }
+
+    private void CacheAbyssMaterials()
+    {
+        var mats = new System.Collections.Generic.List<Material>();
+        foreach (var r in GetComponentsInChildren<SkinnedMeshRenderer>(true))
+            foreach (var m in r.materials)
+                if (m != null && m.HasProperty(HueId) && m.HasProperty(TintId) && !m.name.Contains("Eye")) mats.Add(m);
+        _abyssMats     = mats.ToArray();
+        _abyssBaseHue  = new float[_abyssMats.Length];
+        _abyssBaseTint = new Color[_abyssMats.Length];
+        for (int i = 0; i < _abyssMats.Length; i++)
+        {
+            _abyssBaseHue[i]  = _abyssMats[i].GetFloat(HueId);
+            _abyssBaseTint[i] = _abyssMats[i].GetColor(TintId);
+        }
+    }
+
+    // ── 수동 운석 부르기(10-23 B4 사용자 「메테오를 떨어뜨리면 그만한 상호작용 애니메이션 · 이펙트 연출」) ──
+    private const float MeteorCueLead = 0.3f;   // 동작 없이 신호만 낼 때 — 섬광 뒤 첫 예고까지
+
+    /// <summary>지상 — 패턴이 끝나길 잠깐 기다리면 하늘을 부르는 동작을 넣을 수 있다(공중이면 기다리지 않고 신호만).</summary>
+    public bool MeteorCastWorthWaiting => _dragonBB != null && _dragonBB.BodyState == BodyState.Grounded;
+
+    /// <summary>지금 동작을 넣을 수 있는가 — 지상 · 쫓기/공격 대기(패턴 · 경직 · 페이지 전환 · 등장 연출 아님).</summary>
+    public bool CanMeteorCastPose
+        => _runtime != null && !_runtime.IsDead && MeteorCastWorthWaiting
+           && (_dormantState == null || !_dormantState.IsActive)
+           && !IsInSpecialState && !IsCcActive && !Pages.Transitioning
+           && (IsInState<ChaseState>() || IsInState<DragonRunChaseState>() || IsInState<AttackReadyState>());
+
+    /// <summary>
+    /// 수동 운석 버스트를 부른다 — 동작을 넣을 수 있으면 하늘을 부르는 동작(<see cref="DragonMeteorCastState"/>)으로 바꾸고 신호까지 남은 초를,
+    /// 아니면 신호(<see cref="PlayMeteorCastCue"/>)만 내고 짧은 틈을 돌려준다. 첫 운석 예고는 그 뒤에.
+    /// </summary>
+    public float BeginMeteorCast()
+    {
+        if (CanMeteorCastPose)
+        {
+            _meteorCastState ??= new DragonMeteorCastState();
+            _runner?.EnsureMinBreakCooldown(DragonMeteorCastState.Seconds);   // 동작 중에 패턴이 덮지 않게 — 동작은 패턴이 아니라 쉬는 시간 계산은 그대로
+            ChangeState(_meteorCastState);
+            return DragonMeteorCastState.ReleaseAt;
+        }
+        PlayMeteorCastCue();
+        return MeteorCueLead;
+    }
+
+    /// <summary>부르는 신호 — 입(Jaw)에서 하늘로 터지는 섬광(2페이지는 검은 불) · 비를 부르는 소리. 버스트마다 한 번.</summary>
+    public void PlayMeteorCastCue()
+    {
+        var so = _passiveMeteorSO;
+        if (so == null) return;
+        Vector3 at = _entranceVfxPoint != null ? _entranceVfxPoint.position : transform.position + Vector3.up * 3f;
+        var prefab = IsAbyssPage && so.CastVfxAbyssPrefab != null ? so.CastVfxAbyssPrefab : so.CastVfxPrefab;
+        if (prefab != null)
+        {
+            Vector3 up = (transform.forward * 0.4f + Vector3.up).normalized;   // 입 앞 위로
+            var fx = BossEffectPool.SpawnOneShot(prefab, at, Quaternion.LookRotation(up), fallbackLifetime: 1.5f);
+            if (fx != null) fx.transform.localScale = Vector3.one * so.CastVfxScale;
+        }
+        Managers.Sound?.PlayEffectAt(so.RainSfx, at, so.CastSfxVolume);
+    }
+
+    private void StartMeteorPassiveRunner()
+    {
+        if (_passiveMeteorSO == null) return;
+        StopMeteorPassiveRunner();
+        _meteorPassiveCts = System.Threading.CancellationTokenSource.CreateLinkedTokenSource(
+            destroyCancellationToken);
+        _meteorPassiveRunner = new DragonAirMeteorPassiveRunner(
+            _ctx,
+            _passiveMeteorSO,
+            _passiveMeteorCooldownMin,
+            _passiveMeteorCooldownMax,
+            _passiveMeteorInitialDelay,
+            _passiveMeteorBurstMin,
+            _passiveMeteorBurstMax);
+        _meteorPassiveRunner.Start(_meteorPassiveCts.Token);
+    }
+
+    private void StopMeteorPassiveRunner()
+    {
+        _meteorPassiveCts?.Cancel();
+        _meteorPassiveCts?.Dispose();
+        _meteorPassiveCts    = null;
+        _meteorPassiveRunner = null;
     }
 
     public void UnbindBossHudPublic() => UnbindBossHudIfBound();
@@ -672,6 +1010,32 @@ public class DragonBossMonster : MonsterBase, IBoss, IBossEntrance
         DragonBossRoomContext.Initialize(width, height, 1f, worldCenter);
     }
 
+    /// <summary>
+    /// 몸 반경(m) — 스킨 메시 경계 상자(루트 본 기준)를 화룡 루트 기준으로 옮겨(방향 무관) 가로 · 세로 반폭 중 큰 값 × 0.6, 2~6 m(10-03 개선 1-3).
+    /// 날개 끝 · 꼬리 끝까지 다 넣으면 너무 커서 0.6을 곱한다. 스킨 메시가 없으면 기본값을 그대로 둔다.
+    /// </summary>
+    private float MeasureBodyRadius()
+    {
+        const float Scale = 0.6f, Min = 2f, Max = 6f;
+        Matrix4x4 toRoot = transform.worldToLocalMatrix;
+        float minX = float.MaxValue, maxX = float.MinValue, minZ = float.MaxValue, maxZ = float.MinValue;
+        foreach (var smr in GetComponentsInChildren<SkinnedMeshRenderer>(true))
+        {
+            Bounds    lb = smr.localBounds;
+            Matrix4x4 m  = toRoot * (smr.rootBone != null ? smr.rootBone : smr.transform).localToWorldMatrix;
+            for (int i = 0; i < 8; i++)
+            {
+                Vector3 corner = lb.center + Vector3.Scale(lb.extents, new Vector3(
+                    (i & 1) == 0 ? -1f : 1f, (i & 2) == 0 ? -1f : 1f, (i & 4) == 0 ? -1f : 1f));
+                Vector3 p = m.MultiplyPoint3x4(corner);
+                minX = Mathf.Min(minX, p.x); maxX = Mathf.Max(maxX, p.x);
+                minZ = Mathf.Min(minZ, p.z); maxZ = Mathf.Max(maxZ, p.z);
+            }
+        }
+        if (minX > maxX) return _bodyRadius;
+        return Mathf.Clamp(Mathf.Max(maxX - minX, maxZ - minZ) * 0.5f * Scale, Min, Max);
+    }
+
     private bool IsInEngagementRange()
     {
         if (_runtime?.PlayerTarget == null)
@@ -687,10 +1051,22 @@ public class DragonBossMonster : MonsterBase, IBoss, IBossEntrance
 
         _dragonBB.LastPatternTag = pattern.patternTag;
 
+        // 연계 둘째 칸 — 러너가 followUp으로 이어 냈으면 피해 ×0.8 · 더 잇지 않는다(10-22 E3 D2)
+        // 러너 표식을 그대로 읽는다 — 「직전 followUp == 이 패턴」만 보면 평소 선택으로 같은 패턴이 나와도 둘째 칸으로 셌다(10-22 E5 페이지2)
+        _dragonBB.IsChainLink = _runner != null && _runner.IsFollowUpRunning;
+
+        if (pattern is BossPageTransitionPatternSO)
+            PrepareForPageTransition();
+
+        // 몸 상태를 바꾸며 끝나는 패턴(이착륙 · 급강하 · 추락)은 연속 카운트를 새로 센다
         if (pattern is DragonTakeoffPatternSO
             || pattern is DragonLandingPatternSO
             || pattern is DragonSummonPatternSO
-            || pattern is DragonIceSlamPatternSO)
+            || pattern is DragonIceSlamPatternSO
+            || pattern is DragonAirDashPatternSO   // 마지막 돌진 끝에 내려앉는다(10-22 E3 D2)
+            || pattern is BossPageTransitionPatternSO
+            || pattern is DragonAbyssDivePatternSO
+            || pattern is DragonBlackSunPatternSO)
         {
             _dragonBB.GroundedPatternStreak = 0;
             _dragonBB.AirbornePatternStreak = 0;
@@ -706,6 +1082,10 @@ public class DragonBossMonster : MonsterBase, IBoss, IBossEntrance
             _dragonBB.AirbornePatternStreak = 0;
         }
 
+        // 착지 뒤 지상 사슬을 채웠다 — 지상에서 이륙이 아닌 패턴이 나갔다(10-22 E3 D1)
+        if (_dragonBB.BodyState == BodyState.Grounded && pattern is not DragonTakeoffPatternSO)
+            _groundChainUntil = 0f;
+
         UpdateTransitionPatternWeights();
     }
 
@@ -716,7 +1096,10 @@ public class DragonBossMonster : MonsterBase, IBoss, IBossEntrance
         {
             if (entry?.patterns == null) continue;
             foreach (var p in entry.patterns)
+            {
                 p?.Initialize(_patternCtx);
+                if (p is DragonTailSweepPatternSO tail) _tailSweepSO = tail;   // 등 뒤 머묾을 매 프레임 센다(10-22 E3 D5)
+            }
         }
 
         CacheTransitionPatternBaseWeights();
@@ -755,10 +1138,12 @@ public class DragonBossMonster : MonsterBase, IBoss, IBossEntrance
         if (_dragonBB == null || _config is not BossConfigSO bossConfig || bossConfig.patternEntries == null)
             return;
 
-        float takeoffMult = _dragonBB.GroundedPatternStreak >= 2
-            ? _airTransitionWeightMultiplier
-            : 1f;
-        float landingMult = _dragonBB.AirbornePatternStreak >= 2
+        // 착지 뒤 지상 사슬 동안은 이륙 0 · 얼음 내려찍기(떠오름) 0 — 다음 패턴이 할퀴기 · 지상 브레스가 되게(10-22 E3 D1)
+        bool  groundChain = GroundChainPending;
+        float takeoffMult = groundChain ? 0f
+            : _dragonBB.GroundedPatternStreak >= 3 ? _airTransitionWeightMultiplier : 1f;
+        // 공중 2연속 뒤 착지 ×8(예전 3연속 · 10-22 E3 D1 — 봉인기 공중 비율 70~84% → 40~55% 목표)
+        float landingMult = _dragonBB.AirbornePatternStreak >= LandingBoostStreak
             ? _airTransitionWeightMultiplier
             : 1f;
 
@@ -773,6 +1158,8 @@ public class DragonBossMonster : MonsterBase, IBoss, IBossEntrance
                     pattern.weight = _dragonBB.TakeoffBaseWeight * takeoffMult;
                 else if (pattern is DragonLandingPatternSO)
                     pattern.weight = _dragonBB.LandingBaseWeight * landingMult;
+                else if (pattern is DragonIceSlamPatternSO)
+                    _runner?.SetWeightScale(pattern, groundChain ? 0f : 1f);   // 에셋 weight는 건드리지 않는다(러너 배율)
             }
         }
     }
@@ -797,6 +1184,10 @@ public class DragonBossMonster : MonsterBase, IBoss, IBossEntrance
 
     private ICondition BuildCondition(BossConditionKey key, BossConfigSO config)
     {
+        // 2페이지 공용 키(Page_1 · Page_2 · Page_TransitionDue · Page_SignatureDue) — 기본 분기(AlwaysTrue)로 새지 않게 먼저
+        if (BossPageCondition.TryBuild(key, this, () => Pages, out var pageCondition))
+            return pageCondition;
+
         return key switch
         {
             BossConditionKey.Phase2               => new HpBelowCondition(config.condPhase2HpThreshold),
@@ -820,8 +1211,146 @@ public class DragonBossMonster : MonsterBase, IBoss, IBossEntrance
     }
 
     // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    // 2페이지 「심연의 화룡」 — IPagedBoss
+    // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+    /// <summary>전환 전경 — 아레나 가장자리 띠가 검은 불로 타오른다(영구) · 몸 색 검보라.</summary>
+    public void OnPageStageChange(float seconds)
+    {
+        if (_runtime == null) return;
+        DestroyStageHazard();
+        Bounds arena  = DragonPatternFloorUtils.GetRoomFloorBoundsXZ();
+        float  floorY = DragonPatternFloorUtils.GetFloorY(arena.center, _runtime.SpawnPosition.y);
+        _stageHazard = BossStageHazard.CreateEdgeBand(this, arena, floorY, _abyssEdgeBandWidth, seconds,
+            PatternGuideHelper.HazardFloor, _abyssEdgeVfxPrefab, _abyssEdgeVfxScale, _abyssEdgeDamageMult,   // (10-23 가이드 색 통일) 바닥 띠 = 머무는 위험 바닥 공용 색 · 흑염은 이펙트가
+            _abyssEdgeVfxSpacing);
+        BlendAbyssBodyAsync(seconds).Forget();   // 바가 차오르는 동안 몸이 서서히 검보라로(09-29)
+    }
+
+    /// <summary>2페이지 진입 — 소환 흔적을 닫고(새끼 용 없음) 연출 뒤 한숨 돌릴 틈을 준다.</summary>
+    public void OnPage2Entered()
+    {
+        if (_dragonBB != null)
+        {
+            _dragonBB.HasSummonedAt70 = true;
+            _dragonBB.HasSummonedAt40 = true;
+            _dragonBB.HasSummonedAt10 = true;
+            // 1페이지 막판(10% 소환 직전)에 걸린 소환 게이트가 남으면 2페이지 내내 무적이 된다
+            _dragonBB.SetSummonGated(false);
+        }
+        SetAbyssBodyLook(true);
+        _runner?.EnsureMinBreakCooldown(1.5f);
+    }
+
+    /// <summary>전환 · 간판 뒤 복귀 — 공중이면 선회(AttackReady), 지상이면 거리 따라 걷기/달리기 추격.</summary>
+    public void ReturnToCombat()
+    {
+        if (_runtime == null || _runtime.PlayerTarget == null || IsPlayerDead())
+        {
+            ChangeState<PatrolState>();
+            return;
+        }
+        if (_dragonBB != null && _dragonBB.BodyState == BodyState.Airborne)
+        {
+            ChangeState<AttackReadyState>();
+            return;
+        }
+        if (_runtime.DistToPlayer > _walkToRunThreshold)
+            ChangeState<DragonRunChaseState>();
+        else
+            ChangeState<ChaseState>();
+    }
+
+    /// <summary>무방비 창 — HUD가 보스 바를 번쩍인다(검은 태양 격추 그로기).</summary>
+    public void RaiseHudVulnerableWindow(float seconds)
+    {
+        if (seconds > 0f) HudVulnerableWindow?.Invoke(seconds);
+    }
+
+    private BossPages CreatePages()
+    {
+        var pages = new BossPages(this, BossPages.ResolveEnabled());
+        // HUD는 보스(IBossHudSource) 이벤트를 구독한다 — 풀 재사용으로 BossPages가 새로 만들어져도 구독이 끊기지 않게 중계
+        pages.HudPageRefill         += HandlePageRefill;
+        pages.HudPageMarkersChanged += HandlePageMarkersChanged;
+        return pages;
+    }
+
+    /// <summary>전환이 시작되는 순간 — 탑다운 카메라를 먼저 풀고(전환 카메라와 다투지 않게), 공중이면 땅으로 내린다.</summary>
+    private void PrepareForPageTransition()
+    {
+        // 탑다운이 켜진 채 전환 카메라가 제어를 잡으면 복귀 뒤 탑다운 상태가 꼬인다. 휘청(0.5초) 안에 끝나게 짧게.
+        GameCameraController.Instance?.DeactivateDragonTopDownView(0.3f);
+        if (_dragonBB == null || _dragonBB.BodyState != BodyState.Airborne) return;
+
+        _pageTransitionCts?.Cancel();
+        _pageTransitionCts?.Dispose();
+        _pageTransitionCts = System.Threading.CancellationTokenSource.CreateLinkedTokenSource(destroyCancellationToken);
+        DescendForPageTransitionAsync(_pageTransitionCts.Token).Forget();
+    }
+
+    /// <summary>「휘청 — 추락 직전」: 공중에서 전환이 걸리면 실시간 0.6초에 땅으로 내려앉힌다(연출 슬로모와 무관).</summary>
+    private async UniTaskVoid DescendForPageTransitionAsync(System.Threading.CancellationToken ct)
+    {
+        const float Seconds = 0.6f;
+        Vector3 from   = transform.position;
+        float   floorY = DragonPatternFloorUtils.GetFloorY(from, _runtime.SpawnPosition.y);
+        try
+        {
+            for (float t = 0f; t < Seconds; )
+            {
+                t += Time.unscaledDeltaTime;
+                Vector3 p = transform.position;
+                p.y = Mathf.Lerp(from.y, floorY, Mathf.Clamp01(t / Seconds));
+                transform.position = p;
+                await UniTask.Yield(PlayerLoopTiming.Update, ct);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+
+        if (_runtime == null || _runtime.IsDead || _dragonBB == null) return;
+        _dragonBB.BodyState = BodyState.Grounded;
+        DragonPatternFloorUtils.SnapToFloorAndRestoreAgent(_ctx);
+        if (_ctx.Agent != null && _ctx.Agent.isOnNavMesh) _ctx.Agent.isStopped = true;   // 전환 상태 Exit가 다시 푼다
+    }
+
+    private void DestroyStageHazard()
+    {
+        if (_stageHazard != null) _stageHazard.Dismiss();   // 물러난 뒤 스스로 지운다(10-12 디졸브 원칙)
+        _stageHazard = null;
+    }
+
+    private void TickHudInvulnerable()
+    {
+        bool inv = HudInvulnerable;
+        if (inv == _lastHudInvulnerable) return;
+        _lastHudInvulnerable = inv;
+        HudInvulnerableChanged?.Invoke(inv);
+    }
+
+    private void HandlePageRefill(int page, float seconds) => HudPageRefill?.Invoke(page, seconds);
+    private void HandlePageMarkersChanged()                => HudPageMarkersChanged?.Invoke();
+
+    // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
     // IBossEntrance
     // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+    /// <summary>
+    /// BossSpawner가 SetActive 직전에 호출 — 비활성 상태에서 착지 지점을 저장하고 연출 시작 고공 위치로 이동한다.
+    /// 활성화(SetActive=true) 시점에 이미 바닥 배치 위치가 아닌 고공에 위치하게 되어 배치 모습이 렌더링되지 않는다.
+    /// </summary>
+    public void PrePositionForEntrance()
+    {
+        _preEntranceSpawnPos    = transform.position;
+        _hasPreEntranceSpawnPos = true;
+        transform.position += new Vector3(_entranceFlyInOffset.x, _entranceDescendHeight, _entranceFlyInOffset.y);
+        Vector3 flightDir = new Vector3(-_entranceFlyInOffset.x, 0f, -_entranceFlyInOffset.y);
+        if (flightDir.sqrMagnitude > 0.01f)
+            transform.rotation = Quaternion.LookRotation(flightDir.normalized, Vector3.up);
+    }
 
     /// <summary>DragonDormantState가 플레이어를 감지했을 때 발행 — BossRoomController가 카메라 팬을 시작한다.</summary>
     public override bool HasEntranceAnimation => true;
@@ -838,6 +1367,7 @@ public class DragonBossMonster : MonsterBase, IBoss, IBossEntrance
     internal void FireCombatReady()
     {
         _runner?.EnsureMinBreakCooldown(3f);
+        StartMeteorPassiveRunner();
         OnCombatReady?.Invoke();
         RaiseBossCombatReady();
     }

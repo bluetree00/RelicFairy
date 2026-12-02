@@ -12,9 +12,12 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 0e93a3c4cb26d4242aec3c77bdc1c529, type: 3}
   m_Name: WeaponForgeSkin
   m_EditorClassIdentifier:
-  panelFrame: {fileID: 21300000, guid: d2667cd285bfe87439bcae3bea2b4186, type: 3}
-  panelFrameAlt: {fileID: 21300000, guid: 80e53327bf4f8b24398f3f7212e6b337, type: 3}
-  cardFill: {fileID: 21300000, guid: 0a49f67975aa4e24cbd97f5bb1802a3f, type: 3}
-  meleeFrame: {fileID: 21300000, guid: 218e7cd09dd75b34dabcaeb33d78fabe, type: 3}
-  rangedFrame: {fileID: 21300000, guid: c004febe63669e9428f7867f1cb764b7, type: 3}
-  iconHolder: {fileID: 21300000, guid: 0746933a3a1b08340823eeef78824dab, type: 3}
+  panelBackground: {fileID: 21300000, guid: b72a159baf5de05499982b4475c9b737, type: 3}
+  divider: {fileID: 21300000, guid: 0cebd0b89f8f27b4d9016db00e85d632, type: 3}
+  holderFill: {fileID: 21300000, guid: 6f3060bf47febe647b6ff3d08c257606, type: 3}
+  holderFrame: {fileID: 21300000, guid: e193410630ecdb64cb9d2668f77340b0, type: 3}
+  holderOutline: {fileID: 21300000, guid: cc277355b6a74f14986102ff3f5a972a, type: 3}
+  arrowLeft: {fileID: 21300000, guid: cf6a6d1f8e6cbe24ba922a876e7f9ad8, type: 3}
+  arrowRight: {fileID: 21300000, guid: c96008797f05f294bab36f41d5b9f930, type: 3}
+  equipButton: {fileID: 21300000, guid: 2d903220996245b40abc427c9155e903, type: 3}
+  equipGlyph: {fileID: 21300000, guid: 2467d51592f099e4da4d883badee0ced, type: 3}

@@ -8,15 +8,22 @@ public sealed class DebugStageRunPanel : MonoBehaviour
     [Header("Optional")]
     [SerializeField] private GameRunBootstrapper bootstrapper;
 
+    // 치트(F5 방 스킵 / F7 아이템 스폰)와 테스트 버튼은 에디터·개발빌드 전용이다.
+    // 릴리스 빌드에서는 통째로 컴파일되지 않아 무동작 — 씬의 GameObject는 그대로 두고 코드만 막는다.
+    // (자동 런 시작 경로 Start()/StartRun()은 출하 씬 진입 흐름이 의존할 수 있어 가드 밖에 남긴다.)
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
     [Header("Debug Keys")]
     [SerializeField] private KeyCode clearRoomKey = KeyCode.F5;
     [SerializeField] private KeyCode spawnItemKey = KeyCode.F7;
+#endif
     private bool _started;
 
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
     [Header("테스트 버튼 (재련소/정제소 즉시 오픈)")]
     [Tooltip("개발 편의용 좌상단 버튼. 두 방 모두 실제 진입 경로가 생겨 평시엔 꺼 둔다 — 필요할 때만 켤 것.")]
     [SerializeField] private bool showTestButtons = false;
     private CrucibleRoomController _testCrucible;
+#endif
 
     private void Awake()
     {
@@ -41,18 +48,19 @@ public sealed class DebugStageRunPanel : MonoBehaviour
         StartRun().Forget();
     }
 
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
     private static readonly string[] DebugSpawnItems =
     {
-        "item_t1_dull_blade",          // 힘의 룬 — 전체 공격력 +4 (Always)
+        "item_t1_weight",              // 충격의 룬 — 전체 공격력 +6 (Always)
         "item_t1_swift_charm",         // 쾌속의 룬 — 이동속도 +0.11 (Always)
-        "item_t1_old_deck",            // 방벽의 룬 — 방어력 +5 (Always)
-        "item_t1_crisis_blade",        // 위기의 룬 — 공격력 +18% (HPBelow50)
-        "item_t1_preempt_blade",       // 선제의 룬 — 이동속도 +25% (AfterRoomEnter)
-        "item_t1_threat_armor",        // 위협의 룬 — 방어력 +15% (EnemiesNearby)
-        "item_t1_calm_blade",          // 냉정의 룬 — 치명타 확률 +6% (NoHit)
-        "item_t2_first_strike",        // 선공의 룬 — 첫 타격 +40% (FirstAttackInRoom)
-        "item_t2_forged_hammer",       // 망치의 룬 — 전체 공격력 +10 (Always)
-        "item_t2_travel_bag",          // 여정의 룬 — 최대 체력 +50 (Always)
+        "item_t1_dull_shield",         // 넘치는 수호의 룬 — 방어력 +8 (Always)
+        "item_t2_crisis_sword",        // 결사의 룬 — 공격력 +25% · 치명 +8% (HPBelow40)
+        "item_t2_skill_burst",         // 폭발의 룬 — 모든 피해 +20% (AfterSkill)
+        "item_t2_crowd_rage",          // 광역분노의 룬 — 공격력 +20% (EnemiesNearby)
+        "item_t2_calm_crit",           // 치명의 룬 — 치명타 확률 +12% (NoHit)
+        "item_t2_hit_rage",            // 역경의 룬 — 공격력 +22% (AfterHit)
+        "item_t2_heavy_weight",        // 중력의 룬 — 공격력 +14 (Always)
+        "item_t2_giant_pack",          // 거대함의 룬 — 최대 HP +60 (Always)
     };
     private int _spawnIndex;
     private readonly System.Collections.Generic.HashSet<string> _spawnedIds = new();
@@ -150,6 +158,7 @@ public sealed class DebugStageRunPanel : MonoBehaviour
             }
         };
     }
+#endif
 
     private async UniTaskVoid StartRun()
     {
@@ -171,6 +180,7 @@ public sealed class DebugStageRunPanel : MonoBehaviour
 
     // ── 디버그 키 가이드 UI ────────────────────────────────
 
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
     [SerializeField, Tooltip("레거시 디버그 키 힌트 오버레이 표시(기본 off — F5/F6/F7 키 자체는 유지)")]
     private bool showGuiHints = false;
 
@@ -216,7 +226,47 @@ public sealed class DebugStageRunPanel : MonoBehaviour
             OpenCrucibleTestAsync().Forget();
         if (GUI.Button(new Rect(bx, by + bh + 6f, bw, bh), "정제소 테스트"))
             OpenRefineryTestAsync().Forget();
+        if (GUI.Button(new Rect(bx, by + (bh + 6f) * 2f, bw, bh), "보상팝업(정예)"))
+            OpenRewardTestAsync(RoomPlanKind.Elite).Forget();
+        if (GUI.Button(new Rect(bx, by + (bh + 6f) * 3f, bw, bh), "보상팝업(일반)"))
+            OpenRewardTestAsync(RoomPlanKind.Normal).Forget();
         GUI.color = prev;
+    }
+
+    /// <summary>[임시 검증용] 방 종류 규칙으로 후보를 굴려 룬 선택 팝업을 바로 연다.</summary>
+    private async UniTaskVoid OpenRewardTestAsync(RoomPlanKind kind)
+    {
+        var run = GetCurrentRun();
+        if (run == null || !run.IsRunning) { Debug.LogWarning("[DebugTest] 런 없음"); return; }
+
+        run.SetCurrentRoomKind(kind);
+        var rule = RoomRewardTable.For(kind);
+
+        var list = new System.Collections.Generic.List<(RuntimeItemData data, ItemSO so)>();
+        var seen = new System.Collections.Generic.HashSet<string>();
+        for (int attempt = 0; attempt < rule.ChoiceCount * 8 && list.Count < rule.ChoiceCount; attempt++)
+        {
+            var rarity = RoomRewardTable.RollRarity(rule.Weights);
+            if (rule.RarityFloor.HasValue && rarity < rule.RarityFloor.Value) rarity = rule.RarityFloor.Value;
+            var pool = ItemSORegistry.GetByRarity(rarity);
+            while ((pool == null || pool.Count == 0) && rarity > ItemRarity.Common)
+            {
+                rarity--;
+                pool = ItemSORegistry.GetByRarity(rarity);
+            }
+            if (pool == null || pool.Count == 0) break;
+            var so = pool[UnityEngine.Random.Range(0, pool.Count)];
+            if (!seen.Add(so.itemId)) continue;
+            var d = RuntimeItemData.FromSO(so);
+            if (d != null) list.Add((d, so));
+        }
+
+        Debug.Log($"[DebugTest] 보상팝업 {kind} — 후보 {list.Count} / 등급 " +
+                  string.Join(",", list.ConvertAll(c => c.data.rarity.ToString())));
+
+        var popup = await Managers.UI.ShowPopupUIAndGetAsync<UI_RuneSelectPopup>();
+        if (popup == null) { Debug.LogWarning("[DebugTest] UI_RuneSelectPopup 로드 실패"); return; }
+        popup.Setup(list, run.ItemInventory);
     }
 
     /// <summary>테스트용 재련소 오픈 — NPC 없이 임시 컨트롤러를 만들어 UI만 직접 띄운다(컨트롤러 캐시·재사용).</summary>
@@ -260,6 +310,7 @@ public sealed class DebugStageRunPanel : MonoBehaviour
         var panel = await Managers.UI.ShowPopupUIAndGetAsync<UI_RefineryPanel>();
         if (panel == null) Debug.LogWarning("[DebugTest] UI_RefineryPanel 로드 실패");
     }
+#endif
 
     /// <summary>
     /// GameRunBootstrapper 또는 AppBootstrapper.CurrentRun에서 세션을 가져옵니다.

@@ -1,5 +1,36 @@
 %YAML 1.1
 %TAG !u! tag:unity3d.com,2011:
+--- !u!1 &1280743698974340677
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 487665933803685195}
+  m_Layer: 0
+  m_Name: WeaponMountLeft
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &487665933803685195
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1280743698974340677}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0.000000007590404, y: 0.9848078, z: -0.1736482, w: -0.000000043047315}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 4130405021627115033}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &2241106678724358236
 GameObject:
   m_ObjectHideFlags: 0
@@ -46,6 +77,8 @@ GameObject:
   - component: {fileID: 1338888466502873317}
   - component: {fileID: 7912345678901234567}
   - component: {fileID: 1627041588284324856}
+  - component: {fileID: 6587070314926738816}
+  - component: {fileID: 1402824059423445420}
   m_Layer: 0
   m_Name: PlayerCharacter
   m_TagString: Player
@@ -117,7 +150,7 @@ Rigidbody:
   m_IsKinematic: 0
   m_Interpolate: 0
   m_Constraints: 80
-  m_CollisionDetection: 1
+  m_CollisionDetection: 3
 --- !u!136 &3421531397081364913
 CapsuleCollider:
   m_ObjectHideFlags: 0
@@ -140,7 +173,7 @@ CapsuleCollider:
   m_Radius: 0.26838902
   m_Height: 1.1494575
   m_Direction: 1
-  m_Center: {x: -0.0050507486, y: 0.57640946, z: 0.0141810775}
+  m_Center: {x: -0.0050507486, y: 0.9445689, z: 0.0141810775}
 --- !u!114 &1338888466502873317
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -173,7 +206,8 @@ MonoBehaviour:
   groundCheckCenterY: 0.3
   respawnOffsetY: 0.5
   fallDamageRatio: 0.1
-  invincibleSeconds: 1
+  invincibleSeconds: 1.5
+  groundProbeHeight: 60
 --- !u!114 &1627041588284324856
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -187,20 +221,53 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   rb: {fileID: 0}
-  playerTransform: {fileID: 0}
   _hitBloodVfxPrefab: {fileID: 0}
   _hitBloodVfxScale: 1
   _hitBloodVfxHeightOffset: 1
-  _globalAttackAnimSpeedScale: 1.25
+  _globalAttackAnimSpeedScale: 1
   characterData: {fileID: 11400000, guid: da974d0847d259d45a495f76043c83af, type: 2}
   relicClass: {fileID: 0}
   debugInvincible: 0
   cinemachineCamera: {fileID: 0}
-  EventReceiver: {fileID: 0}
+  _freezeLoopSfx: {fileID: 8300000, guid: 03edcd1bf1c003641b6a22d10c411ee6, type: 3}
   locoStateDebug: 0
   actStateDebug: 0
-  handTransform: {fileID: 0}
-  handTransformLeft: {fileID: 0}
+--- !u!114 &6587070314926738816
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3926761019246361657}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9c6c2bba392fdfd4c844ab5a3fd9af8f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PlayerFootIK
+  enableIK: 1
+  groundLayer:
+    serializedVersion: 2
+    m_Bits: 0
+  footOffset: 0.02
+  maxPelvisDrop: 0.35
+  maxFootReach: 0.5
+  footPlantRange: 0.12
+  footSwingSpeed: 1.2
+  positionLerpSpeed: 15
+  weightLerpSpeed: 14
+  pelvisLerpSpeed: 12
+--- !u!114 &1402824059423445420
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3926761019246361657}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b1b6b6b6657e33d4bb21e206a0039d4d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PlayerCostume
 --- !u!1001 &1697851272020990271
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -269,12 +336,22 @@ PrefabInstance:
       propertyPath: 'm_Materials.Array.data[0]'
       value: 
       objectReference: {fileID: 2100000, guid: e88d6535d62d53a4988430913fd5e58d, type: 2}
+    - target: {fileID: -7183793997163976449, guid: b5f2179a52b86c14589ef598cfa7ffa5,
+        type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: -5536780222139571171, guid: b5f2179a52b86c14589ef598cfa7ffa5,
         type: 3}
       propertyPath: 'm_Materials.Array.data[0]'
       value: 
       objectReference: {fileID: 2100000, guid: e88d6535d62d53a4988430913fd5e58d, type: 2}
     - target: {fileID: -3982814334460317276, guid: b5f2179a52b86c14589ef598cfa7ffa5,
+        type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -706951193946901214, guid: b5f2179a52b86c14589ef598cfa7ffa5,
         type: 3}
       propertyPath: m_IsActive
       value: 0
@@ -299,6 +376,11 @@ PrefabInstance:
       propertyPath: m_Name
       value: CombatGirls_Sword_Shield
       objectReference: {fileID: 0}
+    - target: {fileID: 1807535675454030672, guid: b5f2179a52b86c14589ef598cfa7ffa5,
+        type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 3193188195148567180, guid: b5f2179a52b86c14589ef598cfa7ffa5,
         type: 3}
       propertyPath: 'm_Materials.Array.data[0]'
@@ -307,9 +389,19 @@ PrefabInstance:
     - target: {fileID: 3602869660553272248, guid: b5f2179a52b86c14589ef598cfa7ffa5,
         type: 3}
       propertyPath: m_IsActive
-      value: 0
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 4097260818889917354, guid: b5f2179a52b86c14589ef598cfa7ffa5,
+        type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6121451658225040233, guid: b5f2179a52b86c14589ef598cfa7ffa5,
+        type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6197773389201178136, guid: b5f2179a52b86c14589ef598cfa7ffa5,
         type: 3}
       propertyPath: m_IsActive
       value: 0
@@ -317,7 +409,7 @@ PrefabInstance:
     - target: {fileID: 6345425753346773307, guid: b5f2179a52b86c14589ef598cfa7ffa5,
         type: 3}
       propertyPath: m_IsActive
-      value: 0
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 6565399204737833716, guid: b5f2179a52b86c14589ef598cfa7ffa5,
         type: 3}
@@ -336,6 +428,10 @@ PrefabInstance:
     - {fileID: 8453127767987955806, guid: b5f2179a52b86c14589ef598cfa7ffa5, type: 3}
     - {fileID: -2391214066831052713, guid: b5f2179a52b86c14589ef598cfa7ffa5, type: 3}
     m_AddedGameObjects:
+    - targetCorrespondingSourceObject: {fileID: -5846270692196909274, guid: b5f2179a52b86c14589ef598cfa7ffa5,
+        type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 487665933803685195}
     - targetCorrespondingSourceObject: {fileID: -2349476437193732044, guid: b5f2179a52b86c14589ef598cfa7ffa5,
         type: 3}
       insertIndex: -1
@@ -374,7 +470,14 @@ MonoBehaviour:
   stiffness: 0.2
   damping: 0.4
   gravity: 0.3
+  maxBendAngle: 60
   maxDeltaTime: 0.03
+--- !u!4 &4130405021627115033 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: -5846270692196909274, guid: b5f2179a52b86c14589ef598cfa7ffa5,
+    type: 3}
+  m_PrefabInstance: {fileID: 1697851272020990271}
+  m_PrefabAsset: {fileID: 0}
 --- !u!4 &5254294612690553099 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: -2349476437193732044, guid: b5f2179a52b86c14589ef598cfa7ffa5,

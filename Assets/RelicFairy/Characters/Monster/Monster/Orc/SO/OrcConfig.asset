@@ -17,10 +17,11 @@ MonoBehaviour:
   playerLayer:
     serializedVersion: 2
     m_Bits: 64
+  visualHeightMeters: 1.73
   stat:
-    maxHp: 10
+    maxHp: 60
     defense: 3
-    attackPower: 18
+    attackPower: 54
     moveSpeed: 2.5
     attackRange: 1
     attackRadius: 1
@@ -71,6 +72,15 @@ MonoBehaviour:
     earth:
       resistance: 1
       overrideState: {fileID: 0}
+  death:
+    despawnDelay: 0.5
+    dissolveDuration: 0.35
+    deathVfxKey: MonsterDeathBurst
+    deathVfxScale: 1.53
+    deathVfxHeight: 0.86
+    deathVfxUnscaled: 1
+    killHitStopScale: 0.04
+    killHitStopDuration: 0.09
   specialStates: []
   stateOverrides:
   - {fileID: 11400000, guid: fdcbef52fa7a4d3ca16f8794d754e27e, type: 2}

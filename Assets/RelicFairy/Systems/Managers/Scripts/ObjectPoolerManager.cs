@@ -41,6 +41,7 @@ public class ObjectPoolerManager
     private class PooledObjectInfo : MonoBehaviour
     {
         public string key;
+        public bool   inPool;   // 큐에 들어 있다 — 두 번 반환 막기(10-29 풀 점검 3)
     }
 
     // =========================
@@ -52,6 +53,7 @@ public class ObjectPoolerManager
     private readonly Dictionary<PoolType, Transform> _categoryRoots = new();
 
     private Transform _root;
+    private Transform _inactiveStage;   // 새 인스턴스가 태어나는 비활성 대기소
 
     // =========================
     // Constructor
@@ -79,6 +81,11 @@ public class ObjectPoolerManager
             go.transform.SetParent(_root);
             _categoryRoots[type] = go.transform;
         }
+
+        var stage = new GameObject("~InactiveStage");
+        stage.SetActive(false);
+        stage.transform.SetParent(_root);
+        _inactiveStage = stage.transform;
     }
 
     // =========================
@@ -141,10 +148,14 @@ public class ObjectPoolerManager
     {
         if (obj == null) return;
 
+        // 10-29 풀 점검 3 — 이미 풀에 든 것을 또 돌려받으면(DespawnAfter 타이머와 다른 회수가 겹칠 때) 큐에 두 번 들어가
+        // 다음 두 스폰이 같은 오브젝트를 받았다(이펙트가 순간이동하거나 일찍 사라짐). 두 번째 반환은 무시한다.
+        bool pooled = obj.TryGetComponent(out PooledObjectInfo info);
+        if (pooled && info.inPool) return;
+
         obj.GetComponent<IPooledObject>()?.OnDespawn();
 
-        if (!obj.TryGetComponent(out PooledObjectInfo info) ||
-            !_pools.TryGetValue(info.key, out var queue))
+        if (!pooled || !_pools.TryGetValue(info.key, out var queue))
         {
             // 비풀 경로: AddressableManager.InstantiateAsync로 만든 추적 인스턴스(예: 보스)면
             // ReleaseInstance로 핸들까지 정식 해제(+GO 파괴)해 장부 누수를 막고, 아니면 일반 Destroy.
@@ -157,6 +168,7 @@ public class ObjectPoolerManager
 
         obj.SetActive(false);
         obj.transform.SetParent(_categoryRoots[_configs[info.key].poolType], false);
+        info.inPool = true;
         queue.Enqueue(obj);
     }
 
@@ -265,6 +277,7 @@ public class ObjectPoolerManager
             }
             instance = queue.Dequeue(); // 파괴된 오브젝트면 null → 다시 루프
         }
+        if (instance.TryGetComponent(out PooledObjectInfo pooledInfo)) pooledInfo.inPool = false;
 
         instance.transform.SetPositionAndRotation(position, rotation);
         instance.SetActive(true);
@@ -279,7 +292,10 @@ public class ObjectPoolerManager
 
     private GameObject CreateInstance(PoolConfig config)
     {
-        var obj = UnityEngine.Object.Instantiate(config.prefab);
+        // 비활성 대기소 아래에 만든다. 활성 프리팹을 그냥 Instantiate하면 그 자리(원점)에서 Awake·OnEnable이 돌아
+        // 몬스터 NavMeshAgent가 NavMesh 없는 원점에서 켜지며 「Failed to create agent」 경고가 났다(09-24 실측 25건).
+        // 첫 SetActive(true)는 SpawnInternal이 스폰 위치로 옮긴 뒤라 그때 제자리에서 초기화된다.
+        var obj = UnityEngine.Object.Instantiate(config.prefab, _inactiveStage, false);
         obj.name = config.key;
         obj.SetActive(false);
 
@@ -300,6 +316,7 @@ public class ObjectPoolerManager
 
         obj.SetActive(false);
         obj.transform.SetParent(_categoryRoots[_configs[info.key].poolType], false);
+        info.inPool = true;
         _pools[info.key].Enqueue(obj);
     }
 

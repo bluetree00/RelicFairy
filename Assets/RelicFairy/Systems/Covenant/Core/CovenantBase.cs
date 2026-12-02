@@ -35,39 +35,11 @@ public abstract class CovenantBase
     public virtual UnityEngine.Sprite Icon    => null;
 
     protected CovenantContext Ctx  { get; private set; }
-    public    CovenantDataSO  Data { get; private set; }
 
     // ── 생명주기 ────────────────────────────────────────
     public virtual void Initialize(CovenantContext ctx)
     {
-        Ctx  = ctx ?? throw new ArgumentNullException(nameof(ctx));
-        Data = ctx.DataTable?.Get(CovenantId);
-    }
-
-    /// <summary>
-    /// 스테이지별 float 수치 반환.
-    /// 우선순위: 서버(CovenantDataManager) → SO(CovenantDataSO) → fallback.
-    /// </summary>
-    protected float V(int index, float fallback = 0f)
-    {
-        var serverMgr = Managers.CovenantData;
-        if (serverMgr != null && serverMgr.IsInitialized && serverMgr.HasData(CovenantId))
-            return serverMgr.Get(CovenantId, Stage, index, fallback);
-
-        return Data != null ? Data.Get(Stage, index, fallback) : fallback;
-    }
-
-    /// <summary>
-    /// 스테이지별 int 수치 반환.
-    /// 우선순위: 서버(CovenantDataManager) → SO(CovenantDataSO) → fallback.
-    /// </summary>
-    protected int VI(int index, int fallback = 0)
-    {
-        var serverMgr = Managers.CovenantData;
-        if (serverMgr != null && serverMgr.IsInitialized && serverMgr.HasData(CovenantId))
-            return serverMgr.GetInt(CovenantId, Stage, index, fallback);
-
-        return Data != null ? Data.GetInt(Stage, index, fallback) : fallback;
+        Ctx = ctx ?? throw new ArgumentNullException(nameof(ctx));
     }
 
     public virtual void Dispose() { }
@@ -131,36 +103,29 @@ public abstract class CovenantBase
     /// 반경 내 적에게 플레이어 공격력 기반 피해(multiplier=V(idx) 배수). 플레이어 자신 제외. 반환=피격 수.
     /// (OnSkillEffects의 AOE 패턴을 공통화 — instigator=player라 IsPlayerInstigator/서약 OnKill과 정합)
     /// </summary>
+    private static readonly List<GameObject> s_aoeBuf = new(32);
+
     protected int DealAoe(Vector3 center, float radius, float multiplier, float knockback = 0.3f)
     {
         if (Ctx?.Player == null || Ctx.Stats == null) return 0;
 
-        // [가이드라인 비주얼] 서약 광역 발동 표시(통지만)
-        GuidelineVisual.AoeBurst(center, radius, GuidelineVisual.ToastKind.Covenant);
-        GuidelineVisual.Toast(center + Vector3.up * 1.6f, DisplayName, GuidelineVisual.ToastKind.Covenant);
-
         var weaponData = Ctx.Player.WeaponManager?.CurrentWeaponData;
         var kind = weaponData != null ? weaponData.weaponType.GetAttackStatKind() : AttackStatKind.Melee;
-        float dmg = DamageFormula.Calculate(multiplier, Ctx.Stats.GetEffectiveAttack(kind));
+        // 10-22 공격력 × 배율 — DamageFormula.Calculate는 「기본 + 공격」(더하기)라 카드 · 줄이 약속한 「광역 피해 ×2.6」이 공격력 + 2.6(≈ 1배)으로 들어갔다
+        float dmg = multiplier * Ctx.Stats.GetEffectiveAttack(kind);
 
-        int hits = 0;
-        var cols = Physics.OverlapSphere(center, radius);
-        foreach (var col in cols)
-        {
-            if (col.gameObject == Ctx.Player.gameObject) continue;
-            if (col.TryGetComponent<IDamageable>(out var d))
-            {
+        // 몬스터 판정 질의 — 예전엔 레이어 없는 OverlapSphere로 콜라이더마다 TakeDamage를 불러, 판정이 자식 콜라이더에 있는 몬스터는 못 잡고
+        // 콜라이더가 여럿인 몬스터는 여러 번 맞았다(10-18 이펙트 점검). 대상당 1번.
+        int hits = CombatQuery.GetNearbyDamageables(center, radius, Ctx.Player.gameObject, 32, s_aoeBuf);
+        for (int i = 0; i < hits; i++)
+            if (s_aoeBuf[i] != null && s_aoeBuf[i].TryGetComponent<IDamageable>(out var d))
                 d.TakeDamage(dmg, Ctx.Player.gameObject, knockback);
-                hits++;
-            }
-        }
         return hits;
     }
 
     /// <summary>일회성 VFX(ObjectPooler Effect 풀, Addressable 키). 자산 없으면 무동작.</summary>
     protected static void Vfx(string key, Vector3 pos, float scale = 1f)
     {
-        GuidelineVisual.Toast(pos + Vector3.up * 1.2f, key, GuidelineVisual.ToastKind.Covenant);   // [가이드라인 비주얼]
         ItemEffectVfxHelper.SpawnOneShotAt(key, pos, scale);
     }
 
@@ -177,7 +142,6 @@ public abstract class CovenantBase
 
     private static async UniTaskVoid SpawnTimedActorAsync(string key, Vector3 pos, float duration, Action onExpire)
     {
-        GuidelineVisual.Toast(pos + Vector3.up * 1.4f, key, GuidelineVisual.ToastKind.Covenant);   // [가이드라인 비주얼]
         if (string.IsNullOrEmpty(key) || Managers.ObjectPooler == null) return;
 
         var go = await Managers.ObjectPooler.SpawnAsync(

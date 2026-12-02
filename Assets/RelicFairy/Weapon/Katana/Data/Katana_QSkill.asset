@@ -13,8 +13,25 @@ MonoBehaviour:
   m_Name: Katana_QSkill
   m_EditorClassIdentifier: Assembly-CSharp::SkillSO
   skillName: "\uD658\uC601\uBCA0\uAE30"
-  description: "\uC81C\uC790\uB9AC\uC5D0\uC11C \uC804\uBC29 \uBC94\uC704\uC758 \uC801\uC744
-    \uB2E4\uC218 \uD0C0\uACA9\uD558\uB294 \uC5F0\uC18D \uACF5\uACA9\uC785\uB2C8\uB2E4."
-  icon: {fileID: 21300000, guid: 5932011b449ac234197ea8c6600fb8fe, type: 3}
+  description: "\uB0AE\uAC8C \uC6C5\uD06C\uB838\uB2E4 \uD55C \uBC88\uC5D0 \uBF51\uC544 \uBCA4\uB2E4(\uC55E 4.5m \u00B7 \uACF5\uACA9\uB825\uC758 600%). \uCE7C\uC744 \uD138\uBA74 \uB9DE\uC740 \uC801\uC774 X\uC790\uB85C \uAC08\uB77C\uC9C4\uB2E4(\uACF5\uACA9\uB825\uC758 410%)."
+  icon: {fileID: 21300000, guid: eb5c4da9e6b89794caa3be2683b8665b, type: 3}
+  iconTier2: {fileID: 21300000, guid: d2b65b7fd1c91e548bf72e7407747e5a, type: 3}
+  iconTier3: {fileID: 21300000, guid: fae76247a6a80ed4a8433b753461e38d, type: 3}
+  _tier2Change: "\uAC01\uC778 \uD0DD1(\uCD94\uACA9\xB7\uC751\uCD95)"
+  _tier3Change: "\uAC08\uB77C\uC9D0\uC774 \uBC18\uACBD 3m\uB85C \uD130\uC9D0(\uACF5\uACA9\uB825\uC758 250%)"
+  _engravings:
+  - id: phantom_pursuit
+    tier: 2
+    displayName: "\uC794\uC0C1 \uCD94\uACA9"
+    description: "\uB9DE\uC740 \uC801\uC774 X\uC790\uB85C \uAC08\uB77C\uC9C4 \uB4A4, 8m \uC548 \uAC00\uAE4C\uC6B4 \uC801\uBD80\uD130 \uCC28\uB840\uB85C 3\uBC88 \uB354 \uC62E\uACA8 \uBCA4\uB2E4(\uBC88\uB9C8\uB2E4 \uACF5\uACA9\uB825\uC758 100%)."
+    bestFor: "\uC801\uC774 \uC5EC\uB7FF \uD769\uC5B4\uC84C\uC744 \uB54C"
+    illustration: 1
+  - id: phantom_condense
+    tier: 2
+    displayName: "\uC751\uCD95"
+    description: "\uB9DE\uC740 \uC801\uC774 X\uC790\uB85C \uAC08\uB77C\uC9C4 \uB4A4, \uADF8\uC911 \uCCB4\uB825\uC774 \uAC00\uC7A5 \uB9CE\uC740 \uC801\uC5D0\uAC8C \uD070 X\uC790\uB97C \uD55C \uBC88 \uB354 \uBCA4\uB2E4(\uACF5\uACA9\uB825\uC758 360% \u00B7 \uB458\uB808 2.4m\uAE4C\uC9C0)."
+    bestFor: "\uB2E8\uB2E8\uD55C \uC801 \uD558\uB098\uB97C \uC7A1\uC744 \uB54C"
+    illustration: 2
   cooldown: 9
+  damageIsAtkPercent: 1
   behavior: {fileID: 11400000, guid: 18e152d2bf0e4c458a4025f70eee98ee, type: 2}

@@ -1,0 +1,42 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3aee77abe487289489179e558ad3c098, type: 3}
+  m_Name: DK_KL1_CrossFlip
+  m_EditorClassIdentifier: Assembly-CSharp::RelicFairy.Monster.DKCrossFlipPatternSO
+  _vfxPrefab: {fileID: 0}
+  _vfxScale: 1
+  _vfxOffset: {x: 0, y: 0, z: 0}
+  _vfxFollowTransform: 0
+  weight: 1
+  effectPrefab: {fileID: 0}
+  playerStatusEffect: {fileID: 0}
+  patternTag: kl1_crossflip
+  breakOverride: -1
+  followUp: {fileID: 11400000, guid: cda42cacb783374489c06752c7e29323, type: 2}
+  followUpLateOnly: 1
+  whiteTilePrefab: {fileID: 1700000001, guid: 36c704cc48b1a834ba1cff41dbe566e4, type: 3}
+  blackTilePrefab: {fileID: 1800000001, guid: 85eb3de68405a0b4f989b56efc491cda, type: 3}
+  edgePrefab: {fileID: 2020822494038853150, guid: e9d86af1f0802464394b7405ba5e804e,
+    type: 3}
+  blockCells: 2
+  flipInterval: 0.6
+  flipCount: 3
+  strikeDelay: 0.9
+  swingLead: 0.35
+  recoveryTime: 0.5
+  impactVfxPrefab: {fileID: 1644958980890870, guid: d0ebac18aae7a7349a6feb3ac42cbccd,
+    type: 3}
+  impactVfxRadius: 6
+  flipSfx: {fileID: 8300000, guid: 843f88f7315a7b34384ff4b7fb882ad8, type: 3}
+  bigSlashSfx: {fileID: 8300000, guid: a5b4676a78851ad408e98b3c68202f75, type: 3}
+  damageMultiplier: 1.2
+  knockbackMultiplier: 1

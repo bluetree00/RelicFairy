@@ -225,7 +225,7 @@ public static class UltimateCinematicService
         UnityEngine.Object.DontDestroyOnLoad(go);
         _canvas = go.AddComponent<Canvas>();
         _canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-        _canvas.sortingOrder = 5000;
+        _canvas.sortingOrder = UISortingOrder.Cinematic;
         var scaler = go.AddComponent<CanvasScaler>();
         scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
         scaler.referenceResolution = new Vector2(1920f, 1080f);
@@ -327,7 +327,7 @@ public static class UltimateCinematicService
             _skillNameText.gameObject.SetActive(hasName);
             if (hasName)
             {
-                _skillNameText.text = cfg.skillName;
+                _skillNameText.text = Loc.T(cfg.skillName);
                 _skillNameText.fontSize = cfg.skillNameFontSize;
                 var c = cfg.skillNameColor;
                 _skillNameText.color = new Color(c.r, c.g, c.b, 0f);

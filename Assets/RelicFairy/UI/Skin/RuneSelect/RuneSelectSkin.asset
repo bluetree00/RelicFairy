@@ -11,9 +11,11 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 4e50bd5899d45ce46a6fb8136a1794e2, type: 3}
   m_Name: RuneSelectSkin
-  m_EditorClassIdentifier:
+  m_EditorClassIdentifier: 
   background: {fileID: 21300000, guid: 13d04837f1ca4954dacbfb6aac51bafc, type: 3}
   titleBar: {fileID: 21300000, guid: d6636f398ccad314896e215808e7582b, type: 3}
+  windowFrame: {fileID: 21300000, guid: 2b8caed9125943a47b797285b26569d5, type: 3}
+  windowInterior: {fileID: 21300000, guid: 117a44bfd94fe5f41989f4ca0c1217e1, type: 3}
   cardFrame: {fileID: 21300000, guid: 151d11539b14ef746b0ff0103fb387b6, type: 3}
   cardFill: {fileID: 21300000, guid: 213820e86d60e884787c6b15f61e29bc, type: 3}
   elementRibbon:
@@ -24,6 +26,7 @@ MonoBehaviour:
   - {fileID: 21300000, guid: 99d7a1123d83e804fbe3349fb06eac9d, type: 3}
   - {fileID: 21300000, guid: e6f5c4a43a873df4fb505fed878b915f, type: 3}
   runeTile: {fileID: 21300000, guid: 665d0bfd8cda6594a9e472eab761a636, type: 3}
+  showcaseBackdrop: {fileID: 21300000, guid: d38b8c06d0108d64a9632ae9e8b531db, type: 3}
   elementPiece:
   - {fileID: 21300000, guid: b8c13e4a03beaa74c96a7147562c4bcc, type: 3}
   - {fileID: 21300000, guid: 507a3f0d3c40412449f6219ca2e55a4b, type: 3}
@@ -36,3 +39,18 @@ MonoBehaviour:
   placeNo: {fileID: 21300000, guid: 928254b490531d742b95e927232a2e46, type: 3}
   confirmButton: {fileID: 21300000, guid: 11570f46a78809b46997b72009863858, type: 3}
   skipButton: {fileID: 21300000, guid: caed8cf7fefcdd0449a279e119705243, type: 3}
+  rarityCorner:
+  - {fileID: 21300000, guid: 93a0a8469e5867c48acb0dc2b879ef46, type: 3}
+  - {fileID: 21300000, guid: 32dc81d6f1fab1749aed5552e1837ecc, type: 3}
+  - {fileID: 21300000, guid: 27cdc0e2b0df3c341b0b42dbcbf5dee3, type: 3}
+  - {fileID: 21300000, guid: 9a1c8a82c88707444813259e2fdb78b9, type: 3}
+  rarityBar:
+  - {fileID: 21300000, guid: a8e40da4fed5973429d3ac34ae526dc3, type: 3}
+  - {fileID: 21300000, guid: 5cf7157b3b72d4d42bbe36980a0e6311, type: 3}
+  - {fileID: 21300000, guid: 1ed2f13478da29948b42d899f22955d1, type: 3}
+  - {fileID: 21300000, guid: d0ad440556eff034393ac665acf96287, type: 3}
+  rarityCardFrame:
+  - {fileID: 21300000, guid: bb7945e8aa1e5a849b36e1bc96cc6fed, type: 3}
+  - {fileID: 21300000, guid: 8c7acd95529bfea468fa89674fe64c3a, type: 3}
+  - {fileID: 21300000, guid: 8ca8ea73c28ffe04482834d812b0310f, type: 3}
+  - {fileID: 21300000, guid: 5230b819b7b35f447b5845cb47fafa30, type: 3}

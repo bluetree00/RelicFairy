@@ -1,182 +1,469 @@
-sequence_id,line_order,speaker,illustration_key,text
-StartRoom,0,Merlin,Illust_God_Default,"깨어났구나. …네 영혼은, 내가 붙들고 있었어."
-StartRoom,1,Merlin,Illust_God_Default,여긴 어디에도 없는 곳이야. 널 붙잡아 두려고… <b>내가 불러낸 자리</b>지.
-StartRoom,2,Merlin,Illust_God_Default,"그때 받으려던 무형검, 잃지 않았어. <b>다시 네 손에 쥐어줄게.</b>"
-StartRoom,3,Shadow,Illust_Shadow_Default,…또 하나. 이번엔 얼마나 버틸까.
-StartRoom,4,Merlin,Illust_God_Default,검 하나론 심연에 닿지 못해. 스러진 기사들의 의지… <b>유물</b>의 힘도 함께 쥐어야 해.
-StartRoom,5,Merlin,Illust_God_Default,준비가 되면… 네가 무릎 꿇었던 <b>그날의 자리로 돌아가렴.</b>
-StartRoom_R1,0,Shadow,Illust_Shadow_Default,...또 돌아왔군. 유물도 무기도 늘 같은 자리에서 널 기다려.
-StartRoom_R1,1,Merlin,Illust_God_Default,"채비를 갖추렴, 작은 빛. 문은 언제든 열려 있어."
-StartRoom_R2,0,Merlin,Illust_God_Default,"다시 깨어났구나. 유물도, 무기도 네 손길을 기다리고 있어."
-StartRoom_R2,1,Shadow,Illust_Shadow_Default,순환은 지치지 않아. ...너는 어떨지 모르겠지만.
-SwordAwaken,0,Merlin,Illust_God_Default,"원탁 앞에 무릎 꿇던 순간, 기억하니. 검이 어깨에 닿기도 전에… 너는 스러졌어."
-SwordAwaken,1,Merlin,Illust_God_Default,"그 검은 끝내 형(形)을 얻지 못했어. 어떤 검이 될지, 정해지지 않은 채로."
-SwordAwaken,2,Merlin,Illust_God_Default,그래서 아직… 무엇이든 될 수 있어. <b>무한의 가능성</b>만이 깃든 검이야.
-SwordAwaken,3,Merlin,Illust_God_Default,"이번 생에선, 그 형(形)을 네 손으로 직접 벼려 보렴."
-SwordAwaken,4,Merlin,Illust_God_Default,하지만 지금은 아직 빛일 뿐이야. 심연의 화로가… 비로소 그 형을 벼려줄 거야.
-BossRoom,0,Shadow,Illust_Shadow_Default,"이 기운… 오래됐어. 조심해, 영혼."
-BossRoom,1,Merlin,Illust_God_Default,두려워하지 마. 너는 신성한 빛을 품고 있어.
-RunClear,0,Merlin,Illust_God_Default,"해냈어. 잘했어, 나의 영혼."
-RunClear,1,Shadow,Illust_Shadow_Default,순환이 한 바퀴 돌았군. 하지만 심연은 끝이 없어.
-RunClear,2,Merlin,Illust_God_Default,"잠시 쉬어. 유물도, 영혼도 지쳐 있을 테니."
-RunClear_First,0,Merlin,Illust_God_Default,"네가... 정말로 끝까지 갔구나. 이런 날이 오리라 믿었지만, 이렇게 빨리는 아니었어."
-RunClear_First,1,Shadow,Illust_Shadow_Default,심연이 처음으로 제 바닥을 보였다. ...그건 축하할 일이 아니야.
-RunClear_First,2,Merlin,Illust_God_Default,무슨 뜻이지.
-RunClear_First,3,Shadow,Illust_Shadow_Default,"바닥을 본 자는 그 아래가 궁금해지는 법이거든. ...또 갈 거잖아, 너."
-RunClear_R1,0,Merlin,Illust_God_Default,돌아왔구나. 이번엔 제 발로. ...그게 얼마나 드문 일인지 아니?
-RunClear_R1,1,Shadow,Illust_Shadow_Default,심연은 네가 나간 걸 눈치채지 못했어. 그저 잠깐 조용해졌을 뿐이지.
-RunClear_R2,0,Shadow,Illust_Shadow_Default,또 살아 나왔군. ...슬슬 재미없어지는데.
-RunClear_R2,1,Merlin,Illust_God_Default,"재미로 하는 게 아니야. 하나씩, 되찾고 있는 거지."
-RunClear_R3,0,Merlin,Illust_God_Default,유물이 따뜻해. 네가 잘 써줬다는 뜻이야.
-RunClear_R3,1,Shadow,Illust_Shadow_Default,따뜻한 건 잠깐이야. 식으면 또 아래가 그리워질 테니.
-RunFail_First,0,Merlin,Illust_God_Default,...돌아왔구나. 처음이지? 많이 놀랐을 거야.
-RunFail_First,1,Merlin,Illust_God_Default,괜찮아. 영혼은 죽지 않아. 그저 유물을 떠나 내게 돌아온 것뿐이야.
-RunFail_First,2,Shadow,Illust_Shadow_Default,...벌써 한 번. 심연은 이제 막 네 이름을 외우기 시작했어.
-RunFail_R1,0,Shadow,Illust_Shadow_Default,"...또 돌아왔군, 작은 빛."
-RunFail_R1,1,Merlin,Illust_God_Default,다시 깃들면 돼. 유물은 아직 널 기다려.
-RunFail_R2,0,Merlin,Illust_God_Default,아파했겠구나. 하지만 넌 다시 여기 있어.
-RunFail_R2,1,Shadow,Illust_Shadow_Default,"순환은 그런 거야. 익숙해지든지, 부서지든지."
-RunFail_R3,0,Merlin,Illust_God_Default,숨을 골라. 심연은 어디 가지 않아.
-RunFail_R4,0,Shadow,Illust_Shadow_Default,몇 번째였더라. ...세는 걸 그만둔 지 오래야.
-RunFail_R4,1,Merlin,Illust_God_Default,숫자는 중요하지 않아. 네가 다시 일어선다는 것만 중요해.
-RunFail_R5,0,Merlin,Illust_God_Default,"돌아온 걸 환영해, 나의 영혼."
-RunFail_R6,0,Shadow,Illust_Shadow_Default,"그 상처, 유물에는 남지 않아. 하지만 너는... 기억하겠지."
-RunFail_R7,0,Merlin,Illust_God_Default,실패가 아니야. 그저 한 걸음 물러선 것뿐.
-RunFail_R7,1,Shadow,Illust_Shadow_Default,...위로가 참 한결같군.
-RunFail_R8,0,Shadow,Illust_Shadow_Default,또 너야. 심연도 슬슬 지겨워할 텐데.
-RunFail_R9,0,Merlin,Illust_God_Default,다시 채비를 갖추렴. 이번엔 조금 더 멀리 갈 수 있을 거야.
-RunFail_R10,0,Shadow,Illust_Shadow_Default,죽음은 문이야. 넌 그저 자꾸 되돌아오는 열쇠고.
-RunFail_R11,0,Merlin,Illust_God_Default,두렵니? ...두려워도 괜찮아. 두려움도 빛의 일부야.
-RunFail_R12,0,Shadow,Illust_Shadow_Default,유물은 흠집 하나 없어. ...참 편리한 몸이지.
-RunFail_R12,1,Merlin,Illust_God_Default,"그러니 다시 깃들어. 처음부터, 몇 번이고."
-RunFail_T10_R1,0,Shadow,Illust_Shadow_Default,열 번을 넘겼군. 이쯤 되면 순환도 너를 손님이 아니라 주민으로 여길 거야.
-RunFail_T10_R1,1,Merlin,Illust_God_Default,...그래도 넌 매번 돌아와. 그게 답이야.
-RunFail_T10_R2,0,Merlin,Illust_God_Default,지쳤지. 알아. 나도... 이 반복이 마냥 편치만은 않아.
-RunFail_T10_R3,0,Shadow,Illust_Shadow_Default,너는 왜 자꾸 돌아오는 걸까. ...누가 널 이렇게까지 부르는 걸까.
-RunFail_T10_R4,0,Merlin,Illust_God_Default,유물은 여전히 널 기다려. 하지만 나는... 가끔 궁금해. 이게 정말 구원인지.
-RunFail_T10_R5,0,Shadow,Illust_Shadow_Default,"이 정도 반복했으면 뭔가 이상하다는 걸 눈치챘을 텐데. ...아니면, 모르는 편이 나을지도."
-RunFail_T10_R6,0,Merlin,Illust_God_Default,다시 일어서. 몇 번이든. 내가 널 부른 이유가 분명 있으니까.
-RunFail_T10_R6,1,Shadow,Illust_Shadow_Default,"...그 '이유'라는 거, 정말 네 것이 맞긴 할까."
-RunFail_T25_R1,0,Shadow,Illust_Shadow_Default,"스물다섯 번. ...멀린이 부른 영혼치고는, 참 오래도 버티는군."
-RunFail_T25_R1,1,Merlin,Illust_God_Default,그 이름을... 네가 어떻게.
-RunFail_T25_R2,0,Shadow,Illust_Shadow_Default,"너 이전에도 영혼은 있었어. 전부 이 자리에 서서, 똑같은 위로를 들었지."
-RunFail_T25_R3,0,Merlin,Illust_God_Default,...미안해. 나는 너에게 다 말해주지 못했어.
-RunFail_T25_R3,1,Shadow,Illust_Shadow_Default,이제야 양심이 찔리나 보군.
-RunFail_T25_R4,0,Shadow,Illust_Shadow_Default,"이 순환을 누가 설계했는지, 슬슬 묻고 싶지 않아?"
-RunFail_M5,0,Merlin,Illust_God_Default,다섯 번째로구나. ...너는 참 강해. 어떤 영혼은 두 번째를 넘기지 못했는데.
-RunFail_M5,1,Shadow,Illust_Shadow_Default,"그건 강한 게 아니라 벗어나지 못하는 거야. ...하지만 인정하지, 끈질기긴 해."
-RunFail_M10,0,Shadow,Illust_Shadow_Default,열 번. ...나는 이 숫자를 기억해. 이쯤에서 대부분의 영혼이 무너졌거든.
-RunFail_M10,1,Merlin,Illust_God_Default,"하지만 너는 여기 서 있어, 나의 빛."
-RunFail_M10,2,Shadow,Illust_Shadow_Default,"...그래, 서 있군. 그게 축복인지 저주인지는 아직 모르겠지만."
-RunFail_M20,0,Merlin,Illust_God_Default,스무 번이야. 나조차 이 순환이 어디로 향하는지 확신이 흐려져.
-RunFail_M20,1,Shadow,Illust_Shadow_Default,확신이 흐려진다라. ...신이 그런 말을 할 줄이야.
-RunFail_M20,2,Merlin,Illust_God_Default,...그래도 나는 너를 구하려 불렀어. 그건 변하지 않아.
-RunFail_M30,0,Shadow,Illust_Shadow_Default,"서른 번. 너는 이제 이 심연의 일부야. 흉터가 아니라, 뼈대지."
-RunFail_M30,1,Merlin,Illust_God_Default,그만두고 싶니? ...그래도 돼. 나는 널 원망하지 않아.
-RunFail_M30,2,Shadow,Illust_Shadow_Default,봐. 신도 지쳤어. ...하지만 너는? 너는 아직 눈이 살아있군.
-RunFail_M50,0,Shadow,Illust_Shadow_Default,쉰 번. ...이제 인정해야겠어. 너는 실험체가 아니야. 너는 예외야.
-RunFail_M50,1,Merlin,Illust_God_Default,예외?
-RunFail_M50,2,Shadow,Illust_Shadow_Default,"설계를 벗어난 영혼. 누군가는 이걸 두려워할 거야. ...그 누군가가 누군지는, 너도 곧 알게 될 테고."
-RunFail_M50,3,Merlin,Illust_God_Default,"...작은 빛. 네가 여기까지 온 건, 내가 부른 힘 때문만은 아닐지도 몰라."
-Lich_Intro,0,Lich,Lich_Portrait,알고 있었어.
-Lich_Intro,1,Lich,Lich_Portrait,언젠간 올 거라고. 멀린이 그렇게 만들었으니까.
-Lich_Intro,2,Lich,Lich_Portrait,그 얼굴. 그 눈. 나는 알아. 네가 무엇인지.
-Lich_Intro,3,Lich,Lich_Portrait,멀린이 소환한 영혼. 세계를 구하러 온 빛.
-Lich_Intro,4,Lich,Lich_Portrait,하지만 영혼이여. 네가 지금 보고 있는 것이 무엇인지 알고 있는가?
-Lich_Intro,5,Lich,Lich_Portrait,멀린의 기억. 그의 지식. 그의 목소리. 모두 내 안에 있다.
-Lich_Intro,6,Lich,Lich_Portrait,넌 나를 죽여야 한다.
-Lich_Intro,7,Lich,Lich_Portrait_Calm,그 순간 — 멀린도 완전히 사라진다는 것도 알면서.
-Lich_Intro,8,Lich,Lich_Portrait_Rage,그럼에도 오겠다면... 받아라.
-Lich_Phase2,0,Lich,Lich_Portrait_Calm,...흥미롭군.
-Lich_Phase2,1,Lich,Lich_Portrait_Calm,멀린조차 이 정도의 영혼은 소환할 수 없었을 텐데.
-Lich_Phase2,2,Lich,Lich_Portrait_Rage,멀린의 껍데기는 이제 필요 없어.
-Lich_Phase2,3,Lich,Lich_Portrait_Rage,이것이 — 진짜 나다.
-Lich_Death,0,Lich,Lich_Portrait_Dying,...이상하군.
-Lich_Death,1,Lich,Lich_Portrait_Dying,이렇게 되면... 안 되는 건데.
-Lich_Death,2,Lich,Lich_Portrait_Dying,나는... 단순한 도구였던 건가.
-Lich_Death,3,Lich,Lich_Portrait_Dying,처음부터... 이 결말을 위해...
-Lich_Death,4,Merlin,Illust_God_Default,영혼이여...
-Lich_Death,5,Merlin,Illust_God_Default,...고마워.
-Morgana_Reveal,0,Shadow,Illust_Shadow_Default,잘했어.
-Morgana_Reveal,1,Shadow,Illust_Shadow_Default,실험은 완벽하게 끝났으니까.
-Morgana_Reveal,2,Shadow,Illust_Shadow_Default,너도. 멀린도. 저 리치도 — 전부 내 계획의 한 부분이었어.
-Morgana_Reveal,3,Merlin,Illust_God_Default,모르가나...
-Morgana_Reveal,4,Merlin,Illust_God_Default,역시 그녀였군.
-Morgana_Reveal,5,Merlin,Illust_God_Default,아직...
-Morgana_Reveal,6,Merlin,Illust_God_Default,...끝나지 않았어.
-Quest_TutEquip_Complete,0,Merlin,Illust_God_Default,무기가 손에 익는구나. 이제 너는 싸울 수 있어.
-Quest_TutEquip_Complete,1,Shadow,Illust_Shadow_Default,...겉모습만 그럴듯하군. 심연은 칼날 따위로 무너지지 않아.
-Quest_TutEquip_Complete,2,Merlin,Illust_God_Default,채비는 갖췄어. 저 문을 지나렴 — 너를 지킬 서약은 심연 안에서 맺게 될 거야.
-Quest_TutCovenant_Complete,0,Merlin,Illust_God_Default,서약을 받아들였구나. 그 맹세가 너의 빛을 더 멀리 비출 거야.
-Quest_TutCovenant_Complete,1,Shadow,Illust_Shadow_Default,"서약이라... 대가 없는 힘은 없어. 잊지 마, 작은 빛."
-Quest_TutCovenant_Complete,2,Merlin,Illust_God_Default,"이제 정말 준비됐어. 앞의 문을 지나, 심연 깊이 나아가렴."
-Quest_HiddenAmbush_Start,0,Shadow,Illust_Shadow_Default,"...멈춰. 이 기운, 평범한 적이 아니야."
-Quest_HiddenAmbush_Start,1,Merlin,Illust_God_Default,"갑작스러운 시련이구나. 영혼이여, 정신을 가다듬어."
-Quest_HiddenAmbush_Clear,0,Merlin,Illust_God_Default,"위협을 떨쳐냈어. 역시 너야, 작은 빛."
-Quest_HiddenAmbush_Clear,1,Shadow,Illust_Shadow_Default,...이번엔 운이 좋았군. 심연은 더 많은 걸 숨기고 있어.
-Chapter1_Enter_First,0,Merlin,Illust_God_Default,숲의 초입이야. 저 안은 한때 생명이 넘쳤지만... 지금은 깊이 뒤틀려 있어.
-Chapter1_Enter_First,1,Shadow,Illust_Shadow_Default,서두를 것 없어. 들어가기 전에 채비부터 갖춰.
-Chapter1_Enter_First,2,Merlin,Illust_God_Default,준비가 되면 게이트를 지나렴. 나는 늘 함께야.
-Chapter1_Enter_R1,0,Shadow,Illust_Shadow_Default,또 이 숲 앞이군. ...몇 번째인지 세는 것도 지쳤어.
-Chapter1_Enter_R1,1,Merlin,Illust_God_Default,익숙해도 방심은 금물. 채비는 늘 새로 갖추렴.
-Chapter1_Enter_R2,0,Merlin,Illust_God_Default,"다시 왔구나. 숨을 고르고, 필요한 걸 챙겨."
-Chapter1_Enter_R2,1,Shadow,Illust_Shadow_Default,...준비됐으면 들어가. 숲은 기다려주지 않아.
-Chapter1_Enter_R3,0,Shadow,Illust_Shadow_Default,또 너군. 이 숲도 네 얼굴을 외웠겠어.
-Chapter2_Enter_First,0,Shadow,Illust_Shadow_Default,...열기가 밀려온다. 저 너머는 용암 대지야. 숲과는 차원이 달라.
-Chapter2_Enter_First,1,Merlin,Illust_God_Default,여기서 단단히 준비해. 한 번 들어가면 쉴 곳은 없어.
-Chapter2_Enter_R1,0,Shadow,Illust_Shadow_Default,또 이 불바다 앞이군. 익숙해질 법도 한데.
-Chapter2_Enter_R1,1,Merlin,Illust_God_Default,채비를 갖추고 가자. 너라면 견딜 수 있어.
-Chapter2_Enter_R2,0,Merlin,Illust_God_Default,다시 왔구나. 장비를 점검하고 들어가렴.
-Chapter3_Enter_First,0,Merlin,Illust_God_Default,무너진 성소의 어귀야. 가장 성스러웠던 땅이... 이렇게 됐어.
-Chapter3_Enter_First,1,Shadow,Illust_Shadow_Default,여기서부턴 한 치도 방심 마. 준비를 마치고 들어가.
-Chapter3_Enter_R1,0,Shadow,Illust_Shadow_Default,또 이 폐허 앞이군. ...너도 참 끈질겨.
-Chapter3_Enter_R1,1,Merlin,Illust_God_Default,숨을 고르고 채비를 갖춰. 멀린의 핵심이 가까워.
-Chapter3_Enter_R2,0,Merlin,Illust_God_Default,다시 섰구나. 준비됐으면 망설이지 마.
-Chapter4_Enter_First,0,Merlin,Illust_God_Default,성소의 가장 깊은 곳. 그 앞은 안개와 어둠뿐이야.
-Chapter4_Enter_First,1,Shadow,Illust_Shadow_Default,마지막 채비야. 안개 너머엔... 그것이 기다려.
-Chapter4_Enter_R1,0,Shadow,Illust_Shadow_Default,또 이 안개 앞이군. 끝을 보러 왔나?
-Chapter4_Enter_R1,1,Merlin,Illust_God_Default,준비를 마치고 들어가자. 이번엔 다를 거야.
-Lich_Encounter_First,0,Lich,Lich_Portrait,드디어 왔군. …멀린이 부른 빛이여.
-Lich_Encounter_R1,0,Lich,Lich_Portrait,또 너인가. 몇 번을 쓰러져도 다시 일어서는군.
-Lich_Encounter_R2,0,Lich,Lich_Portrait,또 도전하러 왔나? ...그 끈기만은 인정하지.
-Lich_Encounter_R3,0,Lich,Lich_Portrait_Rage,질리지도 않는군. 이번에야말로 끝내주마.
-Lich_Encounter_R4,0,Lich,Lich_Portrait_Calm,"...너의 얼굴을 외울 지경이야. 다시, 시작하지."
-BossRoom_Ch1_Enter_First,0,Shadow,Illust_Shadow_Default,...나무들이 침묵했어. 이 숲의 주인이 가까이 있어.
-BossRoom_Ch1_Enter_First,1,Merlin,Illust_God_Default,"준비됐지? 숨을 고르고, 들어가자."
-BossRoom_Ch1_Enter_R1,0,Shadow,Illust_Shadow_Default,또 이 숲의 끝이군. 이번엔 다를까?
-BossRoom_Ch1_Enter_R2,0,Merlin,Illust_God_Default,망설이지 마. 너는 이미 답을 알고 있어.
-BossRoom_Ch2_Enter_First,0,Shadow,Illust_Shadow_Default,용암이 들끓는다. 이 대지의 지배자가 깨어났어.
-BossRoom_Ch2_Enter_R1,0,Merlin,Illust_God_Default,이 불길 너머는 이제 익숙하지? 할 수 있어.
-BossRoom_Ch3_Enter_First,0,Merlin,Illust_God_Default,"무너진 제단 위에 무언가 있어. 조심해, 작은 빛."
-BossRoom_Ch3_Enter_R1,0,Shadow,Illust_Shadow_Default,...또 이 폐허군. 끈질긴 영혼이야.
-BossRoom_Ch4_Enter_First,0,Merlin,Illust_God_Default,안개가 걷힌다. 마지막 문이야. 모든 것이 여기서 결정돼.
-BossRoom_Ch4_Enter_R1,0,Shadow,Illust_Shadow_Default,또 이 어둠 끝에 섰군. 끝을 보러 왔나?
-ForestGuardian_Encounter_First,0,ForestGuardian,,"침입자여… 이 숲은, 더는 너를 들이지 않아."
-ForestGuardian_Encounter_R1,0,ForestGuardian,,또 너인가. …숲은 네 발자국을 기억해.
-ForestGuardian_Encounter_R2,0,ForestGuardian,,몇 번을 베어도 숲은 다시 자라. …너처럼.
-Dragon_Encounter_First,0,Dragon,,감히 내 둥지에… 겁도 없지. 재 한 줌 남기지 않겠다.
-Dragon_Encounter_R1,0,Dragon,,또 기어 왔군. 이번엔 뼈도 남기지 않겠다.
-Dragon_Encounter_R2,0,Dragon,,"끈질긴 불씨로군. ...태워주마, 몇 번이고."
-DeathKnight_Encounter_First,0,DeathKnight,,살아있는 것이… 여기까지 왔군. 죽음의 땅에 온 걸 환영하지.
-DeathKnight_Encounter_R1,0,DeathKnight,,또 돌아왔나. 죽음은… 늘 문을 열어두지.
-DeathKnight_Encounter_R2,0,DeathKnight,,"그 집착, 가상하군. …영원히 이곳에 머물게 해주지."
-Intro_Walk1,0,Knight,,평생을 이 하루를 위해 걸었다.
-Intro_Walk1,1,Knight,,원탁의 검을 받는다. ……단 한 번뿐인 순간.
-Intro_Walk2,0,Shadow,Illust_Shadow_Default,그 검을 받으면 그대는 무엇이 되지?
-Intro_Walk2,1,Knight,,누구냐.
-Intro_Walk3,0,Shadow,Illust_Shadow_Default,……돌아가라. 아직은 늦지 않았다.
-Intro_Mordred,0,Mordred,,"고개를 들어라. 이 검은 아직, 아무것도 아니다."
-Intro_Mordred,1,Mordred,,무엇이 될지는… 네 생애가 정하는 것.
-Intro_Mordred,2,Mordred,,받아라. 이 <b>무한의 가능성</b>을.
-Intro_LichCorrupt,0,Lich,,<color=#A855F7>……거기까지다.</color>
-Intro_LichCorrupt,1,Lich,,<color=#A855F7>이 대관은 없던 일이 된다. <b>네가 무엇이 될 수 있었든.</b></color>
-Intro_LichCorrupt,2,Lich,,<color=#A855F7>허나 내 손은 쓰지 않지. 저 사내의 손으로 끝내주마.</color>
-Intro_LichCorrupt,3,Mordred,,누구냐! <b>모습을 드러내라.</b>
-Intro_LichCorrupt,4,Lich,,"<color=#A855F7>원탁 최강의 기사여. <b>네 그 강함째로, 내 것이 되어라.</b></color>"
-Intro_LichCorrupt,5,Mordred,,<color=#9A6B6B>크… 아…</color>
-Intro_LichCorrupt,6,Mordred,,<color=#8B2020>아아—</color>
-Mordred_Corrupted,0,Mordred,,<color=#E0453F>……검을. 내가. 전한다.</color>
-Mordred_Corrupted,1,Mordred,,<color=#E0453F>그대의 어깨에. <b>죽음으로.</b></color>
-Intro_Prologue,0,None,Illust_Intro_Page03,아서의 시대. 원탁에 앉을 자격은 오직 검으로 주어졌다.
-Intro_Prologue,1,None,Illust_Intro_Page02,그 검은 왕이 내리지 않는다. 원탁의 가장 강한 기사가 건넨다.
-Intro_Prologue,2,None,Illust_Intro_Page01,"오늘, 한 기사가 자신의 검을 받으러 간다."
+sequence_id,line_order,speaker,illustration_key,text,text_en
+StartRoom,0,Merlin,Illust_God_Default,"눈 떴어. …쓰러지던 순간, 네 영혼은 내가 붙잡았어.","You're awake. …The moment you fell, I caught your soul."
+StartRoom,1,Merlin,Illust_God_Default,여긴 내가 만든 공간이야. 쓰러져도 넌 여기서 다시 깨어나.,"This is a space I made. Even if you fall, you'll wake up here again."
+StartRoom,2,Merlin,Illust_God_Default,"그날 서임식에서 받은 무형검, 잃지 않았어. 다시 쥐여 줄게.",The Formless Blade you received at the knighting ceremony — it isn't lost. I'll put it back in your hand.
+StartRoom,3,Shadow,Illust_Shadow_Default,…또 영혼 하나를 붙잡았군. 이번 건 얼마나 버틸까?,…So you've caught another soul. How long will this one last?
+StartRoom,4,Merlin,Illust_God_Default,검만으론 부족해. 죽은 기사들의 힘이 깃든 <b>유물</b>도 하나 골라.,The blade alone isn't enough. Pick a <b>relic</b> too — it holds the power of fallen knights.
+StartRoom,5,Merlin,Illust_God_Default,준비되면 성문 너머 심연으로 가자. 모르드레드도 거기 있어.,"When you're ready, let's go through the gate into the Abyss. Mordred is down there too."
+StartRoom_R1,1,Merlin,Illust_God_Default,무기랑 유물부터 챙겨. 그래야 성문이 열려.,Grab a weapon and a relic first. That's what opens the gate.
+StartRoom_R2,0,Merlin,Illust_God_Default,다시 왔네. 유물도 무기도 늘 있던 자리에 있어.,You're back. Your relics and weapons are right where you left them.
+SwordAwaken,0,Merlin,Illust_God_Default,기억해? 서임식이 끝나기도 전에 너는 쓰러졌어.,Remember? You fell before the knighting ceremony was even over.
+SwordAwaken,1,Merlin,Illust_God_Default,그날 서임식에서 받은 무형검이야. 아직 형(모양)이 정해지지 않았어.,This is the Formless Blade from that ceremony. Its form hasn't been decided yet.
+SwordAwaken,2,Merlin,Illust_God_Default,그래서 무엇이든 될 수 있어. <b>무한의 가능성</b>이 깃든 검.,That's why it can become anything. A blade holding <b>infinite possibility</b>.
+SwordAwaken,3,Merlin,Illust_God_Default,이번엔 이 검이 어떤 형이 될지 네가 정해.,"This time, you decide what form it takes."
+SwordAwaken,4,Merlin,Illust_God_Default,지금은 빛뿐인 검이야. 형은 심연의 재련소에서 골라.,Right now it's just a blade of light. Choose its form at the forge in the Abyss.
+BossRoom,0,Shadow,Illust_Shadow_Default,오래 묵은 기운이군. 이 방의 주인은 만만치 않아.,"Old, heavy power. Whoever rules this room won't be easy."
+BossRoom,1,Merlin,Illust_God_Default,물러서지 마. 쓰러져도 내가 다시 붙잡아 줄게.,"Don't back down. Even if you fall, I'll catch you again."
+RunClear,0,Merlin,Illust_God_Default,해냈어. 잘 싸웠어.,You did it. Well fought.
+RunClear,1,Shadow,Illust_Shadow_Default,끝까지 다녀왔군. 하지만 심연은 그보다 더 깊어.,So you made it all the way. But the Abyss goes deeper than that.
+RunClear,2,Merlin,Illust_God_Default,잠깐 쉬어. 유물도 너도 지쳤을 테니까.,Rest a moment. You and your relics must both be worn out.
+RunClear_First,0,Merlin,Illust_God_Default,정말로… 끝까지 갔네. 이렇게 빠를 줄은 몰랐어.,You really… made it to the end. I didn't think it'd be this fast.
+RunClear_First,1,Shadow,Illust_Shadow_Default,처음으로 심연 바닥까지 갔군. …축하할 일은 아니야.,"The bottom of the Abyss, for the first time. …Nothing to celebrate."
+RunClear_First,2,Merlin,Illust_God_Default,무슨 뜻이지.,What's that supposed to mean?
+RunClear_First,3,Shadow,Illust_Shadow_Default,바닥을 보면 그 아래가 궁금해지지. 또 내려갈 거잖아?,"Once you've seen the bottom, you start wondering what's below it. You'll go down again, won't you?"
+RunClear_R1,0,Merlin,Illust_God_Default,쓰러지지 않고 돌아왔어. …그게 얼마나 드문 일인지 알아?,You came back without falling. …Do you know how rare that is?
+RunClear_R2,1,Merlin,Illust_God_Default,"심연에 빼앗긴 유물의 기억, 하나씩 되찾고 있어.","You're winning back the relic memories the Abyss stole, one by one."
+RunClear_R3,0,Merlin,Illust_God_Default,유물이 따뜻해. 네가 잘 써줬다는 뜻이야.,The relics feel warm. That means you used them well.
+RunFail_First,0,Merlin,Illust_God_Default,쓰러져도 넌 여기로 돌아와. 내가 널 붙잡고 있는 한.,"Even if you fall, you'll come back here. As long as I'm holding on to you."
+RunFail_First,1,Merlin,Illust_God_Default,흩어진 네 영혼은 다시 엮어 뒀어. 넌 내려갈 채비만 해.,I've stitched your scattered soul back together. You just get ready to go down.
+RunFail_First,2,Shadow,Illust_Shadow_Default,…죽어도 끝이 아니군. 이제 이 심연을 쉽게 못 벗어날 거야.,…So death isn't the end. You won't escape this Abyss easily now.
+RunFail_R1,1,Merlin,Illust_God_Default,"네 영혼, 부서진 데 없어. 한 번 더 가자.",Your soul isn't broken anywhere. Let's go again.
+RunFail_R2,0,Merlin,Illust_God_Default,"널 쓰러뜨린 그 공격, 다음엔 먼저 보일 거야.",The attack that took you down — next time you'll see it coming.
+RunFail_R3,0,Merlin,Illust_God_Default,숨 골라. 심연은 어디 안 가.,Catch your breath. The Abyss isn't going anywhere.
+RunFail_R4,1,Merlin,Illust_God_Default,쓰러진 횟수는 내가 셀게. 넌 앞만 봐.,I'll count the falls. You just look ahead.
+RunFail_R5,0,Merlin,Illust_God_Default,돌아왔네. 검부터 다시 쥐어.,You're back. Grab your blade first.
+RunFail_R6,0,Merlin,Illust_God_Default,"네가 쓰러질 때마다, 네 영혼을 더 단단히 붙잡을게.","Every time you fall, I'll hold your soul a little tighter."
+RunFail_R7,0,Merlin,Illust_God_Default,실패가 아니야. 한 걸음 물러선 거지.,It's not a failure. You just took a step back.
+RunFail_R8,0,Merlin,Illust_God_Default,"네 싸움, 다 봤어. 마지막 순간까지 버티더라.",I watched your whole fight. You held on to the very last moment.
+RunFail_R9,0,Merlin,Illust_God_Default,다시 채비해. 이번엔 조금 더 멀리 갈 수 있어.,Get ready again. This time you can make it a little further.
+RunFail_R10,0,Shadow,Illust_Shadow_Default,몇 번이고 돌아오는 영혼이라. …넌 누구의 도구일까?,"A soul that keeps coming back, again and again. …Whose tool are you?"
+RunFail_R11,0,Merlin,Illust_God_Default,두려워도 돼. 대신 멈추지만 마.,It's fine to be scared. Just don't stop.
+RunFail_R12,1,Merlin,Illust_God_Default,처음부터 다시야. 안 가 본 길로 가 보자.,Back to the start. Let's try a path we haven't taken.
+RunFail_T10_R1,1,Merlin,Illust_God_Default,손이 아직 떨리지 않네. 그럼 충분해.,Your hands aren't shaking yet. That's enough.
+RunFail_T10_R2,0,Merlin,Illust_God_Default,지쳤지. 알아. 나도… 이 반복이 편하지만은 않아.,You're tired. I know. This loop… isn't easy for me either.
+RunFail_T10_R3,0,Shadow,Illust_Shadow_Default,왜 자꾸 돌아올까. …누가 널 이렇게까지 부르는 걸까?,Why do you keep coming back? …Who's calling you this hard?
+RunFail_T10_R4,0,Merlin,Illust_God_Default,가끔 모르겠어. 널 자꾸 되살리는 게 정말 널 구하는 길인지.,Sometimes I don't know. Whether bringing you back over and over is really saving you.
+RunFail_T10_R5,0,Shadow,Illust_Shadow_Default,"이쯤이면 눈치챘겠지. 이 반복, 우연이 아니야.",You must have noticed by now. This loop is no accident.
+RunFail_T10_R6,0,Merlin,Illust_God_Default,가자. 이번엔 내가 더 멀리까지 길을 살펴 줄게.,Let's go. This time I'll scout the path further ahead for you.
+RunFail_M5,0,Merlin,Illust_God_Default,다섯 번째야. 넌 강해. 두 번 쓰러지고 무너진 영혼도 있었어.,That's five. You're strong. Some souls broke after falling just twice.
+RunFail_M5,1,Shadow,Illust_Shadow_Default,강한 게 아니라 이 반복을 못 벗어나는 거야. 끈질기긴 하군.,"It's not strength. You just can't escape the loop. Stubborn, though."
+RunFail_M10,0,Shadow,Illust_Shadow_Default,열 번이라. 다른 영혼들은 대부분 이쯤에서 무너졌지. 난 봤어.,"Ten, is it. Most other souls broke around here. I watched."
+RunFail_M10,1,Merlin,Illust_God_Default,그래도 넌 여기 서 있어.,"And yet, here you are."
+RunFail_M20,0,Merlin,Illust_God_Default,"스무 번. 이 반복이 어디서 끝날지, 나도 모르겠어.",Twenty. I don't know where this loop ends either.
+RunFail_M20,2,Merlin,Illust_God_Default,…그래도 너를 구하려고 불렀어. 그건 변하지 않아.,…But I called you here to save you. That won't change.
+RunFail_M30,1,Merlin,Illust_God_Default,"서른 번. 이 반복이 널 놓아주지 않으면, 우리가 끝내자.","Thirty. If this loop won't let you go, we'll end it ourselves."
+RunFail_M50,0,Shadow,Illust_Shadow_Default,쉰 번. …인정하지. 넌 실험체가 아니라 예외야.,Fifty. …I'll admit it. You're not a test subject. You're an exception.
+RunFail_M50,1,Merlin,Illust_God_Default,예외?,An exception?
+RunFail_M50,2,Shadow,Illust_Shadow_Default,짜 둔 계획을 벗어난 영혼. 계획한 자는 이게 두렵겠지.,A soul that broke out of the plan. Whoever made that plan must be afraid of this.
+RunFail_M50,3,Merlin,Illust_God_Default,…작은 빛. 여기까지 온 건 내 힘만이 아니야. 네 힘이야.,…Little light. You didn't get this far on my power alone. It's yours.
+Lich_Intro,0,Lich,Lich_Portrait,알고 있었다. 네가 올 것을.,I knew. I knew you would come.
+Lich_Intro,5,Lich,Lich_Portrait,"네 곁의 목소리, 멀린. 그의 기억과 마법이 내 안에 있다.",The voice at your side — Merlin. His memories and magic are inside me.
+Lich_Intro,7,Lich,Lich_Portrait_Calm,나를 죽이면 — 멀린도 함께 사라진다.,Kill me — and Merlin vanishes with me.
+Lich_Intro,8,Lich,Lich_Portrait_Rage,그래도 오겠다면… 받아라.,If you still come… then take this.
+Lich_Phase2,2,Lich,Lich_Portrait_Rage,멀린의 흉내는 여기까지다. 이것이 — 진짜 나다.,No more imitating Merlin. This — is my true self.
+Lich_Death,0,Lich,Lich_Portrait_Dying,…이리 될 리가 없다.,…This cannot be.
+Lich_Death,1,Lich,Lich_Portrait_Dying,나는… 처음부터 누군가의 도구였던 건가.,Was I… someone's tool from the very beginning?
+Lich_Death,4,Merlin,Illust_God_Default,…작은 빛.,…Little light.
+Lich_Death,5,Merlin,Illust_God_Default,…고마워. 끝까지 와 줘서.,…Thank you. For coming all the way.
+Morgana_Reveal,0,Shadow,Illust_Shadow_Default,잘했어.,Well done.
+Morgana_Reveal,1,Shadow,Illust_Shadow_Default,네 영혼을 키우는 실험이 완벽하게 끝났으니까.,The experiment to grow your soul is complete. Perfectly.
+Morgana_Reveal,2,Shadow,Illust_Shadow_Default,너도. 멀린도. 저 리치도 — 전부 내 계획이었어.,You. Merlin. That Lich — all of it was my plan.
+Morgana_Reveal,3,Merlin,Illust_God_Default,모르가나…,Morgana…
+Morgana_Reveal,4,Merlin,Illust_God_Default,역시 그 그림자는 너였어.,So that shadow was you all along.
+Morgana_Reveal,5,Merlin,Illust_God_Default,아직 끝난 게 아니야.,It's not over yet.
+Morgana_Reveal,6,Merlin,Illust_God_Default,…네 계획대로는 안 둬.,…I won't let it go your way.
+Quest_TutEquip_Complete,0,Merlin,Illust_God_Default,무기가 손에 익었네. 이제 싸울 수 있어.,You've got the feel of your weapon. Now you can fight.
+Quest_TutEquip_Complete,1,Shadow,Illust_Shadow_Default,…겉모습만 그럴듯하군. 심연은 칼날 따위로 무너지지 않아.,"…Looks the part, at least. The Abyss won't fall to a mere blade."
+Quest_TutEquip_Complete,2,Merlin,Illust_God_Default,채비는 끝났어. 힘이 될 서약은 문 너머 제단에서 맺어.,You're all set. Make a covenant for more power at the altar beyond the door.
+Quest_TutCovenant_Complete,0,Merlin,Illust_God_Default,서약서에 적은 조건(원인)이 일어날 때마다 적어 둔 효과가 발동해.,"Each time the condition (the cause) written in a covenant happens, the effect written beside it triggers."
+Quest_TutCovenant_Complete,1,Shadow,Illust_Shadow_Default,서약이라… 대가 없는 힘이 있을까?,A covenant… Is there such a thing as power without a price?
+Quest_TutCovenant_Complete,2,Merlin,Illust_God_Default,이제 정말 준비됐어. 앞의 문을 지나 깊이 들어가.,Now you're truly ready. Go through the door ahead and head deeper.
+Quest_HiddenAmbush_Start,0,Shadow,Illust_Shadow_Default,…정예들이 덮쳐 오는군. 누가 풀어 놓았을까?,…Elites are closing in. Who let them loose?
+Quest_HiddenAmbush_Start,1,Merlin,Illust_God_Default,제한 시간 안에 정예를 쓰러뜨려야 해. 몰아붙여!,You have to take down the elites before time runs out. Push hard!
+Quest_HiddenAmbush_Clear,0,Merlin,Illust_God_Default,습격을 막아 냈어. 역시 너야.,"You held off the ambush. That's you, all right."
+Quest_HiddenAmbush_Clear,1,Shadow,Illust_Shadow_Default,…이번엔 운이 좋았군. 다음에도 그럴까?,…Lucky this time. Will you be next time?
+Chapter1_Enter_First,0,Merlin,Illust_God_Default,황혼의 숲이야. 숲 끝의 수호자를 꺾으면 내가 봉인할게.,"This is the Twilight Forest. Beat the Guardian at the forest's end, and I'll seal it."
+Chapter1_Enter_First,1,Shadow,Illust_Shadow_Default,숲이 왜 뒤틀렸는지는… 궁금하지 않아?,Don't you wonder… why the forest became so twisted?
+Chapter1_Enter_First,2,Merlin,Illust_God_Default,서약 제단에서 서약을 맺으면 문이 열려. 나도 같이 가.,Make a covenant at the Covenant Altar and the door opens. I'm coming with you.
+Chapter1_Enter_R1,1,Merlin,Illust_God_Default,익숙해도 방심하지 마. 채비는 매번 새로 해.,"Even if it feels familiar, don't let your guard down. Prepare fresh every time."
+Chapter1_Enter_R2,0,Merlin,Illust_God_Default,다시 왔네. 숨 고르고 필요한 것부터 챙겨.,You're back. Catch your breath and grab what you need first.
+Chapter1_Enter_R3,0,Shadow,Illust_Shadow_Default,또 이 숲이군. 처음부터 다시 걷는 기분은 어때?,"This forest again. How does it feel, walking it from the start once more?"
+Chapter2_Enter_First,0,Shadow,Illust_Shadow_Default,"용암 지대군. 숲은 넘었는데, 불 앞에선 어떨까?","Lava fields. You got past the forest, but how will you do against fire?"
+Chapter2_Enter_First,1,Merlin,Illust_God_Default,이 땅 끝엔 화룡이 있어. 여기서 단단히 준비해.,At the end of this land is the Fire Dragon. Prepare well here.
+Chapter2_Enter_R1,1,Merlin,Illust_God_Default,채비하고 가자. 너라면 버텨.,Get ready and let's go. You can take it.
+Chapter2_Enter_R2,0,Merlin,Illust_God_Default,다시 왔네. 장비부터 점검해.,You're back. Check your gear first.
+Chapter3_Enter_First,0,Merlin,Illust_God_Default,신성한 성역이야. 네 서임식이 열렸던 곳인데… 무너졌어.,This is the Holy Sanctuary. Where your knighting ceremony was held… now in ruins.
+Chapter3_Enter_First,1,Shadow,Illust_Shadow_Default,그날 널 벤 모르드레드가 여기 있지. 이번엔 버틸 수 있겠어?,"Mordred, who cut you down that day, is here. Think you can hold out this time?"
+Chapter3_Enter_R1,1,Merlin,Illust_God_Default,숨 고르고 채비해. 여기서부턴 모르드레드의 기운이 짙어.,"Catch your breath and get ready. From here on, Mordred's presence grows thick."
+Chapter3_Enter_R2,0,Merlin,Illust_God_Default,다시 섰네. 준비됐으면 망설이지 마.,"You're on your feet again. If you're ready, don't hesitate."
+Chapter4_Enter_First,0,Merlin,Illust_God_Default,천공의 대제단이야. 마지막으로 봉인할 리치가 저 위에 있어.,"This is the Great Sky Altar. The last one to seal, the Lich, is up there."
+Chapter4_Enter_First,1,Shadow,Illust_Shadow_Default,그 리치가… 정말 봉인될 거라고 생각해?,That Lich… Do you really think it'll be sealed?
+Chapter4_Enter_R1,1,Merlin,Illust_God_Default,준비 끝내고 들어가자. 이번엔 다를 거야.,"Finish preparing, then let's go in. This time will be different."
+Lich_Encounter_First,0,Lich,Lich_Portrait,…멀린이 붙잡아 둔 영혼이 너로군.,…So you are the soul Merlin has been holding on to.
+Lich_Encounter_R1,0,Lich,Lich_Portrait,또 너인가. 몇 번을 쓰러져도 다시 일어서는군.,"You again. No matter how many times you fall, you rise once more."
+Lich_Encounter_R2,0,Lich,Lich_Portrait,또 왔느냐. …그 끈기만은 인정하마.,"Back again? …That persistence, at least, I acknowledge."
+Lich_Encounter_R3,0,Lich,Lich_Portrait_Rage,질리지도 않는군. 이번에야말로 끝내주마.,"Do you never tire? This time, I will end you."
+Lich_Encounter_R4,0,Lich,Lich_Portrait_Calm,"…네 얼굴을 외울 지경이다. 다시, 시작하자.","…I am close to memorizing your face. Again, then. Let us begin."
+BossRoom_Ch1_Enter_First,0,Shadow,Illust_Shadow_Default,…나무들이 조용해졌군. 숲의 수호자가 가까이 있어.,…The trees have gone quiet. The Forest Guardian is close.
+BossRoom_Ch1_Enter_First,1,Merlin,Illust_God_Default,숨 고르고 가자. 수호자를 쓰러뜨리면 내가 봉인할게.,"Catch your breath and let's go. Take down the Guardian, and I'll seal it."
+BossRoom_Ch1_Enter_R1,0,Merlin,Illust_God_Default,이번에도 수호자를 쓰러뜨리고 봉인하자.,Let's take down the Guardian and seal it again.
+BossRoom_Ch1_Enter_R2,0,Merlin,Illust_God_Default,망설이지 마. 저 수호자와는 이미 싸워 봤잖아.,Don't hesitate. You've already fought that Guardian before.
+BossRoom_Ch2_Enter_First,0,Shadow,Illust_Shadow_Default,"이 땅의 주인, 화룡이 깨어 있군. 뜨거운 환영이겠어.","The lord of this land, the Fire Dragon, is awake. Expect a warm welcome."
+BossRoom_Ch2_Enter_R1,0,Merlin,Illust_God_Default,화룡의 불길도 이제 익숙하잖아. 가자.,You know the Fire Dragon's flames by now. Let's go.
+BossRoom_Ch3_Enter_First,0,Merlin,Illust_God_Default,"모르드레드가 저 제단 위에 있어. 조심해, 작은 빛.","Mordred is up on that altar. Be careful, little light."
+BossRoom_Ch3_Enter_R1,0,Merlin,Illust_God_Default,다시 모르드레드 앞이야. 같이 봉인하자.,Facing Mordred again. Let's seal him together.
+BossRoom_Ch4_Enter_First,0,Merlin,Illust_God_Default,마지막이야. 리치까지 봉인하면 다 끝나.,"This is the last one. Seal the Lich, and it's all over."
+BossRoom_Ch4_Enter_R1,0,Merlin,Illust_God_Default,리치를 쓰러뜨리면 봉인석 넷을 쳐서 깨워. 봉인은 내가 할게.,"Once the Lich falls, strike the four seal stones to wake them. I'll do the sealing."
+ForestGuardian_Encounter_First,0,ForestGuardian,,침입자여. 이 숲은 더는 너를 들이지 않는다.,Intruder. This forest will no longer let you in.
+ForestGuardian_Encounter_R1,0,ForestGuardian,,돌아왔는가. 숲은 네 발자국을 기억한다.,You have returned. The forest remembers your footsteps.
+ForestGuardian_Encounter_R2,0,ForestGuardian,,몇 번을 베어도 숲은 다시 자란다. …너처럼.,"Cut it down as you will, the forest grows back. …Just like you."
+Dragon_Encounter_First,0,Dragon,,감히 내 둥지에 들어서느냐. 재로 돌려보내마.,You dare set foot in my nest? I will send you back as ash.
+Dragon_Encounter_R1,0,Dragon,,또 기어 왔군. 이번엔 뼈도 남기지 않겠다.,"Crawled back again. This time, not even your bones will remain."
+Dragon_Encounter_R2,0,Dragon,,"끈질긴 불씨로군. …태워주마, 몇 번이고.","A stubborn ember. …I will burn you, as many times as it takes."
+DeathKnight_Encounter_First,0,DeathKnight,,"고개를 들라, 그대여. 서임은 아직 끝나지 않았다.",Raise your head. Your knighting is not yet over.
+DeathKnight_Encounter_R1,0,DeathKnight,,"다시 무릎 꿇으러 왔는가, 그대여.",Have you come to kneel once more?
+DeathKnight_Encounter_R2,0,DeathKnight,,"몇 번이 오든, 이 검을 그대의 어깨에 내리치리라.","However many times you come, I will bring this blade down upon your shoulder."
+Intro_Walk1,0,Knight,,드디어 오늘이다. 원탁의 기사가 되는 날.,Today's finally the day. The day I become a Knight of the Round Table.
+Intro_Walk1,1,Knight,,원탁의 검을 받는다. …단 한 번뿐인 순간.,I'll receive the Round Table's sword. …A moment that comes only once.
+Intro_Walk2,0,Shadow,Illust_Shadow_Default,"그 검, 받지 않는 게 좋을 거야.",You'd be better off not taking that sword.
+Intro_Walk2,1,Knight,,누구냐.,Who's there?
+Intro_Walk3,0,Shadow,Illust_Shadow_Default,돌아가. 오늘 이곳에서 끔찍한 일이 벌어질 거야.,Turn back. Something terrible will happen here today.
+Intro_Mordred,0,Mordred,,고개를 들라. 오늘 그대를 원탁의 기사로 임명하겠다.,Raise your head. Today I name you a Knight of the Round Table.
+Intro_Mordred,1,Mordred,,이 검은 아직 이름도 모습도 없다. 그대가 싸워 온 대로 모습을 갖출 것이다.,This blade has no name and no form yet. It will take shape by the way you fight.
+Intro_Mordred,2,Mordred,,받아라. 이제 <b>그대의 검</b>이다.,Take it. It is now <b>your blade</b>.
+Intro_LichCorrupt,0,Lich,,<color=#A855F7>멈춰라. 그 서임식은 여기서 끝이다.</color>,<color=#A855F7>Stop. This ceremony ends here.</color>
+Intro_LichCorrupt,1,Lich,,<color=#A855F7>오늘 원탁의 기사는 하나도 태어나지 않는다.</color>,<color=#A855F7>Not a single Knight of the Round Table will be born today.</color>
+Intro_LichCorrupt,2,Lich,,"<color=#A855F7>검을 건네던 그 손으로, 이제 너를 베게 될 것이다.</color>",<color=#A855F7>The hand that offered you the blade will now cut you down.</color>
+Intro_LichCorrupt,3,Mordred,,누구냐! 모습을 드러내라.,Who goes there! Show yourself.
+Intro_LichCorrupt,4,Lich,,"<color=#A855F7>모르드레드, 원탁에서 가장 강한 기사여. <b>그 힘째로 내 꼭두각시가 되어라.</b></color>","<color=#A855F7>Mordred, strongest knight of the Round Table. <b>Become my puppet — strength and all.</b></color>"
+Intro_LichCorrupt,5,Mordred,,<color=#9A6B6B>몸이… 내 뜻대로 움직이지 않는다…!</color>,<color=#9A6B6B>My body… it won't obey me…!</color>
+Intro_LichCorrupt,6,Mordred,,"<color=#8B2020>도망쳐라, 견습 기사여! 어서!</color>","<color=#8B2020>Run, squire! Now!</color>"
+Mordred_Corrupted,0,Mordred,,"<color=#E0453F>…서임을, 마치겠다.</color>",<color=#E0453F>…I will finish the knighting.</color>
+Mordred_Corrupted,1,Mordred,,<color=#E0453F>그대에게 내릴 것은… <b>죽음이다.</b></color>,<color=#E0453F>What I bestow upon you… <b>is death.</b></color>
+Intro_Prologue,0,None,Illust_Intro_Page03,아서왕의 시대. 원탁의 기사가 되려면 원탁이 내리는 검을 받아야 했다.,"The age of King Arthur. To become a Knight of the Round Table, one had to receive the sword it bestowed."
+Intro_Prologue,1,None,Illust_Intro_Page02,"그 검은 원탁에서 가장 강한 기사, 모르드레드가 직접 건넨다.","That sword was handed over by the Round Table's strongest knight, Mordred himself."
+Intro_Prologue,2,None,Illust_Intro_Page01,"오늘, 한 견습 기사가 그 검을 받으러 간다.","Today, one squire goes to receive it."
+Mission_Seal,0,Merlin,Illust_God_Default,이 아래 심연에 보스가 넷 있어. 지금은 쓰러뜨려도 끝낼 수는 없어.,"There are four bosses down in the Abyss. Right now, beating them doesn't end them."
+Mission_Seal,1,Merlin,Illust_God_Default,쓰러뜨리면 내가 봉인할게. 한 번도 안 쓰러지고 넷을 다 봉인하면 끝나.,"When you beat one, I'll seal it. Seal all four without falling once, and it's over."
+Mission_Seal,2,Shadow,Illust_Shadow_Default,봉인이라. …그 봉인이 끝까지 버틸까?,A seal… Will that seal hold to the end?
+Seal_Ch1_First,0,Merlin,Illust_God_Default,숲의 수호자를 봉인했었어. 그런데 네가 쓰러지자 봉인도 다시 풀렸어.,"We'd sealed the Forest Guardian. But when you fell, the seal broke too."
+Seal_Ch1_First,1,Merlin,Illust_God_Default,쓰러지지 않고 넷을 모두 봉인해야 해.,You have to seal all four without falling.
+Seal_Ch2_First,0,Merlin,Illust_God_Default,화룡도 사슬로 묶었었지. 너와 함께 그 사슬도 끊어졌어.,We'd bound the Fire Dragon in chains too. Those chains broke when you did.
+Seal_Ch2_First,1,Shadow,Illust_Shadow_Default,묶어 두는 것만으론 모자라단 뜻이지.,Meaning binding it isn't enough.
+Seal_Ch3_First,0,Merlin,Illust_God_Default,…모르드레드까지 봉인했었어. 네가 쓰러지자 그 봉인도 풀렸지만.,"…We'd even sealed Mordred. But when you fell, that seal broke too."
+Story_Chapter4Door,0,Merlin,Illust_God_Default,"마지막은 서임식을 망친 리치야. 모르드레드 너머, 가장 깊은 곳에 있어.","The last one is the Lich who ruined the knighting ceremony. Beyond Mordred, in the deepest place."
+Nightmare_Begin,0,Merlin,Illust_God_Default,…봉인이 전부 무너졌어. 리치가 내 봉인술을 쥐고 있었어.,…Every seal has collapsed. The Lich had my sealing magic in its grip.
+Nightmare_Begin,1,Shadow,Illust_Shadow_Default,"돌아가라고 했지. 서임식 날, 아직 늦지 않았을 때.","I told you to turn back. On the day of the ceremony, while it wasn't too late."
+Nightmare_Begin,2,Merlin,Illust_God_Default,"이제 봉인은 안 통해. 보스는 쓰러뜨려도 한 번 더 일어나니까, 끝까지 쓰러뜨려.","Seals won't work anymore. Bosses get back up once after they fall, so keep at them until they're down for good."
+Nightmare_Begin,3,Shadow,Illust_Shadow_Default,걱정 마. 이 영혼은 이제 직접 끝낼 만큼 자랐어.,Don't worry. This soul has grown enough to finish them on its own.
+Chapter1_Enter_Nightmare_First,0,Shadow,Illust_Shadow_Default,같은 숲이 아니야. 여기선 회피에 스태미나가 더 들지.,"It's not the same forest. Here, dodging costs more stamina."
+Chapter1_Enter_Nightmare_First,1,Merlin,Illust_God_Default,한 번 넘어선 숲이야. 꿈속에서도 넘어가.,You've crossed this forest before. Cross it even in a nightmare.
+Chapter1_Enter_Nightmare_R1,0,Merlin,Illust_God_Default,여기선 회피에 스태미나가 더 들어. 아껴서 피해.,Dodging costs more stamina here. Use it carefully.
+Chapter2_Enter_Nightmare_First,0,Shadow,Illust_Shadow_Default,악몽의 불길이군. 여기선 보호막이 덜 차지(상한이 줄어).,Nightmare flames. Your shield fills less here (its cap is lower).
+Chapter2_Enter_Nightmare_First,1,Merlin,Illust_God_Default,보호막에 기대지 마. 맞기 전에 먼저 쓰러뜨려.,Don't lean on your shield. Take them down before they hit you.
+Chapter2_Enter_Nightmare_R1,0,Merlin,Illust_God_Default,여기선 보호막이 얇아. 먼저 베어.,Your shield is thin here. Strike first.
+Chapter3_Enter_Nightmare_First,0,Shadow,Illust_Shadow_Default,새 서약을 맺을 수 없는 성소야. 가진 서약만으로 버틸까?,A sanctum where you can't make new covenants. Can you hold out with the ones you have?
+Chapter3_Enter_Nightmare_First,1,Merlin,Illust_God_Default,…쉬게 해 줬던 모르드레드가 악몽 속에서 다시 검을 들었어.,"…Mordred, whom we laid to rest, has taken up his blade again in the nightmare."
+Chapter3_Enter_Nightmare_R1,0,Merlin,Illust_God_Default,새 서약은 못 맺어. 지금 쥔 것만 믿어.,You can't make new covenants. Trust only what you hold now.
+Chapter4_Enter_Nightmare_First,0,Merlin,Illust_God_Default,리치가 아직 내 술식을 쥐고 있어. 여기선 E · R 스킬이 늦게 돌아와.,"The Lich still has my magic in its grip. Here, your E and R skills recharge slower."
+Chapter4_Enter_Nightmare_First,1,Shadow,Illust_Shadow_Default,리치를 쓰러뜨렸던 제단이군. 악몽 속에서도 또 할 수 있을까?,"The altar where you took down the Lich. Can you do it again, in a nightmare?"
+Chapter4_Enter_Nightmare_R1,0,Shadow,Illust_Shadow_Default,멀린이 남긴 술식이 너를 막는군. 우습지 않아?,Merlin's own magic is holding you back. Isn't that funny?
+Chapter1_Enter_Liberation_First,0,Merlin,Illust_God_Default,봉인이 풀린 숲이야. 수호자는 한 번으론 안 쓰러져.,The forest's seal is broken. The Guardian won't go down in one go.
+Chapter1_Enter_Liberation_First,1,Shadow,Illust_Shadow_Default,이번엔 재울 수도 없겠네. 베어 넘을 수 있겠어?,No putting it to sleep this time. Can you cut your way past it?
+Chapter1_Enter_Liberation_R1,0,Merlin,Illust_God_Default,봉인이 무너진 건 내 술식 탓이야. 길은 내가 열게.,The seals collapsed because of my magic. I'll open the way.
+Chapter2_Enter_Liberation_First,0,Shadow,Illust_Shadow_Default,사슬이 녹았네. 이제 저 불은 누가 막지?,The chains have melted. Who's going to hold back that fire now?
+Chapter2_Enter_Liberation_First,1,Merlin,Illust_God_Default,봉인은 끝났어. 이번엔 화룡을 쓰러뜨리러 가자.,"The sealing is over. This time, let's go take down the Fire Dragon."
+Chapter2_Enter_Liberation_R1,0,Merlin,Illust_God_Default,화룡은 한 번 더 타올라. 힘을 아껴 둬.,The Fire Dragon flares up one more time. Save your strength.
+Chapter3_Enter_Liberation_First,0,Merlin,Illust_God_Default,…봉인이 붙들던 검이 풀렸어. 모르드레드가 기다려.,…The blade the seal was holding back is free. Mordred is waiting.
+Chapter3_Enter_Liberation_First,1,Shadow,Illust_Shadow_Default,봉인 없는 모르드레드야. 이번엔 이길 수 있겠어?,Mordred without a seal. Can you win this time?
+Chapter3_Enter_Liberation_R1,0,Merlin,Illust_God_Default,이번엔 모르드레드를 쉬게 해 주자. 회색 검이 나와도 버텨.,"This time, let's lay Mordred to rest. Hold on even when the grey blade comes out."
+Chapter4_Enter_Liberation_First,0,Shadow,Illust_Shadow_Default,다시 저 제단이군. 리치를 죽이면… 누가 함께 사라질까?,That altar again. If you kill the Lich… who vanishes along with it?
+Chapter4_Enter_Liberation_First,1,Merlin,Illust_God_Default,"누가 사라지든… 가자, 작은 빛.","Whoever vanishes… let's go, little light."
+Chapter4_Enter_Liberation_R1,0,Merlin,Illust_God_Default,나도 이젠 망설이지 않아.,I won't hesitate anymore either.
+Kill_Ch1_First,0,Merlin,Illust_God_Default,하나. 숲의 수호자는 이제 다시 일어나지 않아.,One. The Forest Guardian won't rise again.
+Kill_Ch2_First,0,Merlin,Illust_God_Default,둘. 이제 화룡을 사슬로 묶어 둘 필요도 없어.,Two. No more need to keep the Fire Dragon in chains.
+Kill_Ch3_First,0,Merlin,Illust_God_Default,셋. 모르드레드의 검은 이제 아무도 겨누지 않아.,Three. Mordred's blade won't be pointed at anyone anymore.
+Lich_Intro_Sealed,0,Lich,Lich_Portrait,알고 있었다. 네가 올 것을.,I knew. I knew you would come.
+Lich_Intro_Sealed,4,Lich,Lich_Portrait,"네 곁의 목소리, 멀린. 그의 기억과 마법이 내 안에 있다.",The voice at your side — Merlin. His memories and magic are inside me.
+Lich_Intro_Sealed,5,Lich,Lich_Portrait_Calm,멀린의 봉인술로 나를 묶으러 왔느냐. 그 술식은 나도 쓴다.,You came to bind me with Merlin's sealing magic? I wield that magic too.
+Lich_Intro_Sealed,7,Lich,Lich_Portrait_Rage,그래도 오겠다면… 받아라.,If you still come… then take this.
+Lich_Bound_Phase,0,Lich,Lich_Portrait_Rage,이 사슬로 나를 가둘 수 있을 것 같으냐!,You think these chains can hold me?!
+Lich_Bound_Phase,1,Merlin,Illust_God_Default,우리가 건 세 봉인이 리치를 묶고 있어!,The three seals we placed are binding the Lich!
+Seal_Ritual,0,Merlin,Illust_God_Default,지금이야! 봉인석 넷을 쳐서 깨워. 그 사슬로 리치를 묶어!,Now! Strike the four seal stones to wake them. Bind the Lich with their chains!
+Seal_Ritual_Done,0,Merlin,Illust_God_Default,됐어… 이게 마지막 봉인이야.,Done… That's the last seal.
+Seal_Collapse,0,Lich,Lich_Portrait_Calm,멀린의 봉인술이라. …그 술식은 내 손에 있다.,Merlin's sealing magic. …That magic is in my hands.
+Seal_Collapse,1,Merlin,Illust_God_Default,안 돼… 봉인의 힘이 거꾸로 흘러!,No… The seal's power is flowing backward!
+Seal_Collapse,2,Lich,Lich_Portrait_Rage,봉인은 끝났다. 다음엔 — 네가 끝날 차례다.,The sealing is over. Next — it's your turn to end.
+Seal_Collapse,3,Shadow,Illust_Shadow_Default,그 봉인이 버틸 줄 알았어?,Did you really think that seal would hold?
+Seal_Exile,0,Lich,Lich_Portrait_Calm,네가 봉인한 것들이 모두 풀렸다. 밑바닥부터 다시 마주하라.,"Everything you sealed has been set free. Face them again, from the very bottom."
+Seal_Exile,1,Merlin,Illust_God_Default,봉인이… 하나씩 끊어지고 있어.,"The seals… are breaking, one by one."
+Seal_Exile,2,Merlin,Illust_God_Default,꽉 버텨! 곧 바닥이야!,Hold on tight! We're almost at the bottom!
+Seal_Exile,3,Merlin,Illust_God_Default,…살아 있어? 맨 처음 숲까지 떨어졌어. 다시 올라가자.,…Are you alive? We fell all the way back to the first forest. Let's climb back up.
+Seal_Regroup,0,Merlin,Illust_God_Default,…살아 있어? 맨 처음 숲까지 떨어졌어.,…Are you alive? We fell all the way back to the first forest.
+Seal_Regroup,1,Merlin,Illust_God_Default,이 몸으론 다시 못 올라가. 거점으로 돌아가서 재정비하자.,We can't climb back up like this. Let's return to the base camp and regroup.
+Seal_Regroup,2,Shadow,Illust_Shadow_Default,봉인이 풀린 놈들이야. 이번엔 제대로 준비하고 와.,Those are bosses with their seals broken. Come back properly prepared this time.
+Lich_Intro_Nightmare,0,Lich,Lich_Portrait,"사슬도, 봉인도 없다.",No chains. No seals.
+Lich_Intro_Nightmare,1,Lich,Lich_Portrait_Calm,봉인으론 끝나지 않는다. 넌 나를 죽여야 한다.,Sealing will not end this. You must kill me.
+Lich_Intro_Nightmare,2,Lich,Lich_Portrait_Calm,"나를 죽이면, 내 안의 멀린도 함께 사라진다.","Kill me, and the Merlin within me vanishes too."
+Lich_Intro_Nightmare,3,Lich,Lich_Portrait_Rage,알면서도 오겠느냐. …그렇다면 받아라.,"You know this, and still you come? …Then take this."
+Lich_Encounter_NM_R1,0,Lich,Lich_Portrait,또 왔느냐. 몇 번을 와도 결말은 같다.,"Back again? However many times you come, the ending is the same."
+Lich_Encounter_NM_R2,0,Lich,Lich_Portrait_Calm,사슬 없는 나를 몇 번이나 보는군.,How many times have you faced me without my chains now?
+Lich_Encounter_NM_R3,0,Lich,Lich_Portrait_Rage,제단이 또 무너지겠군. 너와 함께.,"The altar will crumble again, it seems. Along with you."
+Lich_Page2_Nightmare,0,Lich,Lich_Portrait_Calm,…흥미롭군. 네가 이만큼 강해졌는가.,…Interesting. You have grown this strong?
+Lich_Page3,0,Lich,Lich_Portrait_Rage,영혼이여. 남은 땅은 이 제단 가운데뿐이다.,Soul. The only ground left is the center of this altar.
+Lich_ReverseSeal,0,Lich,Lich_Portrait_Calm,"네가 쓰던 봉인술로, 이번엔 네 기술을 묶어 주마.","With the very sealing magic you used, I will bind your skills this time."
+Lich_MerlinVoice,0,Lich,Lich_Portrait_Calm,"…작은 빛. 이쪽이야, 이리 와.","…Little light. This way, come here."
+Lich_MerlinVoice,1,Merlin,Illust_God_Default,그건 내가 아니야! 도는 빛줄기 틈을 따라 같이 움직여!,That's not me! Move with the gaps between the spinning beams!
+Lich_FinalSpell,0,Lich,Lich_Portrait_Rage,최후의 마법이다. 이 제단째 날려 주마!,My final spell. I will blow away this whole altar!
+Lich_FinalSpell,1,Merlin,Illust_God_Default,청록 봉인석 넷을 세 번씩 쳐! 사슬로 끌어내리자!,Hit each of the four teal seal stones three times! Let's drag it down with the chains!
+Lich_Death_Deep,0,Lich,Lich_Portrait_Dying,또… 이 결말인가.,This… ending again?
+Ending_Morgana,0,Shadow,Illust_Shadow_Default,잘했어.,Well done.
+Ending_Morgana,1,Shadow,Illust_Shadow_Default,네 영혼을 키우는 실험이 완벽하게 끝났으니까.,The experiment to grow your soul is complete. Perfectly.
+Ending_Morgana,2,Shadow,Illust_Shadow_Default,봉인은 처음부터 무너지게 만들었어. 쓰러뜨려야 네가 자라니까.,I made the seals to collapse from the start. You only grow by defeating them.
+Ending_Morgana,3,Shadow,Illust_Shadow_Default,너도. 멀린도. 저 리치도 — 전부 내 계획이었어.,You. Merlin. That Lich — all of it was my plan.
+Ending_Morgana,4,Merlin,Illust_God_Default,모르가나…,Morgana…
+Ending_Morgana,5,Merlin,Illust_God_Default,역시 그 그림자는 너였어.,So that shadow was you all along.
+Ending_Morgana,6,Merlin,Illust_God_Default,아직 끝난 게 아니야.,It's not over yet.
+Ending_Morgana,7,Merlin,Illust_God_Default,…네 계획대로는 안 둬.,…I won't let it go your way.
+Epilogue_First,0,Merlin,Illust_God_Default,…목소리가 흐려. 리치 안에 있던 내 반쪽이 사라졌나 봐.,…My voice is fading. The half of me inside the Lich must be gone.
+Epilogue_First,1,Merlin,Illust_God_Default,그래도 네 영혼을 붙잡은 나는 아직 여기 있어.,But the me who caught your soul is still here.
+Epilogue_First,2,Shadow,Illust_Shadow_Default,감동적이네. 넌 이제 완성품이야. 더 깊은 심연으로 와.,How touching. You're a finished piece now. Come down to the deeper Abyss.
+Epilogue_First,3,Merlin,Illust_God_Default,가지 말라곤 못 해. 가더라도 모르가나 뜻 말고 네 뜻으로 가.,"I can't tell you not to go. But if you do, go by your own will, not Morgana's."
+Ending_Card,0,None,title,랠릭페어리,RelicFairy
+Ending_Card,1,None,header,봉인이 무너진 뒤,After the Seals Fell
+Ending_Card,2,None,,"리치가 쓰러지며, 그 안에 갇힌 멀린의 반쪽도 스러졌다.","As the Lich fell, the half of Merlin trapped inside it faded away too."
+Ending_Card,3,None,,모르가나는 처음부터 봉인이 무너지도록 설계했다.,Morgana had designed the seals to collapse from the very beginning.
+Ending_Card,4,None,,작은 빛은 이제 — 제 발로 심연을 향한다.,Now the little light — walks toward the Abyss on its own.
+Ending_Credits,0,None,title,랠릭페어리,RelicFairy
+Ending_Credits,1,None,, ,
+Ending_Credits,2,None,header,플레이해 주셔서 감사합니다,Thank you for playing
+Ending_Credits,3,None,, ,
+Ending_Credits,4,None,,여정은 심연으로 이어집니다.,The journey continues into the Abyss.
+Lich_Legion,0,Lich,Lich_Portrait_Calm,"일어나라, 제단 아래 묻힌 해골들이여!","Rise, skeletons buried beneath the altar!"
+Lich_Ward,0,Lich,Lich_Portrait,결계여 — 나를 감싸라.,Ward — enfold me.
+Lich_Ward,1,Merlin,Illust_God_Default,결계야! 청록빛 해골을 쓰러뜨려!,A ward! Take down the teal skeletons!
+Lich_Ward_Broken,0,Merlin,Illust_God_Default,결계가 깨졌어! 지금 리치를 쳐!,The ward's broken! Hit the Lich now!
+Lich_Ward_Timeout,0,Lich,Lich_Portrait_Calm,늦었군. 결계에 모은 힘을 받아라.,Too late. Take the power gathered in my ward.
+Lich_Realign,0,Lich,Lich_Portrait_Rage,원소들이여 — 이 제단을 넷으로 갈라라.,Elements — split this altar into four.
+Lich_ChainBreak,0,Lich,Lich_Portrait_Rage,이 사슬… 끊어져라!,These chains… break!
+Lich_DarkRain,0,Lich,Lich_Portrait_Rage,어둠의 비여 — 쏟아져라!,Rain of darkness — pour down!
+NightmareMode_Unlock,0,Shadow,Illust_Shadow_Default,이제 심연의 문에 들어갈 때 악몽을 고를 수 있어.,Now you can choose Nightmare when you enter the gate of the Abyss.
+NightmareMode_Unlock,1,Shadow,Illust_Shadow_Default,악몽은 챕터마다 불리한 규칙이 붙어. 대신 정수를 더 줘.,"Nightmare adds a harsh rule to each chapter. In return, it gives more essence."
+NightmareMode_Unlock,2,Merlin,Illust_God_Default,"…어느 길이든, 고르는 건 너야.","…Whichever path it is, the choice is yours."
+NM_Awaken_Ch1,0,Merlin,Illust_God_Default,봉인이 안 통해… 악몽 속 수호자가 다시 일어나!,The seal won't hold… The Guardian of the nightmare is rising again!
+NM_Awaken_Ch2,0,Merlin,Illust_God_Default,봉인이 안 통해… 악몽 속 화룡이 다시 타올라!,The seal won't hold… The Fire Dragon of the nightmare is flaring up again!
+NM_Awaken_Ch3,0,Merlin,Illust_God_Default,봉인이 안 통해… 모르드레드가 회색 검을 들고 일어났어!,The seal won't hold… Mordred has risen with the grey blade!
+StartRoom_R3,0,Merlin,Illust_God_Default,숨 돌렸으면 움직이자. 봉인할 보스가 아직 남았어.,"If you've caught your breath, let's move. There are still bosses left to seal."
+StartRoom_T10_R1,1,Merlin,Illust_God_Default,오래 머물 곳은 아니야. 가자.,This isn't a place to linger. Let's go.
+StartRoom_T10_R2,0,Merlin,Illust_God_Default,손에 익은 것부터 챙겨. 처음보다 훨씬 빨라졌어.,Grab what feels right in your hand. You've gotten much faster than at the start.
+StartRoom_T10_R3,1,Merlin,Illust_God_Default,"…네가 몇 번 깨어났는지, 전부 세고 있어.",…I'm counting every time you've woken up.
+StartRoom_T30_R1,1,Merlin,Illust_God_Default,"문은 같아도, 너는 매번 달라져.","The door is the same, but you change every time."
+StartRoom_T30_R2,0,Merlin,Illust_God_Default,…가끔 생각해. 너를 부르지 않았다면 어땠을지.,…Sometimes I wonder. What if I hadn't called you here.
+StartRoom_T50_R1,0,Merlin,Illust_God_Default,왔어? 채비는 이제 네가 더 잘 알지.,Here? You know how to prepare better than I do by now.
+StartRoom_T50_R2,0,Merlin,Illust_God_Default,"가자. 말은 줄이고, 걸음은 늘리자.","Let's go. Fewer words, more steps."
+StartRoom_T50_R3,0,Shadow,Illust_Shadow_Default,깨어날 때마다 넌 심연에 더 가까워지는군. …재미있는 일이지.,"Every time you wake, you get closer to the Abyss. …How amusing."
+StartRoom_T50_R4,0,Merlin,Illust_God_Default,여기서 기다리는 건 나 하나야. 그거면 충분해.,I'm the only one waiting here. That's enough.
+StartRoom_Liberation_R1,0,Merlin,Illust_God_Default,봉인은 무너졌어. 이제는 끝을 내러 가는 길이야.,The seals have collapsed. Now this is the road to ending it.
+StartRoom_Liberation_R2,0,Merlin,Illust_God_Default,풀려난 것들이 기다려. 이번엔 쓰러뜨려.,"What's been set free is waiting. This time, take them down."
+StartRoom_Liberation_R3,0,Shadow,Illust_Shadow_Default,봉인이 깨진 뒤로 눈빛이 달라졌군. …마음에 들어.,Your eyes changed after the seals broke. …I like it.
+StartRoom_Liberation_T10_R1,0,Merlin,Illust_God_Default,내 술식이 리치 손에 있어. 이 싸움은 내 몫이기도 해.,My magic is in the Lich's hands. This fight is mine too.
+StartRoom_Liberation_T10_R2,0,Shadow,Illust_Shadow_Default,사슬로 묶던 시절이 그립지 않아? …아니겠지.,Don't you miss the days of binding them in chains? …I guess not.
+StartRoom_Ended_R1,1,Merlin,Illust_God_Default,…네 뜻대로 가. 모르가나 말 말고.,…Go your own way. Not Morgana's.
+StartRoom_Ended_R2,0,Merlin,Illust_God_Default,…내 목소리가 멀어지고 있어. 그래도 난 여기 있어.,…My voice is growing distant. But I'm still here.
+StartRoom_Ended_R3,0,Shadow,Illust_Shadow_Default,"멀린의 목소리, 아직 들려? 내겐 바람 소리 같은데.",Can you still hear Merlin's voice? To me it sounds like the wind.
+StartRoom_Ended_T10_R1,0,Shadow,Illust_Shadow_Default,설계는 끝났어. 이제 넌 어디까지 갈까?,"The design is complete. Now, how far will you go?"
+StartRoom_Ended_T10_R2,0,Merlin,Illust_God_Default,"…끝이 아니라면, 끝까지 같이 가.","…If this isn't the end, let's go together to the end."
+RunClear_T10_R1,1,Merlin,Illust_God_Default,"살아 나오는 게 몸에 뱄네. 그 감각, 잊지 마.",Coming back alive is second nature now. Don't forget that feeling.
+RunClear_T10_R2,0,Merlin,Illust_God_Default,처음 끝까지 갔을 때보다 숨이 고르네. 강해졌어.,Your breathing is steadier than the first time you reached the end. You've gotten stronger.
+RunClear_T30_R1,0,Merlin,Illust_God_Default,익숙해졌을 때가 제일 위험해. 긴장 풀지 마.,The moment it feels familiar is the most dangerous. Stay sharp.
+RunClear_T50_R1,0,Merlin,Illust_God_Default,또 끝까지 갔어. 매번 처음처럼 반가워.,"You reached the end again. I'm as glad as the first time, every time."
+RunClear_T50_R2,0,Merlin,Illust_God_Default,돌아올 때마다 네 영혼의 빛이 조금 더 강해져.,"Every time you come back, your soul's light grows a little stronger."
+RunClear_Liberation_R1,0,Merlin,Illust_God_Default,풀려난 보스들을 하나씩 끝내고 있어. 봉인으론 못 하던 일이야.,You're finishing off the freed bosses one by one. Something the seals never could.
+RunClear_Liberation_R2,0,Shadow,Illust_Shadow_Default,풀려난 보스들을 다시 쓰러뜨렸군. 사슬보다 네 검이 낫네.,You took down the freed bosses again. Your blade beats chains.
+RunClear_Ended_R1,1,Merlin,Illust_God_Default,…잘 다녀왔어.,…Welcome back.
+RunClear_Ended_R2,0,Merlin,Illust_God_Default,…돌아왔네. 다음에 어디로 갈지도 네가 정해.,…You're back. Where we go next is your call too.
+RunFail_T30_R1,0,Shadow,Illust_Shadow_Default,너 전에도 영혼들이 있었어. 다들 멀린한테 같은 위로를 들었지.,There were souls before you. They all heard the same comfort from Merlin.
+RunFail_T30_R2,0,Merlin,Illust_God_Default,…미안해. 다 말해 주지 못했어.,…I'm sorry. I couldn't tell you everything.
+RunFail_T30_R3,0,Shadow,Illust_Shadow_Default,"죽고 돌아오는 이 반복, 누가 짰는지 궁금하지 않아?",This loop of dying and coming back — don't you wonder who built it?
+RunFail_T30_R4,1,Merlin,Illust_God_Default,"오래 걸려도, 이 반복은 꼭 끝낼 거야.","However long it takes, I'll end this loop."
+RunFail_T50_R1,0,Merlin,Illust_God_Default,또 왔네. 어디까지 가 볼래?,Back again. How far do you want to go?
+RunFail_T50_R2,0,Merlin,Illust_God_Default,넘어진 만큼 길을 알게 됐어. 이번엔 그 길로 가.,Every fall taught you the way. Take that way this time.
+RunFail_T50_R3,0,Shadow,Illust_Shadow_Default,멀린의 손이 언제까지 널 붙잡고 있을 수 있을까?,How long can Merlin's hand keep holding on to you?
+RunFail_T50_R4,0,Merlin,Illust_God_Default,말은 됐어. 가자.,Enough talk. Let's go.
+RunFail_T50_R5,0,Merlin,Illust_God_Default,몇 번을 돌아와도 눈빛이 같아. 그게 나를 버티게 해.,"No matter how many times you come back, your eyes stay the same. That's what keeps me going."
+RunFail_M25,0,Shadow,Illust_Shadow_Default,스물다섯 번. …마법사 멀린이 부른 영혼치곤 오래도 버티는군.,Twenty-five times. …You've lasted a long time for a soul summoned by Merlin the mage.
+RunFail_M25,1,Merlin,Illust_God_Default,내 이름을… 네가 어떻게 알아?,My name… How do you know it?
+RunFail_Liberation_R1,0,Merlin,Illust_God_Default,봉인 없이 맞서는 싸움이야. 쓰러져도 다시 가면 돼.,"This is a fight without seals. Even if you fall, just go again."
+RunFail_Liberation_R2,0,Merlin,Illust_God_Default,봉인이 풀린 보스들은 더 거칠어. 첫 공격부터 조심해.,Bosses freed from their seals are fiercer. Watch out from the very first attack.
+RunFail_Liberation_R3,0,Merlin,Illust_God_Default,내 봉인으로 묶었던 보스들이야. 끝도 같이 내자.,These are bosses I bound with my seals. Let's finish them together.
+RunFail_Liberation_T10_R1,1,Merlin,Illust_God_Default,점점 더 멀리 가서 쓰러지네. 나아가고 있는 거야.,You're falling further and further along. That means you're moving forward.
+RunFail_Liberation_T10_R2,0,Merlin,Illust_God_Default,리치가 내 목소리로 불러도 따라가지 마. 그건 내가 아니야.,"Even if the Lich calls you in my voice, don't follow. That's not me."
+RunFail_Liberation_T30_R1,0,Shadow,Illust_Shadow_Default,"봉인이 무너진 게 누구 탓인지, 아직도 모르겠어?",Still don't know whose fault it is the seals collapsed?
+RunFail_Ended_R1,0,Merlin,Illust_God_Default,"…돌아왔어. 내 목소리는 작아져도, 널 붙든 손은 그대로야.","…You're back. My voice may be getting smaller, but the hand holding you hasn't changed."
+RunFail_Ended_R2,0,Shadow,Illust_Shadow_Default,완성품이 넘어지는 것도 보기 나쁘지 않네. 다시 내려가.,"Not a bad sight, a finished piece falling over. Go back down."
+RunFail_Ended_R3,1,Merlin,Illust_God_Default,"…모르가나가 뭐라 하든, 넌 그녀의 것이 아니야.","…Whatever Morgana says, you don't belong to her."
+RunFail_Ended_T10_R1,0,Merlin,Illust_God_Default,…쉬어 가도 돼. 나는 여기 있어.,…It's okay to rest. I'm here.
+RunFail_Ended_T10_R2,0,Shadow,Illust_Shadow_Default,쓰러뜨린 보스들이 몇 번이고 다시 일어서지. 지겹지 않아?,The bosses you beat get back up again and again. Aren't you sick of it?
+Chapter1_Enter_T10_R1,1,Merlin,Illust_God_Default,몇 번째인지는 내가 셀게. 너는 베기만 해.,I'll keep count of how many times. You just keep cutting.
+Chapter1_Enter_T10_R2,0,Merlin,Illust_God_Default,뿌리 소리가 달라졌어. 숲도 너를 알아보는 거야.,The roots sound different. The forest recognizes you too.
+Chapter1_Enter_T30_R1,1,Merlin,Illust_God_Default,몇 번이든 같이 가. 넷을 다 묶을 때까지.,"However many times, let's go together. Until all four are bound."
+Chapter1_Enter_T50_R1,0,Merlin,Illust_God_Default,숲이야. 가자.,The forest. Let's go.
+Chapter1_Enter_T50_R2,0,Merlin,Illust_God_Default,질릴 법도 한데… 넌 늘 진지하네.,You'd think you'd be sick of it by now… but you're always serious.
+Chapter2_Enter_T10_R1,0,Merlin,Illust_God_Default,열기에 익숙해졌다고 불이 약해진 건 아니야. 거리 지켜.,Being used to the heat doesn't make the fire weaker. Keep your distance.
+Chapter2_Enter_T30_R1,0,Merlin,Illust_God_Default,불길 사이로 길이 보이지? 그 감각 그대로 가.,See the path between the flames? Go with that feeling.
+Chapter3_Enter_T10_R1,0,Merlin,Illust_God_Default,여긴 한때 기도하던 성소였어. 지금은 적의 땅이야.,This used to be a sanctum where people prayed. Now it's enemy ground.
+Chapter3_Enter_T30_R1,1,Merlin,Illust_God_Default,모르드레드가 아직 그 검을 쥐고 있다면… 내려놓게 하자.,If Mordred is still gripping that blade… let's make him put it down.
+Chapter4_Enter_T10_R1,0,Merlin,Illust_God_Default,안개 너머에 리치가 있어. 내 기억을 쥔 채로.,Beyond the fog is the Lich. Still holding my memories.
+Chapter4_Enter_T30_R1,0,Merlin,Illust_God_Default,또 마지막 싸움이야. 이번엔 리치를 봉인하자.,"The final fight again. This time, let's seal the Lich."
+BossRoom_Ch1_Enter_Liberation_First,0,Shadow,Illust_Shadow_Default,남은 사슬로 수호자를 붙들 수 있을까?,Can the remaining chains hold the Guardian?
+BossRoom_Ch1_Enter_Liberation_First,1,Merlin,Illust_God_Default,못 붙들어. 이번엔 봉인 말고 쓰러뜨려야 해.,"They can't. This time we have to take it down, not seal it."
+BossRoom_Ch1_Enter_Liberation_R1,0,Merlin,Illust_God_Default,수호자는 쓰러져도 한 번 더 일어나. 대비해.,The Guardian gets back up once more after it falls. Be ready.
+BossRoom_Ch2_Enter_Liberation_First,0,Shadow,Illust_Shadow_Default,화룡이 제 불을 전부 되찾았어.,The Fire Dragon has regained all its fire.
+BossRoom_Ch2_Enter_Liberation_First,1,Merlin,Illust_God_Default,화룡은 쓰러져도 한 번 더 일어나. 두 번째가 진짜야.,The Fire Dragon gets back up once more after it falls. The second time is the real fight.
+BossRoom_Ch2_Enter_Liberation_R1,0,Merlin,Illust_God_Default,또 화룡이야. 불이 꺼질 때까지 같이 버티자.,The Fire Dragon again. Let's hold out together until its fire goes out.
+BossRoom_Ch3_Enter_Liberation_First,0,Merlin,Illust_God_Default,"…모르드레드. 이번엔 봉인이 아니라, 쉬게 해 주러 왔어.","…Mordred. This time we're not here to seal you, but to let you rest."
+BossRoom_Ch3_Enter_Liberation_First,1,Merlin,Illust_God_Default,쓰러뜨려도 회색 검을 들고 다시 일어날 거야.,"Even after he falls, he'll rise again with the grey blade."
+BossRoom_Ch3_Enter_Liberation_R1,0,Merlin,Illust_God_Default,회색 검을 들면 바닥 색이 뒤집혀. 마지막 색의 반대로 가!,"When he takes up the grey blade, the floor colors flip. Go to the opposite of the last color!"
+BossRoom_Ch4_Enter_Liberation_First,0,Shadow,Illust_Shadow_Default,이번엔 아무것도 리치를 묶지 못해. 끝까지 싸울 수 있겠어?,"This time, nothing can bind the Lich. Can you fight to the very end?"
+BossRoom_Ch4_Enter_Liberation_First,1,Merlin,Illust_God_Default,리치는 내 마법으로 덤빌 거야. …이번엔 끝내자.,"The Lich will come at us with my magic. …This time, let's end it."
+BossRoom_Ch4_Enter_Liberation_R1,0,Merlin,Illust_God_Default,리치가 내 목소리를 흉내 내도 따라가지 마.,"Even if the Lich imitates my voice, don't follow it."
+BossRoom_Ch4_Enter_Ended_First,0,Shadow,Illust_Shadow_Default,한 번 쓰러진 리치야. 심연은 그것도 다시 세워 놓지.,A Lich that already fell once. The Abyss stands even that back up.
+BossRoom_Ch4_Enter_Ended_First,1,Merlin,Illust_God_Default,…몇 번이든 다시 쓰러뜨려.,"…Take it down again, as many times as it takes."
+BossRoom_Ch1_Enter_Nightmare_First,0,Shadow,Illust_Shadow_Default,네가 쓰러뜨린 수호자가 악몽 속에서 다시 일어났어.,The Guardian you defeated has risen again in the nightmare.
+BossRoom_Ch2_Enter_Nightmare_First,0,Shadow,Illust_Shadow_Default,네가 끈 화룡의 불이 악몽 속에서 다시 타오르네.,The Fire Dragon's fire you put out is burning again in the nightmare.
+BossRoom_Ch3_Enter_Nightmare_First,0,Merlin,Illust_God_Default,…악몽 속에서도 모르드레드의 검은 무거워.,"…Even in the nightmare, Mordred's blade is heavy."
+DK_Skill_Strike,0,None,,검의 심판,Judgment of the Blade
+DK_Hint_Strike,0,Merlin,Illust_God_Default,떠 있는 검 중 그의 검과 같은 색을 베! 생긴 방패 안으로!,Cut the floating blade that matches the color of his! Get inside the shield it makes!
+DK_Skill_Pyramid,0,None,,무너지는 원탁,The Crumbling Round Table
+DK_Hint_Pyramid,0,Merlin,Illust_God_Default,붉게 차오르는 고리가 터져. 터진 고리로 옮겨!,The rings filling with red will burst. Move into a ring that's already burst!
+DK_Skill_QuickP2,0,None,,세 번의 십자,Three Crosses
+DK_Hint_QuickP2,0,Merlin,Illust_God_Default,네 자리에 십자 베기가 세 번 와. 대각선으로 피해!,A cross slash hits your spot three times. Dodge diagonally!
+BossRoom_Ch4_Enter_Nightmare_First,0,Shadow,Illust_Shadow_Default,완성된 너를 시험하기엔 이 제단만 한 데가 없지.,There's no better place than this altar to test the finished you.
+Kill_Ch3_Scene,0,Merlin,Illust_God_Default,…모르드레드. 이제야 검을 내려놓았어.,…Mordred. He's finally put down his blade.
+Seal_Ch1_Cast,0,Merlin,Illust_God_Default,지금이야… 봉인을 내릴게!,Now… I'll cast the seal!
+Seal_Ch1_Scene,0,Merlin,Illust_God_Default,"뿌리까지 묶었어. …잠들어, 숲의 수호자.","Bound down to the roots. …Sleep, Forest Guardian."
+Return_Ch1,0,Merlin,Illust_God_Default,봉인이 다 풀렸어. 이번엔 처음부터 온 힘으로 올 거야!,All the seals are broken. This time it'll come at full strength from the start!
+Reseal_Cast_Ch1,0,Merlin,Illust_God_Default,지금이야… 다시 봉인할게!,Now… I'll seal it again!
+Reseal_Fail_Ch1,0,Merlin,Illust_God_Default,사슬을 뿌리째 뜯어냈어… 봉인이 안 통해!,It tore the chains out by the roots… The seal won't hold!
+Kill_Ch1_Scene,0,Merlin,Illust_God_Default,이번엔 봉인이 아니라 끝이야. …편히 쉬어.,"This time it's not a seal, it's the end. …Rest easy."
+Kill_Ch1_Scene_R,0,Merlin,Illust_God_Default,숲의 수호자가 조용해졌어.,The Forest Guardian has gone quiet.
+NM_Ch1_Boss,0,ForestGuardian,,악몽 속의 숲은… 끝나지 않는다.,The forest of the nightmare… never ends.
+NM_Ch1_Trait,0,Merlin,Illust_God_Default,수호자가 돌진한 길에 가시가 남아. 그 길은 밟지 마!,The Guardian leaves thorns along its charge path. Don't step on that path!
+Unbound_Roar_Ch1,0,ForestGuardian,,…뿌리가 다시 숨을 쉰다.,…The roots breathe again.
+Seal_Ch2_Cast,0,Merlin,Illust_God_Default,지금이야… 봉인을 내릴게!,Now… I'll cast the seal!
+Seal_Ch2_Scene,0,Merlin,Illust_God_Default,날개를 접어. …이제 잠들 시간이야.,Fold your wings. …It's time to sleep.
+Return_Ch2,0,Merlin,Illust_God_Default,봉인 사슬을 녹여 버렸어. 이번엔 처음부터 날아올 거야!,It melted the sealing chains. This time it'll be flying from the start!
+Reseal_Cast_Ch2,0,Merlin,Illust_God_Default,지금이야… 다시 봉인할게!,Now… I'll seal it again!
+Reseal_Fail_Ch2,0,Merlin,Illust_God_Default,사슬이 녹아 버려… 봉인이 안 통해!,The chains are melting… The seal won't hold!
+Kill_Ch2_Scene,0,Merlin,Illust_God_Default,화룡의 불은 이번엔 다시 타오르지 않아.,"This time, the Fire Dragon's fire won't flare up again."
+Kill_Ch2_Scene_R,0,Merlin,Illust_God_Default,화룡의 불씨 하나 남지 않았어.,Not a single ember of the Fire Dragon is left.
+NM_Ch2_Boss,0,Dragon,,악몽 속에서도 내 불은 꺼지지 않는다.,"Even in a nightmare, my fire does not go out."
+NM_Ch2_Trait,0,Merlin,Illust_God_Default,화염구 비가 두 번 내려. 첫 비 뒤엔 옅은 칸을 피해!,"The fireball rain falls twice. After the first, avoid the faint tiles!"
+Unbound_Roar_Ch2,0,Dragon,,드디어… 하늘이 내 것이다.,At last… the sky is mine.
+Seal_Ch3_Cast,0,Merlin,Illust_God_Default,지금이야… 봉인을 내릴게!,Now… I'll cast the seal!
+Seal_Ch3_Scene,0,Merlin,Illust_God_Default,"검을 내려놔, 기사여. …이제 쉬게 하자.","Put down your blade, knight. …Let's let you rest now."
+Return_Ch3,0,Merlin,Illust_God_Default,봉인이 다 풀렸어. 이번엔 처음부터 온 힘으로 벨 거야!,All the seals are broken. This time he'll swing at full strength from the start!
+Reseal_Cast_Ch3,0,Merlin,Illust_God_Default,지금이야… 다시 봉인할게!,Now… I'll seal him again!
+Reseal_Fail_Ch3,0,Merlin,Illust_God_Default,사슬을 검으로 베어 냈어… 봉인이 안 통해!,He cut through the chains with his blade… The seal won't hold!
+Kill_Ch3_Scene_R,0,Merlin,Illust_God_Default,모르드레드의 검이 멈췄어.,Mordred's blade has stopped.
+NM_Ch3_Boss,0,DeathKnight,,악몽 속에서도… 내 기사의 맹세는 부서진 채다.,Even in the nightmare… my knight's oath remains broken.
+NM_Ch3_Trait,0,Merlin,Illust_God_Default,금빛 환영 기수가 서면 모르드레드가 세져. 기수부터 베어!,"When the golden phantom standard-bearer appears, Mordred gets stronger. Cut the standard-bearer first!"
+Unbound_Roar_Ch3,0,DeathKnight,,이 검을 막을 것은… 이제 없다.,Nothing… can stop this blade now.
+RunClear_T30_R2,0,Merlin,Illust_God_Default,이젠 네가 먼저 길을 알아. 나는 뒤를 볼게.,Now you know the way before I do. I'll watch your back.
+Chapter1_Enter_T30_R2,0,Merlin,Illust_God_Default,숲이 길을 바꿔도 넌 금방 찾아. 그걸 믿고 가.,"Even when the forest shifts its paths, you find the way fast. Trust that and go."
+Chapter2_Enter_T10_R2,0,Merlin,Illust_God_Default,불길 앞에서 물러선 적 없잖아. 이번에도.,You've never backed away from the flames. Not this time either.
+Chapter2_Enter_T30_R2,0,Merlin,Illust_God_Default,이 열기 속에서도 손이 안 떨리네. 가자.,"Your hands don't shake, even in this heat. Let's go."
+Chapter3_Enter_T10_R2,0,Shadow,Illust_Shadow_Default,"여기서 올린 기도, 누가 들었을 것 같아?",The prayers offered here — who do you think heard them?
+Chapter3_Enter_T30_R2,0,Merlin,Illust_God_Default,성소의 길은 이제 네가 더 잘 알아.,You know the sanctum's paths better than I do now.
+Chapter4_Enter_T10_R2,0,Merlin,Illust_God_Default,안개가 짙어지면 리치가 가까운 거야. 숨 고르고 가.,"When the fog thickens, the Lich is near. Catch your breath and go."
+Chapter4_Enter_T30_R2,0,Merlin,Illust_God_Default,"마지막 문이 익숙해졌다는 건, 그만큼 멀리 왔다는 뜻이야.","If the final door feels familiar, it means you've come that far."
+Chapter1_Enter_Liberation_R2,0,Merlin,Illust_God_Default,수호자는 두 번 일어서. 첫 번째에 다 쏟지 마.,The Guardian rises twice. Don't spend everything on the first.
+Chapter1_Enter_Liberation_T10_R1,0,Shadow,Illust_Shadow_Default,풀려난 숲에서도 지치질 않는군. 누굴 닮은 걸까?,"Still not tired, even in the freed forest. Who do you take after?"
+Chapter1_Enter_Liberation_T10_R2,0,Merlin,Illust_God_Default,봉인이 풀려 숲이 더 사나워졌어. 그래도 길은 같아.,"With its seal broken, the forest's gotten wilder. But the path is the same."
+Chapter2_Enter_Liberation_R2,0,Merlin,Illust_God_Default,사슬 풀린 화룡은 하늘을 써. 위를 봐.,The unchained Fire Dragon uses the sky. Look up.
+Chapter3_Enter_Liberation_R2,0,Merlin,Illust_God_Default,갈라진 검은 두 번 벤다. 두 번 피해.,The split blade cuts twice. Dodge twice.
+Chapter4_Enter_Liberation_R2,0,Merlin,Illust_God_Default,이번엔 묶지 않아. 끝을 내러 가.,This time we don't bind it. We go to end it.
+Chapter1_Enter_Nightmare_R2,0,Shadow,Illust_Shadow_Default,완성품이 뿌리에 걸려 넘어질까? 지켜볼게.,Will the finished piece trip over a root? I'll be watching.
+Chapter1_Enter_Nightmare_T10_R1,0,Merlin,Illust_God_Default,…악몽은 매번 달라. 끝까지 방심하지 마.,…The nightmare is different every time. Don't let your guard down until the end.
+Chapter1_Enter_Nightmare_T10_R2,0,Merlin,Illust_God_Default,꿈이라도 아픈 건 진짜야. 조심해.,"It may be a dream, but the pain is real. Be careful."
+Chapter2_Enter_Nightmare_R2,0,Merlin,Illust_God_Default,…목소리가 닿는 데까진 같이 갈게.,…I'll go with you as far as my voice can reach.
+Chapter3_Enter_Nightmare_R2,0,Shadow,Illust_Shadow_Default,새 서약 없이 싸우는 완성품이라. …그것도 보고 싶었어.,"A finished piece fighting without new covenants. …I wanted to see that, too."
+Chapter4_Enter_Nightmare_R2,0,Merlin,Illust_God_Default,술식이 거꾸로 흘러서 스킬이 늦게 돌아와. 아껴 써.,"My magic is flowing backward, so your skills recharge slower. Use them wisely."
+RunFail_Liberation_R4,0,Merlin,Illust_God_Default,보스들이 봉인에 눌렸던 힘까지 되찾았어. 얕보지 마.,The bosses have regained even the power the seals held down. Don't underestimate them.
+RunFail_Liberation_R5,0,Merlin,Illust_God_Default,다시 가자. 풀려난 보스들은 기다려 주지 않아.,Let's go again. The freed bosses won't wait for us.
+RunFail_Liberation_T10_R3,0,Merlin,Illust_God_Default,보스들도 원래는 이렇게 날뛰던 게 아니었어. 편히 보내 주자.,The bosses didn't always rage like this. Let's let them rest in peace.
+RunFail_Liberation_T30_R2,0,Merlin,Illust_God_Default,…봉인이 무너진 건 내 탓이야. 그러니 끝까지 같이 가.,…The seals collapsed because of me. So let's go to the end together.
+RunFail_Liberation_T50_R1,0,Shadow,Illust_Shadow_Default,넘어져도 끝내러 가는군. 리치가 제일 싫어할 고집이야.,"You fall, and still you go to finish it. The kind of stubbornness the Lich hates most."
+RunFail_Liberation_T50_R2,0,Merlin,Illust_God_Default,한 층씩 다시 올라가자. 그 끝에서 리치가 기다려.,"Let's climb back up, one floor at a time. The Lich waits at the top."
+RunFail_Liberation_T50_R3,0,Merlin,Illust_God_Default,"보스들은 사슬에 묶였었지만, 넌 네 뜻으로 싸워. 잊지 마.","The bosses were bound in chains, but you fight by your own will. Don't forget that."
+RunFail_Ended_R4,0,Merlin,Illust_God_Default,…다시 걸으면 돼. 천천히.,…You can just walk again. Slowly.
+RunFail_Ended_T10_R3,0,Merlin,Illust_God_Default,…길은 내가 기억해 둘게. 넌 걷기만 해.,…I'll remember the way. You just walk.
+RunFail_Ended_T30_R1,0,Shadow,Illust_Shadow_Default,널 완성한 내 앞에서 또 넘어지는군. 흥미로운 결함이야.,"Falling again, right in front of me — the one who finished you. An interesting flaw."
+RunFail_Ended_T30_R2,0,Merlin,Illust_God_Default,"…내 말이 점점 짧아져도, 끝까지 너를 보고 있어.","…Even as my words get shorter, I'm watching you to the end."
+RunFail_Ended_T50_R1,0,Merlin,Illust_God_Default,"…얼마나 깊이 가든, 너를 놓진 않아.","…No matter how deep you go, I won't let go of you."
+RunFail_Ended_T50_R2,0,Merlin,Illust_God_Default,…가자.,…Let's go.
+RunFail_Ended_T50_R3,0,Merlin,Illust_God_Default,"…리치를 쓰러뜨린 뒤에도 계속 가는 건, 네가 고른 길이야.",…Going on even after beating the Lich — that's the path you chose.
+StartRoom_Liberation_T30_R1,0,Merlin,Illust_God_Default,봉인 말고 끝을 내기로 했지. 몇 번이고 지킬 거야.,"We decided to end it, not seal it. I'll keep to that, as many times as it takes."
+StartRoom_Liberation_T30_R2,0,Merlin,Illust_God_Default,봉인이 풀린 만큼 적도 세졌어. 너도 그만큼 강해졌고.,"With the seals gone, the enemies got stronger. And so did you."
+StartRoom_Liberation_T50_R1,0,Merlin,Illust_God_Default,오늘은 몇이나 끝낼 수 있을까. 가자.,How many can we finish today? Let's go.
+StartRoom_Liberation_T50_R2,0,Merlin,Illust_God_Default,가자. 끝낼 상대가 아직 남았어.,Let's go. There are still ones left to finish.
+StartRoom_Ended_T30_R1,0,Shadow,Illust_Shadow_Default,"아래가 부르는 소리, 너도 들리잖아.",You can hear it too — the call from down below.
+StartRoom_Ended_T30_R2,0,Merlin,Illust_God_Default,"…내 힘은 약해졌어도, 넌 그만큼 강해졌어.","…My power has weakened, but you've grown that much stronger."
+StartRoom_Ended_T50_R1,0,Merlin,Illust_God_Default,…돌아올 곳은 여기야.,…This is where you come back to.
+StartRoom_Ended_T50_R2,0,Merlin,Illust_God_Default,…다녀와.,…See you soon.
+RunClear_Liberation_T10_R1,0,Merlin,Illust_God_Default,풀려난 보스들이 하나씩 조용해져. 이게 맞는 길이야.,"The freed bosses are going quiet, one by one. This is the right path."
+RunClear_Liberation_T10_R2,0,Merlin,Illust_God_Default,내 봉인이 무너진 뒷수습을 네가 하고 있어. 잊지 않을게.,You're cleaning up after my collapsed seals. I won't forget that.
+RunClear_Liberation_T50_R1,0,Merlin,Illust_God_Default,이젠 내가 걱정할 틈도 없네.,You don't even give me a chance to worry anymore.
+RunClear_Liberation_T50_R2,0,Merlin,Illust_God_Default,또 끝냈어. 고마워.,Finished again. Thank you.
+RunClear_Ended_T10_R1,0,Shadow,Illust_Shadow_Default,"심연 바닥에서 돌아오는 길, 익숙하지? 그 아래가 더 있어.","The way back from the bottom of the Abyss feels familiar, doesn't it? There's more below."
+RunClear_Ended_T10_R2,0,Merlin,Illust_God_Default,…무사해서 다행이야.,…I'm glad you're safe.
+RunClear_Ended_T50_R1,0,Shadow,Illust_Shadow_Default,끝없는 심연을 산책하듯 다니는군. 내 작품 중 최고야.,Strolling through the endless Abyss like it's a walk. My finest work.
+RunClear_Ended_T50_R2,0,Merlin,Illust_God_Default,…기다리고 있었어.,…I was waiting for you.
+RelicMemory_Recall_gawain,0,None,,"…정오의 해 아래서, 나는 지지 않았다.","…Under the noon sun, I did not lose."
+RelicMemory_Recall_gawain,1,None,,"약속대로, 녹색 기사의 도끼 앞에 목을 내밀었다.","As promised, I bared my neck before the Green Knight's axe."
+RelicMemory_Recall_gawain,2,None,,"아서왕께 서임을 받던 날, 해가 높이 떠 있었다.","On the day King Arthur knighted me, the sun hung high."
+RelicMemory_Recall_gawain_Liberation,0,None,,내 아우들이 랜슬롯의 검에 쓰러졌다.,My brothers fell to Lancelot's blade.
+RelicMemory_Recall_gawain_Liberation,1,None,,"랜슬롯과 싸운 날, 정오가 지나자 내 힘도 기울었다.","The day I fought Lancelot, my strength waned once noon had passed."
+RelicMemory_Recall_gawain_Liberation,2,None,,원탁의 기사들이 둘로 갈라져 서로 검을 겨눴다.,The Knights of the Round Table split in two and turned their blades on each other.
+RelicMemory_Recall_gawain_Nightmare,0,None,,랜슬롯을 용서하지 않겠다 했다. 죽기 직전까지는.,I swore I would never forgive Lancelot. Until the moment before my death.
+RelicMemory_Recall_gawain_Nightmare,1,None,,"왕을 지키는 대신, 아우들의 복수에 매달렸다.","Instead of protecting the king, I clung to vengeance for my brothers."
+RelicMemory_Recall_gawain_Nightmare,2,None,,랜슬롯에게 입은 상처가 다시 터졌다. 그래도 싸웠다.,"The wound Lancelot gave me reopened. Still, I fought."
+RelicMemory_Recall_lancelot,0,None,,호수의 기사 랜슬롯. 그 이름에 부끄럽지 않으려 했다.,"Lancelot, Knight of the Lake. I tried to be worthy of that name."
+RelicMemory_Recall_lancelot,1,None,,내 검은 아서왕을 위해 뽑은 것이었다.,My blade was drawn for King Arthur.
+RelicMemory_Recall_lancelot,2,None,,"기사가 되던 날, 내 맹세는 왕을 향한 것 하나였다.","On the day I became a knight, my oath was to the king alone."
+RelicMemory_Recall_lancelot_Liberation,0,None,,"왕비를 구하러 간 날, 원탁의 동료들을 베었다.","The day I went to save the queen, I cut down my comrades of the Round Table."
+RelicMemory_Recall_lancelot_Liberation,1,None,,"모든 것을 가졌고, 모든 것을 잃었다.","I had everything, and I lost everything."
+RelicMemory_Recall_lancelot_Liberation,2,None,,"미쳐서 숲을 헤매는 동안, 내 이름마저 잊었다.","While I wandered the forest in madness, I forgot even my own name."
+RelicMemory_Recall_lancelot_Nightmare,0,None,,왕을 사랑했다. 그리고 왕을 배신했다.,I loved the king. And I betrayed the king.
+RelicMemory_Recall_lancelot_Nightmare,1,None,,광기는 핑계였다. 무슨 짓을 하는지 알고 있었다.,Madness was an excuse. I knew what I was doing.
+RelicMemory_Recall_lancelot_Nightmare,2,None,,내가 지킨다던 것은 결국 나 자신이었다.,"What I claimed to protect was, in the end, only myself."
+RelicMemory_Return_First,0,Merlin,Illust_God_Default,유물에 깃든 기사의 기억이야. 고른 기억은 이번 런 동안 유물을 강하게 해.,These are the memories of the knight within the relic. The memory you choose strengthens the relic for this run.
+RelicMemory_Return_R1,0,Merlin,Illust_God_Default,같은 꼬리표 기억을 모을수록 유물이 한 단계씩 세져. 이번 런 동안이야.,"The more memories with the same tag you gather, the stronger the relic gets, one tier at a time. For this run."
+RelicMemory_Return_R2,0,Shadow,Illust_Shadow_Default,기억이 하나 더 돌아왔군. 다 모이면 넌 뭐가 될까?,"Another memory has returned. Once they're all gathered, what will you become?"
+RelicMemory_Return_Liberation_First,0,Merlin,Illust_God_Default,…아픈 기억이야. 그래도 놓지 마.,…It's a painful memory. But don't let go of it.
+RelicMemory_Return_Liberation_R1,0,Merlin,Illust_God_Default,원탁이 무너질 걸 알았어. …막지는 못했지만.,I knew the Round Table would fall. …I just couldn't stop it.
+RelicMemory_Return_Liberation_R2,0,Merlin,Illust_God_Default,아픈 기억도 같은 꼬리표끼리 모으면 유물이 한 단계 더 세져.,Painful memories count too — gather the same tag and the relic grows a tier stronger.
+RelicMemory_Return_Nightmare_First,0,Merlin,Illust_God_Default,"기사가 잊고 싶던 기억도, 이제 네 힘이야.",Even the memories the knight wanted to forget are your strength now.
+RelicMemory_Return_Nightmare_R1,0,Shadow,Illust_Shadow_Default,기억이 쌓일수록 무겁지. 그 무게가 널 강하게 해.,"The more memories pile up, the heavier they get. That weight makes you stronger."
+RelicMemory_Return_Nightmare_R2,0,Merlin,Illust_God_Default,그 기사도 이 기억을 지고 싸웠어. 너도 가져가.,That knight fought carrying this memory too. Take it with you.
+Covenant_FirstWrite_First,0,Merlin,Illust_God_Default,첫 줄이면 충분해. 다음 챕터 제단에서 이어 쓸 수 있어.,One line is enough for now. You can keep writing at the next chapter's altar.
+Covenant_FirstWrite_R1,0,Merlin,Illust_God_Default,새 서약서야. 챕터마다 한 줄씩 이어 쓰면 돼.,A new covenant. Just add one line per chapter.
+Covenant_FirstWrite_R2,0,Shadow,Illust_Shadow_Default,또 새 서약서군. 이번엔 몇 줄까지 쓸 셈이지?,Another new covenant. How many lines will you write this time?
+Covenant_Append_First,0,Merlin,Illust_God_Default,앞 줄 효과가 발동하면 방금 이은 줄 효과도 이어서 발동해.,"When the line before triggers, the line you just added triggers right after it."
+Covenant_Append_R1,0,Merlin,Illust_God_Default,한 줄 더 늘었어. 길수록 한 번에 터지는 효과가 많아져.,"One more line. The longer it gets, the more effects go off at once."
+Covenant_Append_R2,0,Shadow,Illust_Shadow_Default,쓴 만큼 너도 서약에 묶이는 거야. 알고 쓰는 거지?,"The more you write, the more the covenant binds you too. You know that, right?"
+Covenant_Rewrite_First,0,Merlin,Illust_God_Default,고쳐 써도 괜찮아. 서약은 네 싸움에 맞춰 바꾸는 거야.,It's fine to rewrite it. A covenant is meant to change to fit your fight.
+Covenant_Rewrite_R1,0,Shadow,Illust_Shadow_Default,지운다고 없던 일이 되진 않아.,Erasing it doesn't make it never have happened.
+Covenant_Full_First,0,Merlin,Illust_God_Default,서약서가 가득 찼어. 이제부턴 고쳐 쓰기만 할 수 있어.,"The covenant is full. From now on, you can only rewrite it."
+Covenant_ChainEnd_First,0,Merlin,Illust_God_Default,서약서 끝 줄까지 한 번에 발동했어. 줄이 길수록 한 번에 받는 효과가 많아.,"The whole covenant triggered, down to the last line. The longer the chain, the more effects you get at once."
+Covenant_ChainEnd_R1,0,Merlin,Illust_God_Default,"끝 줄까지 이어졌어. 그 흐름, 끊지 마.",It chained all the way to the last line. Don't break that flow.
+DK_Intro_FinisherCall,0,Mordred,,<color=#E0453F>이 일격으로 끝내겠다. 원탁째 무너져라!</color>,"<color=#E0453F>This strike ends it. Fall, Round Table and all!</color>"
+DK_Intro_Defeat,0,Mordred,,"<color=#E0453F>그대의 검은 아직 내게 닿지 않는다. 다시 일어선다면, 나를 찾아오라.</color>","<color=#E0453F>Your blade does not yet reach me. If you rise again, come and find me.</color>"
+Altar_Liberation,0,Merlin,Illust_God_Default,"기억의 제단 「여정」에 새 칸 3개가 열렸어 — 받는 피해 감소, 쓰러질 피해 한 번 버티기, 요정의 샘 회복 증가. 먼저 사 둬.","Three new slots opened on the Memory Altar's ""Journey"" — less damage taken, survive one fatal hit, and more healing from the Fairy Spring. Get them first."
+RelicTip_Gawain_Dawn,0,Merlin,Illust_God_Default,가웨인의 해는 싸울 때만 돌아. 지금은 여명 — 적을 칠 때마다 태양흔이 쌓여.,Gawain's sun only turns while you fight. Right now it's Dawn — every hit on an enemy builds Sunmarks.
+RelicTip_Gawain_Noon,0,Merlin,Illust_God_Default,정오야! 쌓아 둔 태양흔이 한꺼번에 터지고 너도 세져. 지금 Q로 해를 떨어뜨려.,It's Noon! Your stored Sunmarks burst all at once and you get stronger. Drop the sun with Q now.
+RelicTip_Gawain_Dusk,0,Merlin,Illust_God_Default,황혼엔 Q가 잠겨. 적을 쓰러뜨릴수록 다음 해가 빨리 떠.,"At Dusk, Q is locked. The more enemies you defeat, the sooner the next sun rises."
+RelicTip_Lancelot_Madness,0,Merlin,Illust_God_Default,"칠수록 광기가 차올라 세지지만, 그만큼 아프게 맞아. 3초 안 치면 줄어.","Every hit fills your Madness and makes you stronger, but you take harder hits too. Stop hitting for 3 seconds and it drops."
+RelicTip_Lancelot_Frenzy,0,Merlin,Illust_God_Default,광기 40 — 광란이야! 지금 Q로 심판을 내려.,Madness at 40 — Frenzy! Bring down Judgment with Q now.
+RelicTip_Lancelot_FrenzyEnd,0,Merlin,Illust_God_Default,광란이 끝나면 광기는 0부터 다시 쌓여.,"When Frenzy ends, Madness builds up again from 0."
+RelicTip_Evolution_Open,0,Merlin,Illust_God_Default,이제 보스를 쓰러뜨릴 때마다 유물 진화 카드가 나와. 한 번 고르면 런 끝까지 가.,"From now on, each boss you defeat offers a relic evolution card. Once picked, it lasts until the end of the run."

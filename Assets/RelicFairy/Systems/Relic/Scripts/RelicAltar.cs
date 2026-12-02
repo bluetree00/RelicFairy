@@ -13,12 +13,40 @@ using UnityEngine;
 public class RelicAltar : MonoBehaviour
 {
     private const float PromptOffsetY = 1.8f;
+    private const float AltarOutSeconds = 0.6f;   // 고른 제단이 툭 꺼지지 않게(10-12 디졸브 ②)
 
     // 현재 선택된 유물 제단(단 하나). 다른 제단 선택 시 이전 것을 복귀시키기 위한 공유 상태.
     private static RelicAltar s_selected;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     private static void ResetStatics() => s_selected = null;
+
+    /// <summary>
+    /// 거점 유물 제단 중 이 이름의 유물(지난 세팅 복원 · 10-30). 제단이 가진 바로 그 에셋을 돌려준다 —
+    /// 빌드에선 Addressables로 따로 불러온 사본이 제단 것과 다른 인스턴스라 <see cref="SyncSelection"/>이 제단을 못 찾았다(고른 유물인데 제단이 그대로 남음).
+    /// </summary>
+    public static RelicClassSO FindInScene(string assetName)
+    {
+        foreach (var a in FindObjectsByType<RelicAltar>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+            if (a.relicClass != null && a.relicClass.name == assetName) return a.relicClass;
+        return null;
+    }
+
+    /// <summary>지난 세팅으로 유물을 쥐여 준 채 거점에 들어왔다(10-29) — 그 제단을 고른 상태로 바로 숨긴다(화면이 아직 검다).
+    /// 다른 제단을 고르면 지금처럼 이 제단이 디졸브로 돌아온다(<see cref="Deselect"/>).</summary>
+    public static void SyncSelection(RelicClassSO relic)
+    {
+        if (relic == null) return;
+        foreach (var a in FindObjectsByType<RelicAltar>(FindObjectsSortMode.None))
+        {
+            if (a.relicClass != relic) continue;
+            s_selected = a;
+            a._claimed = true;
+            a._player  = null;
+            a.gameObject.SetActive(false);
+            return;
+        }
+    }
 
     [Header("유물")]
     [SerializeField] private RelicClassSO relicClass;
@@ -31,6 +59,8 @@ public class RelicAltar : MonoBehaviour
     [SerializeField] private TMP_FontAsset worldTextFont;
     [SerializeField] private float textHeight = 1.4f;
     [SerializeField] private float textSize = 3f;
+    [Tooltip("이름표·[F] 안내를 옮긴다(이 오브젝트 로컬) — 베이스캠프 유물 제단은 받침 위 빛기둥 한가운데 떠서 빛에 묻혔다(98 09-28)")]
+    [SerializeField] private Vector3 labelOffset;
 
     private PlayerController _player;
     private bool _claimed;
@@ -44,16 +74,23 @@ public class RelicAltar : MonoBehaviour
     private void Start()
     {
         _camTransform = Camera.main != null ? Camera.main.transform : null;
+        // 유물 표현 이펙트(Vefects 아이템 기둥 — 가웨인 금 · 랜슬롯 보라)는 끈다: 런의 보상 등급 기둥과 같은 자원이라
+        // 「가웨인 = 전설 · 랜슬롯 = 에픽」으로 읽혔다(10-11 이펙트 톤 2차 V-13). 제단 광원 · 석상 · 이름표가 유물 자리를 말한다.
+        if (relicVfx != null) relicVfx.SetActive(false);
         CreateWorldText();
         CreatePrompt();
+        BaseCampLabelRule.Register(transform);   // 이름표는 가까이 간 곳 하나만(2차 개편 09-29)
     }
 
     private void Update()
     {
         BillboardTexts();
         if (_claimed || _player == null) return;
+        if (UIInputGate.Blocked) return;
         if (Input.GetKeyDown(KeyCode.F)) OpenInfoPopup();
     }
+
+    private void OnDestroy() => BaseCampLabelRule.Unregister(transform);
 
     private void OnTriggerEnter(Collider other)
     {
@@ -122,6 +159,8 @@ public class RelicAltar : MonoBehaviour
 
         Debug.Log($"[RelicAltar] 유물 선택: {relicClass.DisplayName} ({relicClass.Id})");
 
+        // 얻기 연출 — 석상 눈빛이 번쩍인 뒤 유물 빛이 몸으로 내려앉는다(재스폰된 새 몸을 따라감, 베이스캠프에서만)
+        BaseCampFxDirector.Instance?.PlayAcquire(transform.position + Vector3.up * 3.8f, BaseCampFxDirector.AcquireKind.Relic);
         BaseCampBootstrapper.Instance?.RespawnWithLoadout();
 
         Select();
@@ -134,7 +173,8 @@ public class RelicAltar : MonoBehaviour
         _player = null;
         ShowPrompt(false);
         if (relicVfx != null) relicVfx.SetActive(false);   // 유물 표현 이펙트도 함께 숨김
-        gameObject.SetActive(false);
+        // 디졸브로 사라진 뒤 끈다 — 끄면 원본 재질로 돌아간다(84 공용 수정). 그새 다시 열리면(Deselect) 등장이 되돌린다
+        DissolveEffect.PlayDisappear(gameObject, AltarOutSeconds, () => { if (this != null && _claimed) gameObject.SetActive(false); });
     }
 
     /// <summary>선택 해제 — 제단을 디졸브로 다시 등장시켜 재선택 가능하게 한다.</summary>
@@ -143,7 +183,7 @@ public class RelicAltar : MonoBehaviour
         _claimed = false;
         _player = null;
         ShowPrompt(false);
-        if (relicVfx != null) relicVfx.SetActive(true);    // 복귀 시 유물 표현 이펙트 재등장
+        // 유물 표현 이펙트(Vefects 아이템 기둥)는 다시 켜지 않는다 — Start에서 끈 채 둔다(10-11 톤 2차 V-13)
         DissolveEffect.PlayAppear(gameObject, 0.5f);
     }
 
@@ -151,8 +191,19 @@ public class RelicAltar : MonoBehaviour
 
     private void BillboardTexts()
     {
-        if (_camTransform == null) return;
-        if (_worldText != null) _worldText.transform.rotation = _camTransform.rotation;
+        if (_camTransform == null)
+        {
+            // 시작 때 카메라가 아직 없었으면(테스트 허브 → 베이스캠프 등) 여기서 다시 잡는다 — Start 한 번만 잡으면 라벨이 영영 안 돈다.
+            var cam = Camera.main;
+            if (cam == null) return;
+            _camTransform = cam.transform;
+        }
+        if (_worldText != null)
+        {
+            _worldText.transform.rotation = _camTransform.rotation;
+            bool show = BaseCampLabelRule.IsShown(transform);
+            if (_worldText.enabled != show) _worldText.enabled = show;
+        }
         if (_promptGo != null && _promptGo.activeSelf) _promptGo.transform.rotation = _camTransform.rotation;
     }
 
@@ -160,7 +211,7 @@ public class RelicAltar : MonoBehaviour
     {
         var go = new GameObject("RelicLabel");
         go.transform.SetParent(transform, false);
-        go.transform.localPosition = Vector3.up * textHeight;
+        go.transform.localPosition = Vector3.up * textHeight + labelOffset;
 
         _worldText = go.AddComponent<TextMeshPro>();
         if (worldTextFont != null) _worldText.font = worldTextFont;
@@ -169,15 +220,15 @@ public class RelicAltar : MonoBehaviour
         _worldText.alignment = TextAlignmentOptions.Center;
         _worldText.color = new Color(0.9f, 0.7f, 0.2f);
         _worldText.textWrappingMode = TextWrappingModes.NoWrap;
-        _worldText.sortingOrder = 10;
-        TMPOutlineHelper.ApplyDefault(_worldText);
+        _worldText.sortingOrder = UISortingOrder.WorldLabel;
+        TMPOutlineHelper.ApplySoftShadow(_worldText);
     }
 
     private void CreatePrompt()
     {
         _promptGo = new GameObject("InteractPrompt");
         _promptGo.transform.SetParent(transform, false);
-        _promptGo.transform.localPosition = Vector3.up * PromptOffsetY;
+        _promptGo.transform.localPosition = Vector3.up * PromptOffsetY + labelOffset;
 
         _promptText = _promptGo.AddComponent<TextMeshPro>();
         if (worldTextFont != null) _promptText.font = worldTextFont;
@@ -185,9 +236,9 @@ public class RelicAltar : MonoBehaviour
         _promptText.alignment = TextAlignmentOptions.Center;
         _promptText.color = Color.white;
         _promptText.textWrappingMode = TextWrappingModes.NoWrap;
-        _promptText.sortingOrder = 11;
-        TMPOutlineHelper.ApplyDefault(_promptText);
-        _promptText.text = "<color=#FFD700>[F]</color> 유물 선택";
+        _promptText.sortingOrder = UISortingOrder.WorldPrompt;
+        TMPOutlineHelper.ApplySoftShadow(_promptText);
+        _promptText.text = Loc.F("<color={0}>[F]</color> 유물 선택", UIPalette.GoldHex);   // 화면 언어(11-02 Q11)
 
         _promptGo.SetActive(false);
     }

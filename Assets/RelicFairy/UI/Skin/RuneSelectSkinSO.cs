@@ -16,6 +16,10 @@ public sealed class RuneSelectSkinSO : ScriptableObject
     [Tooltip("룬 획득 바탕 — 전면 일러스트(9-slice 아님). 창 전체를 덮는다.")]
     public Sprite background;
     public Sprite titleBar;
+    [Tooltip("10-19 힉스필드 창 틀(흑요석 돌 · 은금 상감 · 보라/청록 안쪽 빛 · 9칸) — 있으면 위 전면 일러스트 대신 창에 깐다.")]
+    public Sprite windowFrame;
+    [Tooltip("10-29 힉스필드 창 안쪽 그림(흑요석 판 · 모서리 룬 고리) — 틀 9칸 안쪽에 깐다. 없으면 틀 채움색 그대로.")]
+    public Sprite windowInterior;
 
     [Header("카드")]
     [Tooltip("룬 획득 카드 — 테두리 라인아트(9-slice).")]
@@ -28,6 +32,8 @@ public sealed class RuneSelectSkinSO : ScriptableObject
     [Header("모양 미리보기")]
     [Tooltip("룬 타일 — 도형을 이루는 한 칸. 속성색으로 곱해 쓴다.")]
     public Sprite runeTile;
+    [Tooltip("10-29 힉스필드 룬 실물 판 바탕(돌 제단 홈) — 있으면 룬 타일 대신 판에 깐다.")]
+    public Sprite showcaseBackdrop;
     [Tooltip("룬조각 속성 엠블럼 — 카드 속성 배지. ElementDef.Order(불/얼음/전기/풀/빛/어둠).")]
     public Sprite[] elementPiece = new Sprite[6];
 
@@ -46,6 +52,21 @@ public sealed class RuneSelectSkinSO : ScriptableObject
     [Header("버튼")]
     public Sprite confirmButton;   // 선택
     public Sprite skipButton;      // 넘기기
+
+    [Header("등급 보석 테두리 — ItemRarity 순서(0=Common 1=Rare 2=Epic 3=Legendary)")]
+    [SerializeField, Tooltip("네 귀퉁이 모서리 조각(좌상단 모양). 나머지 셋은 코드가 뒤집어 쓴다. 서약 카드의 철·블루·보라·골드 테두리를 그대로 쓴다.")]
+    private Sprite[] rarityCorner = new Sprite[4];
+    [SerializeField, Tooltip("위·아래 가운데 장식바.")]
+    private Sprite[] rarityBar = new Sprite[4];
+
+    public Sprite RarityCorner(ItemRarity rarity) => Pick(rarityCorner, (int)rarity);
+    public Sprite RarityBar(ItemRarity rarity)    => Pick(rarityBar, (int)rarity);
+
+    [Header("10-19 힉스필드 등급 카드 틀 — ItemRarity 순서(0=Common 1=Rare 2=Epic 3=Legendary)")]
+    [SerializeField, Tooltip("흑요석 돌 · 등급별 상감 · 안쪽 빛 · 모서리 보석(9칸). 있으면 등급색 선 · 보석 조각 대신 카드 바탕에 깐다.")]
+    private Sprite[] rarityCardFrame = new Sprite[4];
+
+    public Sprite RarityCardFrame(ItemRarity rarity) => Pick(rarityCardFrame, (int)rarity);
 
     // ── 조회 (범위 밖·미할당은 null → 색 폴백) ──
 

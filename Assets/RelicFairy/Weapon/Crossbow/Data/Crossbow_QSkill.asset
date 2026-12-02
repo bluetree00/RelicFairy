@@ -13,8 +13,11 @@ MonoBehaviour:
   m_Name: Crossbow_QSkill
   m_EditorClassIdentifier: Assembly-CSharp::SkillSO
   skillName: "\uB354 \uBE68\uB9AC\uC3D8\uAE30"
-  description: "5\uCD08\uAC04 \uAE30\uBCF8\uACF5\uACA9\uC5D0 \uCD94\uAC00 \uACF5\uACA9\uC774
-    \uBC1C\uC0DD\uD55C\uB2E4."
-  icon: {fileID: 21300000, guid: f8812c8b8c4fbcf43b333cf968a94855, type: 3}
+  description: "5초간 기본공격에 추가 공격이 붙는다. 움직이며 쓸 수 있다."
+  icon: {fileID: 21300000, guid: 7e36880a9211ee144bd7ee61b2d5023e, type: 3}
+  iconTier2: {fileID: 21300000, guid: b9e135ce25ab6e740864c61c254fa4cb, type: 3}
+  iconTier3: {fileID: 21300000, guid: 214aa59fd3f0e8846b634b668b0221af, type: 3}
+  _tier2Change: "+2\uBC1C"
+  _tier3Change: "+3\uBC1C"
   cooldown: 15
   behavior: {fileID: 11400000, guid: 930a5081da587e647a16a932b84bf849, type: 2}

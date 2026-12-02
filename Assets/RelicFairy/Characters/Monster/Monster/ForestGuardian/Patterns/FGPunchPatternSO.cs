@@ -47,9 +47,6 @@ public class FGPunchPatternSO : BossPatternSO
     public AudioClip punchSfx;
 
     // ── 경고 장판 ─────────────────────────────────────────
-    [Header("Warning Zone")]
-    [Tooltip("경고 장판 전용 프리팹. null이면 effectPrefab 사용.")]
-    public GameObject warningZonePrefab;
 
     // ── 런타임 ───────────────────────────────────────────
     private FGPunchState _state;
@@ -74,9 +71,6 @@ public class FGPunchPatternSO : BossPatternSO
     }
 
     public override SpecialStateBase GetRuntimeState() => _state;
-
-    internal GameObject ResolveWarningPrefab()
-        => warningZonePrefab != null ? warningZonePrefab : effectPrefab;
 }
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -94,7 +88,8 @@ public class FGPunchState : FullLockState<FGPunchPatternSO>
     private bool       _isLeftHand;
     private bool       _attackAnimPlayed;
     private GameObject _warningGO;
-    private Vector3    _warningTargetScale;
+    private Vector3    _origin;   // 가이드를 깐 자리 · 방향 — 판정도 여기서(가이드 = 판정)
+    private Vector3    _aim;
 
     public FGPunchState(FGPunchPatternSO data) : base(data) { }
 
@@ -120,17 +115,14 @@ public class FGPunchState : FullLockState<FGPunchPatternSO>
     {
         _timer += Time.deltaTime * SpeedMult(ctx);
 
-        // 경고 장판 서서히 커지기 (보스 기준 부채꼴 → 보스에서부터 서서히 확장)
-        if (_warningGO != null && Data.warningDuration > 0f)
-        {
-            float t = Mathf.Clamp01(_timer / Data.warningDuration);
-            _warningGO.transform.localScale = Vector3.Lerp(Vector3.zero, _warningTargetScale, t);
-        }
+        // 가이드 채우기 — 부채꼴 크기는 처음부터 판정 범위 그대로
+        if (!_attackAnimPlayed && Data.warningDuration > 0f)
+            PatternGuideHelper.SetProgress(_warningGO, _timer / Data.warningDuration);
 
         if (!_attackAnimPlayed && _timer >= Data.warningDuration)
         {
             _attackAnimPlayed = true;
-            DespawnWarning();
+            PatternGuideHelper.Arm(_warningGO);   // 휘두르는 동안 판정 색으로 남긴다
             PlayAnim(ctx, _isLeftHand ? AnimLeft : AnimRight);  // 경고 종료 → 타격 애니메이션
         }
 
@@ -140,6 +132,7 @@ public class FGPunchState : FullLockState<FGPunchPatternSO>
             if (Data.punchSfx != null)
                 Managers.Sound?.PlayEffectAt(Data.punchSfx, ctx.Transform.position);
             DealFanDamage(ctx);
+            DespawnWarning();
         }
 
         if (_timer >= Data.warningDuration + Data.hitTime + Data.recoveryDuration)
@@ -176,40 +169,36 @@ public class FGPunchState : FullLockState<FGPunchPatternSO>
     // ── 경고 장판 ─────────────────────────────────────────
     private void SpawnWarning(MonsterContext ctx)
     {
-        var prefab = Data.ResolveWarningPrefab();
-        if (prefab == null) return;
-
-        Vector3 spawnPos = ctx.Transform.position;
-        spawnPos.y += 0.02f;
-        _warningTargetScale = new Vector3(Data.range, 1f, Data.range);
-        _warningGO = Managers.ObjectPooler.SpawnFromPrefab(prefab, ObjectPoolerManager.PoolType.Effect, spawnPos, ctx.Transform.rotation);
-        _warningGO.transform.localScale = Vector3.zero;  // 처음엔 0 → Update에서 서서히 확장
+        _origin = ctx.Transform.position;
+        _aim    = ctx.Transform.forward;
+        _warningGO = PatternGuideHelper.Prepare(
+            PatternGuideHelper.Sector(ctx.Transform.position, Data.range, Data.arcHalfAngle * 2f, ctx.Transform.eulerAngles.y,
+                                      PatternGuideHelper.Telegraph),
+            ForestGuardianMonster.GuideFlow);
     }
 
-    private void DespawnWarning()
-    {
-        if (_warningGO == null) return;
-        Managers.ObjectPooler.Despawn(_warningGO);
-        _warningGO = null;
-    }
+    private void DespawnWarning() => PatternGuideHelper.SafeDestroy(ref _warningGO);
 
     // ── 부채꼴 데미지 판정 ─────────────────────────────────
     private void DealFanDamage(MonsterContext ctx)
     {
         if (ctx.Config?.stat == null || ctx.Runtime.PlayerTarget == null) return;
 
-        Vector3 toPlayer = ctx.Runtime.PlayerTarget.position - ctx.Transform.position;
+        // 가이드를 깐 자리 기준 — 예고 동안 보스가 미끄러져도 판정은 가이드 그대로(10-01 실측: ~0.6 m 앞으로 밀려 가이드 밖을 쳤다)
+        Vector3 toPlayer = ctx.Runtime.PlayerTarget.position - _origin;
         toPlayer.y = 0f;
+        Vector3 aim = _aim;
+        aim.y = 0f;
 
         if (toPlayer.sqrMagnitude > Data.range * Data.range) return;
         if (toPlayer.sqrMagnitude > 0.001f &&
-            Vector3.Angle(ctx.Transform.forward, toPlayer) > Data.arcHalfAngle) return;
+            Vector3.Angle(aim, toPlayer) > Data.arcHalfAngle) return;
 
         var player = ctx.Runtime.PlayerTarget.GetComponent<PlayerController>();
         if (player == null) return;
 
         int dmg = Mathf.Max(1, (int)(ctx.Config.stat.attackPower * Data.damageMultiplier));
-        player.TakeDamage(dmg);
+        player.TakeDamage(dmg, ctx.Monster.gameObject);
 
         Vector3 knockDir = toPlayer.sqrMagnitude > 0.001f
             ? toPlayer.normalized

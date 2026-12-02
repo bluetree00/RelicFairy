@@ -19,22 +19,30 @@ MonoBehaviour:
     maxDistance: 1.8
     priority: 1
     cooldown: 1.1
-    damageDelay: 0.4
+    damageDelay: 0.24
     attackDuration: 0.95
     damageMultiplier: 1
     knockbackMultiplier: 1
     attackShapeOverride: {fileID: 11400000, guid: 3f6a39e2dfb043f699f2d21dd3f3f22d,
       type: 2}
-    disableWarning: 1
+    disableWarning: 0
     warningRadius: 0
     warningDuration: 0
     warningShape: 0
-    castVfxPrefab: {fileID: 1200950891393156, guid: 9b7a1c6d730650d49a8d873b3f3b59d4, type: 3}
+    castVfxPrefab: {fileID: 1200950891393156, guid: 9415831d30ff41044891132367099f02,
+      type: 3}
     castVfxDuration: 0.5
-    castVfxForwardOffset: 0.4
+    castVfxDelay: 0
+    castVfxLeadTime: 0.15
+    castVfxXRotationOffset: 0
+    castVfxYRotationOffset: 0
+    castVfxZRotationOffset: 0
+    castVfxForwardOffset: 1.75
+    castVfxRightOffset: 0
     castVfxVerticalOffset: 0.8
     castVfxScale: 0.9
     castVfxAttachToMonster: 1
+    castVfxAtPlayerPosition: 0
     useProceduralBeamVfx: 0
     proceduralBeamLength: 3
     proceduralBeamWidth: 0.16
@@ -47,25 +55,32 @@ MonoBehaviour:
   - name: BubbleShot
     animationStateName: Fishman_Attack02
     minDistance: 0
-    maxDistance: 6
+    maxDistance: 9
     priority: 2
     cooldown: 3.5
-    damageDelay: 0.5
+    damageDelay: 0.62
     attackDuration: 1.15
     damageMultiplier: 1
     knockbackMultiplier: 1
     attackShapeOverride: {fileID: 11400000, guid: 532509ab448154d4390fa0e25033392b,
       type: 2}
-    disableWarning: 1
+    disableWarning: 0
     warningRadius: 0
     warningDuration: 0
     warningShape: 0
     castVfxPrefab: {fileID: 0}
     castVfxDuration: 0
+    castVfxDelay: 0
+    castVfxLeadTime: 0.15
+    castVfxXRotationOffset: 0
+    castVfxYRotationOffset: 0
+    castVfxZRotationOffset: 0
     castVfxForwardOffset: 0
+    castVfxRightOffset: 0
     castVfxVerticalOffset: 0.8
     castVfxScale: 1
     castVfxAttachToMonster: 1
+    castVfxAtPlayerPosition: 0
     useProceduralBeamVfx: 0
     proceduralBeamLength: 3
     proceduralBeamWidth: 0.16
@@ -76,5 +91,5 @@ MonoBehaviour:
     hitVfxScale: 1
     hitVfxOffset: {x: 0, y: 0, z: 0}
   selectionMode: 0
-  engageDistance: 5
+  engageDistance: 7.5
   engageDistanceScale: 0.85

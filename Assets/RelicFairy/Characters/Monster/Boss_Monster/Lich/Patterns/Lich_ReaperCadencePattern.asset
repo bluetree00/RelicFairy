@@ -21,11 +21,13 @@ MonoBehaviour:
   playerStatusEffect: {fileID: 0}
   patternTag: 
   breakOverride: -1
+  followUp: {fileID: 11400000, guid: 28eba821eb312df41bba4c65b4bc9969, type: 2}
+  followUpLateOnly: 0
   minTriggerRange: 2.5
   maxTriggerRange: 8
   approachStopRange: 3
   approachDuration: 0.7
-  sweepHitDelay: 0.4
+  sweepHitDelay: 0.5
   sweepDuration: 1
   gapDuration: 0.25
   feintHoldDuration: 0.7
@@ -36,12 +38,10 @@ MonoBehaviour:
   sweepRadius: 4
   sweepHalfAngle: 60
   finisherRadiusMult: 1.4
-  finisherHalfAngle: 120
+  finisherSlamOffset: 1.5
+  parryable: 1
   sweepDamageMult: 1
   finisherDamageMult: 2
   sweepKnockbackMult: 1.2
   finisherKnockbackMult: 2.5
   patternCooldown: 11
-  slashVfxPrefab: {fileID: 0}
-  finisherVfxPrefab: {fileID: 0}
-  vfxLifetime: 2

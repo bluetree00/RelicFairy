@@ -25,6 +25,8 @@ public enum EffectUnit
     Auto,
     /// <summary>수치 표기 없음(존재만 표시).</summary>
     None,
+    /// <summary>값이 이미 퍼센트(20 → "+20%"). 존핵 증폭처럼 데이터가 %로 들어오는 효과.</summary>
+    Percent,
 }
 
 /// <summary>효과 분류 — 색/아이콘/정렬 힌트(3단계 아이콘 매핑에서 활용).</summary>
@@ -206,6 +208,9 @@ public static class EffectMetaRegistry
         Register("FireExplosionOnSkill",        "스킬 화염 폭발",       EffectCategory.Proc,    EffectUnit.Auto,    "fire");
         Register("LightningOnSkill",            "스킬 번개",            EffectCategory.Proc,    EffectUnit.Auto,    "lightning");
 
+        // ── 발동 룬(언제 × 룬 속성) ───────────────────────────────
+        Register("TriggerBurst",                "속성 발동",            EffectCategory.Proc,    EffectUnit.Ratio,   "dmg");
+
         // ── 특수 ──────────────────────────────────────────────────
         Register("PoisonApple",                 "독사과",               EffectCategory.Special, EffectUnit.Auto,    "poison");
         Register("RandomElement",               "랜덤 속성",            EffectCategory.Special, EffectUnit.None,    "element");
@@ -252,6 +257,29 @@ public static class EffectMetaRegistry
         Register("MeleeRangeExtend",            "근접 사거리 증가",     EffectCategory.Special, EffectUnit.Auto,    "range");
         Register("SkillProjectileCount",        "스킬 투사체 수",       EffectCategory.Special, EffectUnit.FlatInt, "projectile");
         Register("MeleeShapeCircle",            "근접 원형 범위",       EffectCategory.Special, EffectUnit.None,    "dmg");
+
+        // ── 레전드리 룬 효과 ──────────────────────────────────────
+        Register("FireLegendAoe",         "불바다",         EffectCategory.Special, EffectUnit.None, "fire");   // 10-24 전설 룬 개편 2차
+        Register("FireLegendSingle",      "불사조의 맥박",   EffectCategory.Special, EffectUnit.None, "fire");   // 10-24 전설 룬 개편 1차
+        Register("FireLegendProjectile",  "불꽃 질주",       EffectCategory.Special, EffectUnit.None, "fire");
+        Register("IceLegendAoe",          "얼려 깨는 주문",  EffectCategory.Special, EffectUnit.None, "freeze");
+        Register("IceLegendSingle",       "서리 처형",       EffectCategory.Special, EffectUnit.None, "freeze");
+        Register("IceLegendField",        "얼음 무대",       EffectCategory.Special, EffectUnit.None, "freeze");
+        Register("ElecLegendAoe",         "번개 사슬",       EffectCategory.Special, EffectUnit.None, "lightning");
+        Register("ElecLegendSingle",      "축전 포박",       EffectCategory.Special, EffectUnit.None, "lightning");
+        Register("ElecLegendProjectile",  "뇌전 탄창",       EffectCategory.Special, EffectUnit.None, "lightning");
+        Register("GrassLegendAoe",        "포자 전염",       EffectCategory.Special, EffectUnit.None, "poison");
+        Register("GrassLegendSingle",     "뿌리 표적",       EffectCategory.Special, EffectUnit.None, "poison");
+        Register("GrassLegendProjectile", "독안개 사수",     EffectCategory.Special, EffectUnit.None, "poison");
+        Register("LightLegendAoe",        "빛의 반격",       EffectCategory.Special, EffectUnit.None, "light");
+        Register("LightLegendSingle",     "심판의 표식",     EffectCategory.Special, EffectUnit.None, "light");
+        Register("LightLegendProjectile", "호위 성검",       EffectCategory.Special, EffectUnit.None, "light");
+        Register("DarkLegendAoe",         "보복의 심연",     EffectCategory.Special, EffectUnit.None, "dark");
+        Register("DarkLegendSingle",      "그림자 걸음",     EffectCategory.Special, EffectUnit.None, "dark");
+        Register("DarkLegendProjectile",  "영혼 수확",       EffectCategory.Special, EffectUnit.None, "dark");
+
+        // 정제소 존핵 — 보관함 카드가 「AmplifyZone +20」으로 내부 이름을 그대로 찍었다(09-27).
+        Register("AmplifyZone",           "존 시너지",       EffectCategory.Special, EffectUnit.Percent, "special");
 
         Debug.Log($"[EffectMetaRegistry] {_table.Count}개 effectType 메타 등록 완료");
     }

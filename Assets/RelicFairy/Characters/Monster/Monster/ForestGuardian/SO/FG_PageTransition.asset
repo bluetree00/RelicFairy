@@ -1,0 +1,44 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4ffe175ff533fe244a63cca06b7e791b, type: 3}
+  m_Name: FG_PageTransition
+  m_EditorClassIdentifier: Assembly-CSharp::RelicFairy.Monster.BossPageTransitionPatternSO
+  _vfxPrefab: {fileID: 0}
+  _vfxScale: 1
+  _vfxOffset: {x: 0, y: 0, z: 0}
+  _vfxFollowTransform: 0
+  weight: 1
+  effectPrefab: {fileID: 0}
+  playerStatusEffect: {fileID: 0}
+  patternTag: fg_page_transition
+  breakOverride: 1.5
+  staggerState: GetHit_Heavy
+  chargeState: MagicAttackS
+  roarState: MagicAttackE
+  chargeLoopState: MagicAttackL
+  roarSpeed: 0.8
+  staggerSeconds: 0.6
+  lowShotSeconds: 0.8
+  lowShotHold: 0.5
+  refillSeconds: 2.4
+  roarHoldSeconds: 1.6
+  wideBack: 10
+  wideHeight: 11
+  roarDistance: 7
+  roarHeight: 2.6
+  bodyHeight: 3
+  roarVfxPrefab: {fileID: 0}
+  roarVfxScale: 3
+  flashColor: {r: 1, g: 0.7, b: 0.55, a: 1}
+  roarSfx: {fileID: 8300000, guid: 7f0d41ccc31864540a18d071e7651837, type: 3}
+  dialogueKey: 
+  fallbackLine: "\u2026\uC774\uBC88\uC5D4, \uC7A0\uB4E4\uC9C0 \uC54A\uB294\uB2E4."

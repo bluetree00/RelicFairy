@@ -57,9 +57,9 @@ public class DKChaseState : IMonsterState
     private const float StrafeMinTime   = 1.2f;
     private const float StrafeMaxTime   = 2.8f;
 
-    private const string WalkAnim        = "Walk1";
-    private const string StrafeLeftAnim  = "StrafeLeft";
-    private const string StrafeRightAnim = "StrafeRight";
+    private const string WalkAnim        = "walk1";         // 애니메이터 상태 이름 그대로(소문자)
+    private const string StrafeLeftAnim  = "strafeleft";
+    private const string StrafeRightAnim = "straferight";
 
     private enum ChaseMode { Approaching, Strafing }
 
@@ -359,9 +359,9 @@ public class DKGetHitState : GetHitState
         if (ctx.Animator == null) return;
         string anim = HitAnims[Random.Range(0, HitAnims.Length)];
         if (!ctx.Animator.HasState(0, Animator.StringToHash(anim))) return;
-        // CrossFade 대신 Play — 블렌딩 없이 즉시 전환 (블렌딩이 슬로우처럼 보이는 현상 제거)
+        // 고정 0.06초 — Play는 자세가 한 프레임에 튀었다(10-18 실측 끊김 38). 예전에 느려 보인 건 길이 비율 CrossFade(긴 Idle 기준 0.5초 넘게) 때문
         ctx.Animator.speed = 1f;
-        ctx.Animator.Play(anim, 0, 0f);
+        ctx.Animator.CrossFadeInFixedTime(anim, 0.06f, 0, 0f);
     }
 }
 
@@ -380,6 +380,7 @@ public class DKDieState : DieState
         GameCameraController.Instance?.DeactivateDKPlayerOrbit(1.5f);
 
         base.Enter(ctx);
+        BossStoryScenes.PlayEnd(ctx, StoryProgress.DeathKnight);   // 봉인기 = 봉인 · 해방기 = 처치
     }
 }
 

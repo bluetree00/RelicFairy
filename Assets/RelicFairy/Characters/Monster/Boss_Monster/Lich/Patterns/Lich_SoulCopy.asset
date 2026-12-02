@@ -1,0 +1,35 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d3f299f25b9bc4441b7bf93539569e3b, type: 3}
+  m_Name: Lich_SoulCopy
+  m_EditorClassIdentifier: Assembly-CSharp::RelicFairy.Monster.LichSoulCopyPatternSO
+  _vfxPrefab: {fileID: 0}
+  _vfxScale: 1
+  _vfxOffset: {x: 0, y: 0, z: 0}
+  _vfxFollowTransform: 0
+  weight: 1
+  effectPrefab: {fileID: 0}
+  playerStatusEffect: {fileID: 0}
+  patternTag: 
+  breakOverride: -1
+  patternCooldown: 24
+  openDuration: 1.5
+  activeDuration: 10
+  recoveryDuration: 0.5
+  anchorDistance: 7
+  coreRadius: 9
+  boltInterval: 2.5
+  boltRadius: 1.8
+  boltWarn: 1
+  boltDamage: 0.5
+  _debrisAt: 4
+  _debrisSource: {fileID: 11400000, guid: 63075334fa114b74ebef3678d81de552, type: 2}

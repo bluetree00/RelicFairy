@@ -31,15 +31,15 @@ MonoBehaviour:
   phantomFadeInDuration: 0.25
   phantomFadeOutDuration: 0.3
   windupDuration: 0.6
-  warningDuration: 0.3
+  warningDuration: 0.8
   hitDelay: 0.15
   roundIntervalMin: 0.5
   roundIntervalMax: 0.7
-  strikeCount: 3
+  strikeCount: 4
   recoveryTime: 0.4
   hitRadius: 0.9
   damageMultiplier: 1
   knockbackMultiplier: 1
-  passiveWarningDuration: 0.3
-  passiveCooldownMin: 8
-  passiveCooldownMax: 12
+  passiveWarningDuration: 0.8
+  passiveCooldownMin: 6
+  passiveCooldownMax: 9

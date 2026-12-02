@@ -56,6 +56,160 @@ public class WeaponData
     /// </summary>
     public int evolutionStage;
 
+    /// <summary>
+    /// 고른 스킬 각인 id(쉼표 구분). 스킬 단계에 오를 때 둘 중 하나를 고른다 — 자동으로 열리던 단계 분기를 선택으로 바꾼다
+    /// (기획 스킬구성_재련소연결 A안, 09-25 시범: 환영베기). 진화해도 이어진다(같은 스킬을 쓰는 진화가 대부분).
+    /// </summary>
+    public string engravings = "";
+
+    public bool HasEngraving(string id)
+    {
+        if (string.IsNullOrEmpty(id) || string.IsNullOrEmpty(engravings)) return false;
+        foreach (var e in engravings.Split(',')) if (e == id) return true;
+        return false;
+    }
+
+    public void AddEngraving(string id)
+    {
+        if (string.IsNullOrEmpty(id) || HasEngraving(id)) return;
+        engravings = string.IsNullOrEmpty(engravings) ? id : engravings + "," + id;
+    }
+
+    /// <summary>진화 무기의 고유 능력 「형」 — SO 소유 참조(서버 차트가 덮지 않는다). 없으면 null.</summary>
+    public WeaponFormSO form;
+    /// <summary>형 단련 단계: 0 = 형 없음 · 1 = 깨어남 · 2 · 3 = 단련. 진화 · 승급해도 이어진다.</summary>
+    public int formTier;
+    /// <summary>고른 단련 변주 id(쉼표 구분) — Ⅱ · Ⅲ에서 하나씩.</summary>
+    public string formVariants = "";
+
+    public bool HasForm => form != null && formTier > 0;
+
+    // ── 근접 강화 증강(10-15) — 「id:단계」 쉼표 문자열(형 단련처럼 그대로 세이브에 싣는다) ──
+    /// <summary>고른 증강과 단계(I~III) — 「aug_sharp_edge:2,aug_pursuit:1」.</summary>
+    public string augments = "";
+    /// <summary>처음 닿은 최고 강화 단계 — 이 단계를 처음 넘을 때만 증강을 준다(하락 뒤 다시 닿으면 안 준다).</summary>
+    public int highestEnhanceReached;
+    /// <summary>은 등급이 이어진 수 — 3이면 다음 화면은 금 이상(바닥 보장).</summary>
+    public int augmentSilverStreak;
+    /// <summary>진화 직후 첫 강화 — 그 화면은 금 이상.</summary>
+    public bool augmentAfterEvolve;
+    /// <summary>재련 기록(10-19) — 재련마다 고른 증강 「id:그때 단계」를 고른 순서대로 쌓는다(같은 증강을 다시 골라도 새 줄 · 진화해도 이어진다).</summary>
+    public string reforgeLog = "";
+
+    /// <summary>이 증강의 단계(없으면 0).</summary>
+    public int AugmentRank(string id)
+    {
+        if (string.IsNullOrEmpty(id) || string.IsNullOrEmpty(augments)) return 0;
+        foreach (var (aid, rank) in AugmentList()) if (aid == id) return rank;
+        return 0;
+    }
+
+    /// <summary>가진 증강 목록(id · 단계).</summary>
+    public System.Collections.Generic.IEnumerable<(string id, int rank)> AugmentList() => Pairs(augments);
+
+    /// <summary>재련 기록(재련 1번째부터 · id · 그때 단계).</summary>
+    public System.Collections.Generic.IEnumerable<(string id, int rank)> ReforgeLogList() => Pairs(reforgeLog);
+
+    /// <summary>재련 기록에 한 줄 — 증강을 고를 때(<see cref="MeleeAugmentDraft.Choose"/>).</summary>
+    public void AppendReforgeLog(string id, int rank)
+    {
+        if (string.IsNullOrEmpty(id)) return;
+        reforgeLog = string.IsNullOrEmpty(reforgeLog) ? $"{id}:{rank}" : $"{reforgeLog},{id}:{rank}";
+    }
+
+    private static System.Collections.Generic.IEnumerable<(string id, int rank)> Pairs(string list)
+    {
+        if (string.IsNullOrEmpty(list)) yield break;
+        foreach (var part in list.Split(','))
+        {
+            int c = part.IndexOf(':');
+            string id = c > 0 ? part.Substring(0, c) : part;
+            int rank = c > 0 && int.TryParse(part.Substring(c + 1), out int r) ? r : 1;
+            if (!string.IsNullOrEmpty(id)) yield return (id, UnityEngine.Mathf.Clamp(rank, 1, 3));
+        }
+    }
+
+    /// <summary>증강을 얻거나 한 단계 올린다(최대 III). 새 단계를 돌려준다.</summary>
+    public int AddAugment(string id)
+    {
+        if (string.IsNullOrEmpty(id)) return 0;
+        var sb = new System.Text.StringBuilder();
+        int result = 1;
+        bool found = false;
+        foreach (var (aid, rank) in AugmentList())
+        {
+            int r = rank;
+            if (aid == id) { r = UnityEngine.Mathf.Min(rank + 1, 3); result = r; found = true; }
+            if (sb.Length > 0) sb.Append(',');
+            sb.Append(aid).Append(':').Append(r);
+        }
+        if (!found) { if (sb.Length > 0) sb.Append(','); sb.Append(id).Append(":1"); }
+        augments = sb.ToString();
+        return result;
+    }
+
+    public bool HasFormVariant(string id)
+    {
+        if (string.IsNullOrEmpty(id) || string.IsNullOrEmpty(formVariants)) return false;
+        foreach (var v in formVariants.Split(',')) if (v == id) return true;
+        return false;
+    }
+
+    public void AddFormVariant(string id)
+    {
+        if (string.IsNullOrEmpty(id) || HasFormVariant(id)) return;
+        formVariants = string.IsNullOrEmpty(formVariants) ? id : formVariants + "," + id;
+    }
+
+    /// <summary>
+    /// 세이브에서 온 증강 중 카탈로그에 없는 id(10-26 무기 개편으로 걷은 「추가 검기」 등)를 뺀다 — 재련 기록(<see cref="reforgeLog"/>)은 그대로.
+    /// 레거시 정리로 걷은 것(지진 · 거인의 걸음 · 칼자국)은 빼지 않고 같은 등급 · 같은 무기의 없는 증강 I로 바꿔 준다(<see cref="MeleeAugmentCatalog.ReplacementFor"/> · 10-26 사용자).
+    /// </summary>
+    public void SanitizeAugments()
+    {
+        if (string.IsNullOrEmpty(augments)) return;
+        var list = AugmentList();
+        var owned = new System.Collections.Generic.HashSet<string>();
+        foreach (var (id, _) in list) if (MeleeAugmentCatalog.Get(id) != null) owned.Add(id);
+        var kept = new System.Text.StringBuilder();
+        foreach (var (id, rank) in list)
+        {
+            string useId = id;
+            int useRank = rank;
+            if (MeleeAugmentCatalog.Get(id) == null)
+            {
+                useId = MeleeAugmentCatalog.ReplacementFor(id, this, owned);
+                if (useId == null)
+                {
+                    UnityEngine.Debug.LogWarning($"[MeleeAugment] 세이브의 증강 「{id}」은 카탈로그에 없어 뺐다(10-26 무기 개편으로 걷은 증강 등)");
+                    continue;
+                }
+                useRank = 1;
+                owned.Add(useId);
+                UnityEngine.Debug.LogWarning($"[MeleeAugment] 세이브의 증강 「{id}」은 걷어 「{useId}」 I로 바꿨다(10-26 레거시 정리)");
+            }
+            if (kept.Length > 0) kept.Append(',');
+            kept.Append(useId).Append(':').Append(useRank);
+        }
+        augments = kept.ToString();
+    }
+
+    /// <summary>세이브에서 온 변주를 이 형 · 단계에 맞게 거른다 — 없는 id · 단계보다 높은 변주 · 같은 단계 두 번째는 버린다(변조 세이브 · 검토 M9).</summary>
+    public void SanitizeFormVariants()
+    {
+        if (form == null || string.IsNullOrEmpty(formVariants)) { formVariants = form == null ? "" : (formVariants ?? ""); return; }
+        var kept = new System.Text.StringBuilder();
+        int usedTiers = 0;
+        foreach (var id in formVariants.Split(','))
+        {
+            if (!form.TryGetVariant(id, out var v) || v.tier < 2 || v.tier > formTier || (usedTiers & (1 << v.tier)) != 0) continue;
+            usedTiers |= 1 << v.tier;
+            if (kept.Length > 0) kept.Append(',');
+            kept.Append(id);
+        }
+        formVariants = kept.ToString();
+    }
+
     public int groundEndCount;
     public int airEndCount;
 
@@ -83,9 +237,13 @@ public class WeaponData
     // ── 하위 호환 편의 접근자 ─────────────────────────────────────────
     public string skillName        => skillQ?.skillName;
     public string skillDescription => skillQ?.description;
-    public Sprite skillQIcon       => skillQ?.icon;
-    public Sprite skillEIcon       => skillE?.icon;
-    public Sprite skillRIcon       => skillR?.icon;
+    // 아이콘은 <b>현재 스킬 단계</b>를 따라간다 — 강화(재련소)·진화로 스킬 기능이 바뀌면 그림도 바뀐다(09-21).
+    // 단계는 이 무기의 강화 수치에서 나온다(SkillTierResolver: 근접 +3·+6, 원거리 파츠 2·10).
+    public Sprite skillQIcon       => skillQ?.IconForTier(SkillTier);
+    public Sprite skillEIcon       => skillE?.IconForTier(SkillTier);
+    public Sprite skillRIcon       => skillR?.IconForTier(SkillTier);
+    /// <summary>이 무기의 현재 스킬 단계(1~3).</summary>
+    public int    SkillTier        => SkillTierResolver.Resolve(this);
     public float  skillQCooldown   => skillQ?.cooldown ?? 0f;
     public float  skillECooldown   => skillE?.cooldown ?? 0f;
     public float  skillRCooldown   => skillR?.cooldown ?? 0f;
@@ -127,6 +285,8 @@ public class WeaponData
         abilitySet   = so.abilitySet;
         trailVfxPrefab = so.trailVfxPrefab;
         evolution    = so.evolution;   // 진화 분기 — 서버 차트가 덮지 않는 SO 소유 참조
+        form         = so.Form;
+        formTier     = form != null ? 1 : 0;   // 형이 있는 무기 = 진화한 무기 — 깨어난 채로 쥔다(테스트 허브 직접 장착 · 세이브 복원도 같다)
 
         baseAttackRaw = baseAttack;   // 강화 재계산의 기준(마스터)
     }

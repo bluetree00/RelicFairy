@@ -3,6 +3,14 @@ using System.Collections.Generic;
 using Cysharp.Threading.Tasks;
 using UnityEngine;
 
+/// <summary>상점 방 돌발 이벤트(10-15 · 방 들어갈 때 1회 굴림 · 이 방에서만).</summary>
+public enum ShopEvent
+{
+    None,
+    Clearance,   // 떨이 — 전 품목 −30%(새로고침해도 그대로)
+    RareGoods,   // 귀한 물건 — Epic 룬 하나 진열(처음 진열만)
+}
+
 /// <summary>TryPurchaseSlot 결과. UI가 피드백 분기에 사용.</summary>
 public enum ShopPurchaseResult
 {
@@ -30,24 +38,37 @@ public enum ShopPurchaseResult
 /// </summary>
 public class ShopRoomController : MonoBehaviour
 {
-    /// <summary>상인 잡담 — 월드스페이스 말풍선으로 주기 출력.</summary>
+    /// <summary>행상 잡담 — 웃는 버섯(10-01 NPC 교체). 밝은 반말 장사꾼. 월드스페이스 말풍선으로 주기 출력.</summary>
     private static readonly string[] ShopChatterLines =
     {
-        "천천히 둘러보게. 급할 것 없어.",
-        "심연 아래선 골드보다 목숨이 비싸지.",
-        "오늘 물건은 특별하다네.",
-        "값은 정직하게 받는다네.",
-        "살아서 돌아오면 또 오게나.",
+        "어서 와, 어서 와! 오늘도 살아 있네?",
+        "골드는 무겁잖아. 내가 덜어 줄게.",
+        "심연 바닥에서 주운 거야. 아직 따끈해.",
+        "오늘 특가는 오늘만! 내일 난 다른 데 피어 있을걸.",
+        "살아서 또 와. 단골은 소중하거든.",
     };
 
     // ── Constants ───────────────────────────────────────────
     private const int MaxRarityFallbackAttempts = 4;
+    // 10-21 새 레이아웃 — 새로고침은 방문마다 세 번까지, 값이 오른다(20 → 40 → 80). 횟수로 막지 않고 값으로 남는 골드를 흡수한다.
+    // 제단 「상점 새로고침」 2단계면 첫 번째가 무료(0 → 40 → 80).
+    private const int MaxRerollsPerVisit = 3;
+    private const int RerollBaseCost     = 20;
+    private const int LockSlots          = 1;   // 잠금 칸(10-21) — 진열 하나를 다음 상점까지 같은 값으로 남긴다
     private const string PotionEntryId = "shop_potion";   // SHOP_DATA의 포션 엔트리 id(가격 원본)
-    private const float NpcStandHeight = 1f; // 앵커 없는 폴백 스폰 시 캡슐 바닥이 지면에 닿도록(캡슐 height=2의 절반).
+    private const float NpcStandHeight = 1f; // 캡슐 바닥(발)이 지면에 닿도록(캡슐 height=2의 절반) — 앵커 · 폴백 모두.
 
     /// <summary>NPC 앞 판매대까지의 거리(m) — 상인이 카운터 뒤에 선 구도.</summary>
     private const float CounterDistance = 2.5f;
     private static readonly string[] DeadStallChildren = { "SoldOutLabel", "DisplayVfxRoot" }; // 과거 월드 구매 상태연출 — NPC+UI로 대체됨.
+
+    // ── 잠금(10-21) ── 상점 방이 바뀌어도 남아야 해서 정적 — 런이 바뀌면 무효(같은 런일 때만 읽는다).
+    // 이어하기(저장)에는 남지 않는다 — 잠금은 공짜라 풀려도 잃는 것이 없다.
+    private static ShopProduct    s_locked;
+    private static GameRunSession s_lockRun;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetStatics() { s_locked = null; s_lockRun = null; }
 
     // ── 비공개 필드 ─────────────────────────────────────────
     private readonly List<ShopSlot> _slots = new();
@@ -57,14 +78,18 @@ public class ShopRoomController : MonoBehaviour
     private LuckRollTableSO _luckTable;
     private System.Random _roomRng;     // 최초 진열용 결정적 RNG. null이면 전역 Random.
     private System.Random _rerollRng;   // 리롤용 비결정 RNG(시간 기반). lazy init.
+    private ShopEvent _event;           // 이 방 돌발 이벤트(10-15)
+    private NpcAmbientChatter _chatter;
     private int _slotCount;
     private int _weaponSlotFallback;    // 매대 없는 방에서 무기 슬롯 수 폴백
     private bool _rerollEnabled;
-    private int _rerollCost;
+    private int _rerollsUsed;
 
     private GameObject _npcInstance;
     private GameObject[] _decorPrefabs;   // [0]=판매대(NPC 정면), 나머지=뒤쪽 소품
     private ShopNpcInteraction _npc;
+    private ServiceNpcReactor _reactor;   // 다가오면 알아보고 · 거래하면 반기는 몸짓(없는 NPC도 있다)
+    private int _goldAtOpen;              // 패널을 열 때 골드 — 닫을 때 줄었으면 거래한 것
 
     private bool _initialized;
     private bool _uiOpen;
@@ -79,8 +104,30 @@ public class ShopRoomController : MonoBehaviour
     // ── Properties (UI가 읽음) ──────────────────────────────
     public IReadOnlyList<ShopSlot> Slots => _slots;
     public int PlayerGold => _run?.PlayerState?.TempGold ?? 0;
+    /// <summary>
+    /// 포션 칸이 모자라 이 상품을 살 수 없는가 — 지급 개수만큼 비어 있어야 산다(진열 화면 「포션 가득」 · 「포션 칸 부족」).
+    /// 10-26 사용자 「포션이 가득 차 있는데도 구매할 수 있다」 — 예전엔 꽉 찼을 때만 막아 「x2」를 한 칸 남기고 사면 값은 둘, 받는 건 하나였다.
+    /// </summary>
+    public bool IsBlockedByFullPotions(ShopProduct p)
+        => p != null && p.Category == ShopProductCategory.Potion
+        && _run?.PlayerState != null && _run.PlayerState.PotionCount + p.Amount > _run.PlayerState.PotionCapacity;
+    /// <summary>포션 칸이 꽉 찼는가(막힌 이유 글 — 꽉 참 「포션 가득」 / 한두 칸 남음 「포션 칸 부족」).</summary>
+    public bool PotionsFull => _run?.PlayerState != null && _run.PlayerState.PotionCount >= _run.PlayerState.PotionCapacity;
     public bool RerollEnabled => _rerollEnabled;
-    public int RerollCost => _rerollCost;
+    /// <summary>이번 방문에 아직 새로고침을 쓸 수 있는가(켜져 있고 횟수가 남음).</summary>
+    public bool RerollAvailable => _rerollEnabled && _rerollsUsed < MaxRerollsPerVisit;
+    /// <summary>지금 누르면 드는 값(10-21 — 20 → 40 → 80 · 제단 2단계면 첫 번째 0).</summary>
+    public int RerollCost => RerollCostAt(_rerollsUsed);
+    /// <summary>이번에 돌린 다음 번 값. 다음이 없으면 -1.</summary>
+    public int NextRerollCost => _rerollsUsed + 1 < MaxRerollsPerVisit ? RerollCostAt(_rerollsUsed + 1) : -1;
+    public int RerollsLeft => _rerollEnabled ? Mathf.Max(0, MaxRerollsPerVisit - _rerollsUsed) : 0;
+
+    /// <summary>잠금 칸 수 · 지금 잠긴 수(10-21).</summary>
+    public int LockCapacity => LockSlots;
+    public int LockedCount  => LockedForRun != null && !LockedForRun.Sold ? 1 : 0;
+    /// <summary>이 물건이 잠겼는가 — 다음 상점 · 새로고침 뒤에도 같은 값으로 남는다.</summary>
+    public bool IsLocked(ShopProduct p) => p != null && !p.Sold && p == LockedForRun;
+    private ShopProduct LockedForRun => s_lockRun != null && s_lockRun == _run ? s_locked : null;
 
     /// <summary>심연의 행상 정규 상품(6칸).</summary>
     public IReadOnlyList<ShopProduct> Products => (IReadOnlyList<ShopProduct>)_peddler?.Products ?? Array.Empty<ShopProduct>();
@@ -92,7 +139,38 @@ public class ShopRoomController : MonoBehaviour
     /// <summary>슬롯/골드 상태가 바뀌어 UI 재렌더가 필요할 때 발생.</summary>
     public event Action OnShopChanged;
 
+    public ShopEvent ActiveEvent => _event;
+
+    /// <summary>돌발 이벤트 이름 · 한 줄 · 상인 인사 · 외침(10-15). 없으면 빈 문자열.</summary>
+    public string EventTitle => _event switch
+    {
+        ShopEvent.Clearance => "떨이",
+        ShopEvent.RareGoods => "귀한 물건",
+        _                   => string.Empty,
+    };
+    public string EventLine => _event switch
+    {
+        ShopEvent.Clearance => "전 품목 −30%",
+        ShopEvent.RareGoods => "Epic 룬 하나 입고",
+        _                   => string.Empty,
+    };
+    public string EventGreeting => _event switch
+    {
+        ShopEvent.Clearance => "떨이야! 전부 30% 싸다!",
+        ShopEvent.RareGoods => "귀한 물건 들어왔어!",
+        _                   => string.Empty,
+    };
+    private string EventShout => _event switch
+    {
+        ShopEvent.Clearance => "떨이야, 떨이! 오늘은 전부 싸다!",
+        ShopEvent.RareGoods => "귀한 물건 들어왔어! 구경하고 가!",
+        _                   => null,
+    };
+
     // ── Lifecycle ───────────────────────────────────────────
+
+    private void OnEnable()  => RunFlowController.RoomRevealed += HandleRoomRevealed;
+    private void OnDisable() => RunFlowController.RoomRevealed -= HandleRoomRevealed;
 
     private void OnDestroy()
     {
@@ -109,7 +187,7 @@ public class ShopRoomController : MonoBehaviour
     /// catalog: ShopDataManager 미초기화/LuckTable 비어있을 때의 폴백.
     /// npcPrefab: 상점 NPC 프리팹(Addressable로 로드해 전달). null이면 NPC 없이 매대만 비활성.
     /// roomRng: 최초 진열 롤 결정성(이어하기 재현)용. null이면 전역 Random.
-    /// rerollEnabled/rerollCost: 리롤 피처 플래그. 기본 off.
+    /// rerollEnabled: 리롤 피처 플래그(기본 off · 제단 「상점 새로고침」과 OR). rerollCost: 옛 고정 값 — 10-21부터 값은 <see cref="RerollCost"/>(20 → 40 → 80)가 정한다.
     /// </summary>
     public void Initialize(GameRunSession run, ShopCatalogSO catalog, LuckRollTableSO luckTable,
                            int slotCount, System.Random roomRng = null,
@@ -129,11 +207,12 @@ public class ShopRoomController : MonoBehaviour
         _slotCount = Mathf.Max(0, slotCount);
         _weaponSlotFallback = Mathf.Max(0, weaponSlotFallback);
         _rerollEnabled = rerollEnabled;
-        _rerollCost = Mathf.Max(0, rerollCost);
 
         var (npcPos, npcRot) = ResolveNpcPlacement();
+        _event = RollEvent(_roomRng);   // 진열보다 먼저 — 방 시드의 첫 수(이어하기 때 같은 이벤트)
         BuildSlots(_roomRng);
-        _peddler = AbyssPeddlerCatalog.Build(_roomRng);   // 심연의 행상 진열(방 시드 = 결정성 유지)
+        _peddler = AbyssPeddlerCatalog.Build(_roomRng, _event, LockedForRun);   // 심연의 행상 진열(방 시드 = 결정성 유지 · 잠근 물건은 같은 값으로)
+        if (_event == ShopEvent.RareGoods && _peddler.RareGoods == null) _event = ShopEvent.None;   // 들일 Epic 룬이 없으면 이벤트도 없다
         SpawnNpc(npcPrefab, npcPos, npcRot);
         SpawnDecor(npcPos, npcRot);                       // 판매대(정면) + 뒤쪽 소품
         HookRunEvents();
@@ -141,7 +220,7 @@ public class ShopRoomController : MonoBehaviour
 
         _initialized = true;
         Debug.Log($"[ShopRoom] 초기화 완료(NPC+UI). 슬롯 {_slots.Count}개 / 매대(카운터) {_stallCategories.Count}개 / " +
-                  $"luckTable={(luckTable != null ? "OK" : "null")} / rng={(roomRng != null ? "seeded" : "global")} / reroll={(_rerollEnabled ? $"on({_rerollCost}G)" : "off")}");
+                  $"luckTable={(luckTable != null ? "OK" : "null")} / rng={(roomRng != null ? "seeded" : "global")} / reroll={(_rerollEnabled ? $"on({RerollCost}G부터)" : "off")}");
     }
 
     // ── 구매 (UI가 호출) ────────────────────────────────────
@@ -157,12 +236,15 @@ public class ShopRoomController : MonoBehaviour
         var playerState = _run.PlayerState;
         if (playerState == null) return ShopPurchaseResult.Unavailable;
 
-        if (slot.Service.HasValue)
-            return PurchaseService(slot, slot.Service.Value);
+        var result = slot.Service.HasValue
+            ? PurchaseService(slot, slot.Service.Value)
+            : slot.Entry != null
+                ? PurchaseFromEntry(slot, slot.Entry, playerState)
+                : PurchaseFromLegacy(slot, slot.LegacyItem, playerState);
 
-        return slot.Entry != null
-            ? PurchaseFromEntry(slot, slot.Entry, playerState)
-            : PurchaseFromLegacy(slot, slot.LegacyItem, playerState);
+        // 「상인의 인장」 할인 조건 집계. 성공한 구매만 센다.
+        if (result == ShopPurchaseResult.Success) _run.ReportShopUse();
+        return result;
     }
 
     /// <summary>심연의 행상 정규 상품 구매(인덱스). 골드 차감 → 지급 → 품절 처리.</summary>
@@ -192,6 +274,8 @@ public class ShopRoomController : MonoBehaviour
 
         var playerState = _run.PlayerState;
         if (playerState == null) return ShopPurchaseResult.Unavailable;
+        // 포션 가득 — 골드 차감 전에 막는다(예전엔 지급이 「성공」으로 끝나 골드만 빠지고 포션은 늘지 않았다 · 정규 진열과 같은 규칙).
+        if (IsBlockedByFullPotions(p)) return ShopPurchaseResult.Unavailable;
         if (playerState.TempGold < p.Price) return ShopPurchaseResult.InsufficientGold;
         if (!playerState.TrySpendGold(p.Price)) return ShopPurchaseResult.InsufficientGold;
 
@@ -206,6 +290,8 @@ public class ShopRoomController : MonoBehaviour
         }
 
         p.Sold = true;
+        if (p == s_locked) s_locked = null;   // 잠근 물건을 샀으면 잠금 칸이 빈다(10-21)
+        _run.ReportShopUse();               // 「상인의 인장」 할인 조건 집계(행상 경로)
         RunFlowController.Active?.SaveNow("shop-product");
         OnShopChanged?.Invoke();
         return ShopPurchaseResult.Success;
@@ -232,27 +318,77 @@ public class ShopRoomController : MonoBehaviour
         }
     }
 
-    /// <summary>리롤. 비결정 RNG로 진열을 새로 롤. 피처 off거나 골드 부족이면 false.</summary>
+    /// <summary>
+    /// 원석 환전(10-22 사용자 「룬을 다 맞추거나 맞추기 싫을 때 — 원석을 골드로」) — 원석 1 = 골드 3.
+    /// 정제소 룬 하나(원석 10)는 상점 룬 값 50~150골드라, 원석은 직접 쓰는 쪽이 늘 낫게 낮게 둔다(남는 원석의 출구).
+    /// </summary>
+    public const int OreToGold = 3;
+    /// <summary>환전 한 번 단위(원석).</summary>
+    public const int ExchangeStep = 10;
+
+    /// <summary>지금 가진 원석.</summary>
+    public int Ore => _run?.FuelBank?.RuneOre ?? 0;
+
+    /// <summary>원석 <paramref name="ore"/>개를 골드로 바꾼다. 모자라면 false.</summary>
+    public bool TryExchangeOre(int ore)
+    {
+        var bank = _run?.FuelBank;
+        var st   = _run?.PlayerState;
+        if (bank == null || st == null || ore <= 0) return false;
+        if (!bank.TrySpend(FuelKind.RuneOre, ore)) return false;
+        st.AddTempGold(ore * OreToGold);
+        RunFlowController.Active?.SaveNow("shop-exchange");
+        OnShopChanged?.Invoke();
+        Debug.Log($"[ShopRoom] 원석 환전 {ore} → 골드 +{ore * OreToGold}(남은 원석 {bank.RuneOre})");
+        return true;
+    }
+
+    /// <summary>리롤. 방 시드에서 이어지는 RNG로 진열을 새로 롤. 피처 off거나 골드 부족이면 false.</summary>
     public bool TryReroll()
     {
-        if (!_rerollEnabled) return false;
+        if (!RerollAvailable) return false;
         var playerState = _run?.PlayerState;
         if (playerState == null) return false;
 
-        if (_rerollCost > 0 && !playerState.TrySpendGold(_rerollCost))
+        int cost = RerollCost;
+        if (cost > 0 && !playerState.TrySpendGold(cost))
         {
-            Debug.Log($"[ShopRoom] 리롤 골드 부족: 필요 {_rerollCost}, 보유 {playerState.TempGold}");
+            Debug.Log($"[ShopRoom] 리롤 골드 부족: 필요 {cost}, 보유 {playerState.TempGold}");
             return false;
         }
 
-        _rerollRng ??= new System.Random();
-        BuildSlots(_rerollRng); // 의도적 비결정 — 이어하기 복원 대상 아님
-        _peddler = AbyssPeddlerCatalog.Build(_rerollRng);   // 상품 돌리기 = 행상 진열도 새로 롤
+        _rerollsUsed++;
+        // 방 시드에서 이어 굴린다(10-11) — 시드가 없으면 강제 종료(저장 전)로 골드를 되돌리고 다시 굴려 진열을 골라낼 수 있었다.
+        // 진열 자체는 여전히 저장하지 않는다(이어하면 처음 진열) — 다시 굴리면 같은 순서로 같은 진열이 나온다.
+        _rerollRng ??= new System.Random(_roomRng != null ? _roomRng.Next() : System.Environment.TickCount);
+        BuildSlots(_rerollRng);
+        // 상품 돌리기 = 행상 진열도 새로 롤 — 떨이는 이 방 내내 · 귀한 물건은 처음 진열에만
+        _peddler = AbyssPeddlerCatalog.Build(_rerollRng, _event == ShopEvent.Clearance ? ShopEvent.Clearance : ShopEvent.None, LockedForRun);
         RefreshOwnership();
         OnShopChanged?.Invoke();
-        Debug.Log($"[ShopRoom] 리롤 완료 ({_rerollCost}G 차감) — 슬롯 {_slots.Count}개 재생성");
+        Debug.Log($"[ShopRoom] 리롤 완료 ({cost}G 차감 · 남은 {RerollsLeft}회) — 슬롯 {_slots.Count}개 재생성");
         return true;
     }
+
+    /// <summary>
+    /// 잠금 켜고 끄기(10-21) — 잠근 물건은 새로고침 · 다음 상점에서도 같은 칸 종류 · 같은 값으로 남는다.
+    /// 칸은 하나라 다른 물건을 잠그면 앞의 잠금이 그쪽으로 옮겨 간다. 팔린 물건 · 특가는 잠그지 않는다.
+    /// </summary>
+    public bool ToggleLock(int index)
+    {
+        var list = _peddler?.Products;
+        if (_run == null || list == null || index < 0 || index >= list.Count) return false;
+        var p = list[index];
+        if (p == null || p.Sold) return false;
+        if (IsLocked(p)) s_locked = null;
+        else { s_locked = p; s_lockRun = _run; }
+        OnShopChanged?.Invoke();
+        return true;
+    }
+
+    /// <summary>n번째 새로고침 값(0부터) — 20 · 40 · 80, 제단 「상점 새로고침」 2단계면 첫 번째 0.</summary>
+    private static int RerollCostAt(int n)
+        => n == 0 && MemoryAltarService.ShopRerollCount >= 2 ? 0 : RerollBaseCost << Mathf.Clamp(n, 0, 8);
 
     // ── NPC / UI ────────────────────────────────────────────
 
@@ -272,10 +408,28 @@ public class ShopRoomController : MonoBehaviour
             _npc.OnInteract += HandleNpcInteract;
         else
             Debug.LogWarning("[ShopRoom] NPC 프리팹에 ShopNpcInteraction 없음");
+        _npcInstance.TryGetComponent(out _reactor);
 
         // 주기적 월드스페이스 잡담 — 상인 컨셉.
-        _npcInstance.AddComponent<NpcAmbientChatter>()
-                    .Initialize(ShopChatterLines, 9f, new Color(1f, 0.9f, 0.6f));
+        _chatter = _npcInstance.AddComponent<NpcAmbientChatter>();
+        _chatter.Initialize(ShopChatterLines, 9f, new Color(1f, 0.9f, 0.6f), _npc != null ? _npc.ChatterHeight : null);
+    }
+
+    // ── 돌발 이벤트(10-15 · 기획 §6 — 30%: 떨이 15 · 귀한 물건 15) ──
+    private static ShopEvent RollEvent(System.Random rng)
+    {
+        double r = rng != null ? rng.NextDouble() : UnityEngine.Random.value;
+        if (r < 0.15) return ShopEvent.Clearance;
+        // Epic 룬을 아직 못 여는 제단이면 귀한 물건은 진열할 수 없다 — 떨이로(제시되는 이벤트는 늘 유의미)
+        if (r < 0.30) return MemoryAltarService.MaxRuneRarity >= ItemRarity.Epic ? ShopEvent.RareGoods : ShopEvent.Clearance;
+        return ShopEvent.None;
+    }
+
+    private void HandleRoomRevealed(GameObject room)
+    {
+        if (room == null || !transform.IsChildOf(room.transform) || _event == ShopEvent.None) return;
+        RoomEventNotice.Raise(EventTitle, Loc.F("{0} — 이 방에서만", Loc.T(EventLine)));   // 12-03 영어 — 정제소 · 재련소처럼 한 줄도 번역
+        if (_chatter != null) _chatter.ShoutFirst(EventShout);
     }
 
     /// <summary>Initialize 전에 호출 — [0]=NPC 앞 판매대, 나머지=뒤쪽 소품.</summary>
@@ -290,6 +444,11 @@ public class ShopRoomController : MonoBehaviour
         if (_decorPrefabs == null || _decorPrefabs.Length == 0) return;
 
         ServiceRoomDecorPlacer.SyncPhysics();   // 갓 생성된 벽 콜라이더를 쿼리에 반영
+
+        // grid_csv가 무대를 지정했으면(NC/NP 토큰) 그대로 쓴다. 없으면 아래 탐색 배치로 폴백.
+        float anchorGroundY = npcPos.y - NpcStandHeight;
+        if (ServiceRoomDecorPlacer.TryPlaceFromAnchors(transform, _decorPrefabs, npcPos, anchorGroundY, "ShopCounter"))
+            return;
 
         var rng = _roomRng ?? new System.Random();
         Vector3 fwd   = npcRot * Vector3.forward;   // 플레이어 쪽
@@ -335,12 +494,15 @@ public class ShopRoomController : MonoBehaviour
     {
         _uiOpen = true;
         if (_npc != null) _npc.SetInteractable(false);
+        _goldAtOpen = PlayerGold;
+        if (_reactor != null) _reactor.BeginTalk();
 
         var panel = await Managers.UI.ShowPopupUIAndGetAsync<UI_ShopPanel>();
         if (panel == null)
         {
             _uiOpen = false;
             if (_npc != null) _npc.SetInteractable(true);
+            if (_reactor != null) _reactor.EndTalk(false);
             Debug.LogWarning("[ShopRoom] UI_ShopPanel 로드 실패");
             return;
         }
@@ -352,6 +514,7 @@ public class ShopRoomController : MonoBehaviour
     {
         _uiOpen = false;
         if (_npc != null) _npc.SetInteractable(true);
+        if (_reactor != null) _reactor.EndTalk(PlayerGold < _goldAtOpen);   // 골드를 썼으면 반긴다
     }
 
     // ── 슬롯 생성 ───────────────────────────────────────────
@@ -363,12 +526,13 @@ public class ShopRoomController : MonoBehaviour
     {
         CollectStalls(out Vector3 stallCenter, out bool hasStalls);
 
+        // 앵커는 바닥 높이 점이고 NPC 루트는 캡슐 한가운데다 — 앵커에도 서는 높이를 더해야 한다(안 더해 1.1 m 박혔다, 09-29).
         var anchor = GetComponentInChildren<ShopNpcAnchor>(true);
         if (anchor != null)
-            return (anchor.transform.position, anchor.transform.rotation);
+            return (ServiceRoomDecorPlacer.NpcStandPoint(anchor.transform.position, NpcStandHeight), anchor.transform.rotation);
 
         Vector3 pos = hasStalls ? stallCenter : transform.position;
-        pos.y += NpcStandHeight; // 앵커가 정확한 높이를 주므로 폴백에서만 보정.
+        pos.y += NpcStandHeight;
 
         // 매대 중심은 방 가장자리(벽)에 붙는 경우가 많다 → 고정 +Z가 아니라 가장 트인 쪽을 보게 한다.
         // (NPC가 벽을 보고 서거나, 카운터가 벽 안에 박히는 것을 방지)
@@ -472,7 +636,7 @@ public class ShopRoomController : MonoBehaviour
         int price = shopData.ResolvePrice(entry);   // price_override 우선
         _slots.Add(new ShopSlot(entry, null, ShopCategory.Potion, price,
                                 "체력 포션", ItemRarity.Common, null,
-                                "즉시 최대 체력의 40%를 회복한다. 퀵슬롯(H)에 충전."));
+                                Loc.F("즉시 최대 체력의 {0}%를 회복한다. 퀵슬롯(H)에 충전.", Mathf.RoundToInt((0.40f + MemoryAltarService.PotionHealBonus) * 100f))));
     }
 
     private void BuildSlotsFromChart(System.Random rng)
@@ -543,7 +707,7 @@ public class ShopRoomController : MonoBehaviour
             var itemSO = ItemSORegistry.Find(entry.target_id);
             if (itemSO != null)
             {
-                if (!string.IsNullOrEmpty(itemSO.displayName)) name = itemSO.displayName;
+                if (!string.IsNullOrEmpty(itemSO.displayName)) name = Loc.T(itemSO.displayName);
                 rarity = itemSO.rarity;
                 icon = itemSO.icon;
             }
@@ -555,7 +719,7 @@ public class ShopRoomController : MonoBehaviour
     private ShopSlot BuildSlotFromLegacy(ShopItemSO shopItem)
     {
         var so = shopItem.Item;
-        string name = string.IsNullOrEmpty(so.displayName) ? so.itemId : so.displayName;
+        string name = string.IsNullOrEmpty(so.displayName) ? so.itemId : Loc.T(so.displayName);
         return new ShopSlot(null, shopItem, ShopCategory.Item, shopItem.Price,
                             name, so.rarity, so.icon, BuildDescription(ShopCategory.Item, so.rarity));
     }
@@ -564,12 +728,12 @@ public class ShopRoomController : MonoBehaviour
     {
         string r = rarity switch
         {
-            ItemRarity.Rare => "레어",
-            ItemRarity.Epic => "에픽",
-            ItemRarity.Legendary => "전설",
-            _ => "일반",
+            ItemRarity.Rare => "Rare",
+            ItemRarity.Epic => "Epic",
+            ItemRarity.Legendary => "Legendary",
+            _ => "Common",
         };
-        return cat == ShopCategory.Weapon ? $"{r} 무기" : $"{r} 아이템";
+        return cat == ShopCategory.Weapon ? Loc.F("{0} 무기", r) : Loc.F("{0} 아이템", r);
     }
 
     // ── 등급 롤 (기존 로직 재사용) ──────────────────────────
@@ -705,7 +869,7 @@ public class ShopRoomController : MonoBehaviour
             // 비동기 무기 획득 + 교체 팝업. SOLD 확정은 획득 성공 이후로 미룬다.
             slot.Pending = true;
             OnShopChanged?.Invoke();
-            ProcessWeaponAcquisitionAsync(slot, wm, addressableKey, price, entry.target_id).Forget();
+            // [폐기 2026-09-15] 무기 판매 경로 제거 — 진열 데이터가 없어 도달 불가였다(위 429행 주석과 같은 건).
             return ShopPurchaseResult.PendingAsync;
         }
 
@@ -738,50 +902,7 @@ public class ShopRoomController : MonoBehaviour
         return ShopPurchaseResult.Success;
     }
 
-    private async UniTaskVoid ProcessWeaponAcquisitionAsync(ShopSlot slot, PlayerWeaponManager wm, string addressableKey, int price, string targetIdForLog)
-    {
-        var ct = this.GetCancellationTokenOnDestroy();
-        try
-        {
-            bool acquired = await wm.TryAcquireWeaponWithReplaceAsync(addressableKey, ct);
-            if (!acquired)
-            {
-                Debug.Log($"[ShopRoom] 무기 구매 취소/실패 — 환불: {targetIdForLog} ({price}G)");
-                _run?.PlayerState?.AddTempGold(price);
-                slot.Pending = false;
-                OnShopChanged?.Invoke();
-                return;
-            }
-            Debug.Log($"[ShopRoom] 무기 구매 성공: {targetIdForLog} ({price}G)");
-
-            slot.Pending = false;
-            slot.Sold = true;
-            RunFlowController.Active?.SaveNow("shop-purchase");   // S3: 구매 확정 → 즉시 저장
-            OnShopChanged?.Invoke();
-
-            // 다음 방에서 장비 유지되도록 세션에 즉시 저장
-            var slotData = new WeaponData[wm.SlotCount];
-            for (int i = 0; i < wm.SlotCount; i++)
-                slotData[i] = wm.slots[i]?.runtimeData;
-            _run.SaveWeaponSlots(slotData, wm.CurrentSlotIndex);
-        }
-        catch (OperationCanceledException)
-        {
-            _run?.PlayerState?.AddTempGold(price);
-            slot.Pending = false;
-            // 룸 파괴 중일 수 있으므로 이벤트는 안전 호출
-            OnShopChanged?.Invoke();
-        }
-        catch (Exception ex)
-        {
-            Debug.LogWarning($"[ShopRoom] 무기 구매 처리 중 예외 — 환불: {ex.Message}");
-            _run?.PlayerState?.AddTempGold(price);
-            slot.Pending = false;
-            OnShopChanged?.Invoke();
-        }
-    }
-
-    private ShopPurchaseResult PurchaseFromLegacy(ShopSlot slot, ShopItemSO shopItem, PlayerRunState playerState)
+        private ShopPurchaseResult PurchaseFromLegacy(ShopSlot slot, ShopItemSO shopItem, PlayerRunState playerState)
     {
         if (shopItem == null || shopItem.Item == null) return ShopPurchaseResult.Unavailable;
 

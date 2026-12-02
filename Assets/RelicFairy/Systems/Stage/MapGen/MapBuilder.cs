@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.Rendering.Universal;
 
 /// <summary>
 /// TileType[,] 그리드 + BlockPalette → 블록 인스턴스 생성.
@@ -10,9 +11,16 @@ public class MapBuilder
     // ── 출구 조명 위계 (웨이파인딩) ──────────────────────────────
     // 출구를 '더 중요해 보이는 조명'으로 승격해 밝기 대비로 경로를 읽히게 한다.
     // 근거: R. Yang, "How to Light a Level"(GDC 2018) — 출구가 여럿이면 균일이 아니라
-    //       중요도에 따라 다르게 밝힌다. 값은 인게임에서 튜닝.
-    private const float DoorLightIntensityMul = 1.6f;
-    private const float DoorLightRangeMul     = 1.35f;
+    //       중요도에 따라 다르게 밝힌다.
+    //
+    // ⚠️ 승격은 <b>세기가 아니라 범위</b>로 준다. WallTorch 프리팹에는 ButoLight(볼류메트릭)가
+    //    inheritDataFromLightComponent=true로 붙어 있어 <b>Light.intensity를 그대로 상속</b>한다
+    //    (RenderingUpgradeSetup.AttachButoLightToRoomPrefabs). 세기를 올리면 표면 조도만이 아니라
+    //    공중의 볼륨 광구까지 같은 배율로 밝아지는데, WallTorch는 메시가 없는 순수 Point Light라
+    //    그 광구가 "문 옆 허공에 떠 있는 눈부신 섬광"으로 읽혔다(2026-08-16 QA, 전 챕터 재현).
+    //    범위를 넓히면 밝은 '영역'이 커져 위계는 그대로 서면서 광구 최고 휘도는 오르지 않는다.
+    private const float DoorLightIntensityMul = 1.15f;
+    private const float DoorLightRangeMul     = 1.6f;
     private const int   DoorLightsPerDoor     = 2;
 
     /// <summary>생성된 블록 정보.</summary>
@@ -29,6 +37,8 @@ public class MapBuilder
     /// 그리드 기반으로 블록을 인스턴스화.
     /// </summary>
     /// <param name="shopStallPrefab">상점 매대 프리팹(Block_ShopStall). null이면 임시 큐브로 폴백.</param>
+    /// <param name="rng">시드 RNG. 넘기면 블록 배리언트·Random 페이싱이 결정적이 된다(이어하기 재현).
+    /// null이면 Unity 전역 Random(레거시 존 빌드·에디터 툴).</param>
     public static List<PlacedBlock> Build(
         TileType[,] grid,
         BlockPalette palette,
@@ -36,7 +46,8 @@ public class MapBuilder
         float cellSize = 1f,
         float baseY = 0f,
         GameObject shopStallPrefab = null,
-        int wallLayers = 1)
+        int wallLayers = 1,
+        System.Random rng = null)
     {
         int w = grid.GetLength(0);
         int h = grid.GetLength(1);
@@ -59,20 +70,21 @@ public class MapBuilder
                                   || type == TileType.ShopStallItem;
                 bool isMonsterSpawnTile = type == TileType.MonsterSpawn || type == TileType.MonsterSpawnCandidate;
                 bool isBossSpawnTile   = type == TileType.BossSpawn;
-                bool isOverlayTile = isBuffTile || isShopTile || isMonsterSpawnTile || isBossSpawnTile;
+                bool isPlayerSpawnTile = type == TileType.PlayerSpawn;
+                bool isOverlayTile = isBuffTile || isShopTile || isMonsterSpawnTile || isBossSpawnTile || isPlayerSpawnTile;
 
                 // 오버레이 타일(버프/상점/몬스터스폰): 바닥 블록을 먼저 깔고 그 위에 기능 오브젝트 배치
                 var renderType = isOverlayTile ? TileType.Floor : type;
-                var blockDef = palette.Pick(renderType);
+                var blockDef = palette.Pick(renderType, rng);
                 if (blockDef == null)
                 {
-                    blockDef = palette.Pick(TileType.Floor);
+                    blockDef = palette.Pick(TileType.Floor, rng);
                     if (blockDef == null) continue;
                 }
 
                 var localPos = new Vector3(x * cellSize - offset.x, baseY, z * cellSize - offset.z);
                 var worldPos = parent.TransformPoint(localPos);
-                float rotY = CalcRotation(blockDef.facingRule, localPos, gridCenter);
+                float rotY = CalcRotation(blockDef.facingRule, localPos, gridCenter, rng);
 
                 var go = Object.Instantiate(blockDef.prefab, worldPos, Quaternion.Euler(0, rotY, 0), parent);
                 ApplyBlockAdjust(go, blockDef);
@@ -91,7 +103,11 @@ public class MapBuilder
                 });
 
                 // 벽 블록 수직 반복 — 같은 프리팹을 위로 쌓아 자연스러운 높이 연출(Stacked 모드).
-                // GPU 인스턴싱(URP 기본)으로 동일 메시+머티리얼은 자동 배칭되어 드로우콜 증가가 적다.
+                // ⚠️ 레이어 간격은 cellSize(1m) 고정이다 — 벽 프리팹은 반드시 <b>1m 큐브</b>여야 이음매 없이 쌓인다.
+                //    3m 큐브를 Stacked로 돌리면 3배 겹치고, Single로 돌리면 wallHeight로 계산되는 천장과 어긋난다.
+                // 배칭은 SRP Batcher가 담당한다(URP 에셋 m_UseSRPBatcher=1). SetPass 전환이 묶여 CPU 비용은 낮지만
+                // 드로우콜은 인스턴스 수만큼 나가므로 wallHeight에 선형 비례한다. 머티리얼의 GPU 인스턴싱 체크는
+                // SRP Batcher가 우선하므로 실질 미적용이다.
                 // Single 모드(절벽 등 자연지형)는 셀당 1개만 배치 — 높이는 프리팹 메시가 소유하므로 반복하지 않는다.
                 if (renderType == TileType.Wall && palette.WallMode == WallBuildMode.Stacked && wallLayers > 1)
                 {
@@ -112,10 +128,20 @@ public class MapBuilder
                     }
                 }
 
+                // 플레이어 스폰 — 바닥만 깔고 자리는 빈 표식(~PlayerSpawnMark)으로 남긴다. 챕터 도착 마법진은
+                // DungeonSpaceDirector가 이 표식에 붙인다(10-02 사용자 「스폰 타일 오브젝트 변경」 — 공용 회색 구 · 무늬 없는 판이었다).
+                if (isPlayerSpawnTile)
+                {
+                    var mark = new GameObject("~PlayerSpawnMark").transform;
+                    mark.SetParent(parent, false);
+                    var fr = go.GetComponentInChildren<Renderer>();
+                    mark.position = new Vector3(worldPos.x, fr != null ? fr.bounds.max.y + 0.02f : worldPos.y, worldPos.z);
+                }
+
                 // 버프 타일: 전용 프리팹이 있으면 사용, 없으면 기본 트리거 오브젝트 생성
                 if (isBuffTile)
                 {
-                    var buffDef = palette.Pick(type);
+                    var buffDef = palette.Pick(type, rng);
                     PlacedBlock buffBlock;
 
                     if (buffDef != null)
@@ -169,7 +195,7 @@ public class MapBuilder
                     else
                     {
                         // 폴백 1: 팔레트에 등록된 별도 프리팹
-                        var shopDef = palette.Pick(type);
+                        var shopDef = palette.Pick(type, rng);
                         if (shopDef != null && shopDef.prefab != null)
                         {
                             var shopGo = Object.Instantiate(shopDef.prefab, worldPos, Quaternion.identity, parent);
@@ -352,7 +378,8 @@ public class MapBuilder
         Transform parent,
         float cellSize,
         float baseY,
-        float ceilingHeight)
+        float ceilingHeight,
+        System.Random rng = null)
     {
         if (ceilingHeight <= 0f) return;
         // 열린 하늘 테마(숲·심연)는 천장을 덮지 않는다.
@@ -363,8 +390,8 @@ public class MapBuilder
         var offset = new Vector3((w - 1) * 0.5f * cellSize, 0f, (h - 1) * 0.5f * cellSize);
         float ceilingY = baseY + ceilingHeight;
 
-        var ceilingDef = palette?.Pick(TileType.Ceiling);
-        var floorDef   = palette?.Pick(TileType.Floor);
+        var ceilingDef = palette?.Pick(TileType.Ceiling, rng);
+        var floorDef   = palette?.Pick(TileType.Floor, rng);
         var useDef     = ceilingDef ?? floorDef;
         if (useDef?.prefab == null) return;
 
@@ -381,6 +408,7 @@ public class MapBuilder
                 var rot      = flip ? Quaternion.Euler(180f, 0f, 0f) : Quaternion.identity;
 
                 var go = Object.Instantiate(useDef.prefab, worldPos, rot, parent);
+                go.name = CeilingName;   // 10-29 빌드에서도 — 카메라 가림이 이 이름으로 천장을 걷는다(아래 Name()은 빌드에서 지워진다)
                 Name(go, $"Ceiling_{x}_{z}");
                 SetLayerRecursive(go, 3);
             }
@@ -399,6 +427,75 @@ public class MapBuilder
     /// 중요도에 따라 다르게 밝혀야 한다(R. Yang, "How to Light a Level", GDC 2018).
     /// 균일 배치만 하면 "밝은 곳이 갈 곳"이라는 신호가 성립하지 않는다.
     /// </param>
+    /// <summary>
+    /// 바닥 셀 위에 데칼을 흩뿌려 타일 무늬 반복을 깬다.
+    ///
+    /// 챕터 방은 런타임 생성이라 라이트맵도 리플렉션 프로브도 못 쓴다. 데칼은 버퍼 기반이라
+    /// 지오메트리가 언제 생기든 상관없이 얹히므로, 절차 생성 콘텐츠에 쓸 수 있는 몇 안 되는
+    /// 표면 디테일 수단이다.
+    ///
+    /// 시드는 호출부가 넘긴다. 이어하기로 같은 방을 다시 세울 때 같은 배치가 나와야
+    /// 플레이어가 기억하는 공간과 어긋나지 않는다.
+    /// </summary>
+    public static void BuildFloorDecals(
+        TileType[,]  grid,
+        Transform    parent,
+        float        cellSize,
+        float        baseY,
+        BlockPalette palette,
+        int          seed)
+    {
+        if (palette == null || parent == null) return;
+
+        var mats = palette.FloorDecalMaterials;
+        if (mats == null || mats.Count == 0) return;
+        if (palette.DecalsPer100SqM <= 0f) return;
+
+        int w = grid.GetLength(0);
+        int h = grid.GetLength(1);
+        var offset = new Vector3((w - 1) * 0.5f * cellSize, 0f, (h - 1) * 0.5f * cellSize);
+
+        // 데칼을 얹을 수 있는 셀만 모은다. 벽·구멍 위에 뿌리면 허공에 뜬다.
+        var floorCells = new List<Vector2Int>();
+        for (int x = 0; x < w; x++)
+        for (int z = 0; z < h; z++)
+            if (grid[x, z] != TileType.Wall && grid[x, z] != TileType.Empty)
+                floorCells.Add(new Vector2Int(x, z));
+
+        if (floorCells.Count == 0) return;
+
+        float areaSqM = floorCells.Count * cellSize * cellSize;
+        int   count   = Mathf.RoundToInt(areaSqM / 100f * palette.DecalsPer100SqM);
+        if (count <= 0) return;
+
+        var root = new GameObject("FloorDecals").transform;
+        root.SetParent(parent, false);
+
+        var rng = new System.Random(seed);
+        float Range(float a, float b) => a + (float)rng.NextDouble() * (b - a);
+
+        for (int i = 0; i < count; i++)
+        {
+            var cell = floorCells[rng.Next(floorCells.Count)];
+
+            var go = new GameObject($"Decal_{i:000}");
+            go.transform.SetParent(root, false);
+            go.transform.localPosition = new Vector3(
+                cell.x * cellSize - offset.x + Range(-0.5f, 0.5f) * cellSize,
+                baseY + 0.5f,                                   // 위에서 아래로 투영
+                cell.y * cellSize - offset.z + Range(-0.5f, 0.5f) * cellSize);
+            // 프로젝터는 자기 -Z 로 투영한다. X 90도로 세워야 바닥을 향한다.
+            go.transform.localRotation = Quaternion.Euler(90f, Range(0f, 360f), 0f);
+
+            var projector = go.AddComponent<DecalProjector>();
+            projector.material   = mats[rng.Next(mats.Count)];
+            float size           = Range(1.5f, 3.5f) * cellSize;
+            projector.size       = new Vector3(size, size * Range(0.7f, 1.3f), 2f);
+            projector.pivot      = new Vector3(0f, 0f, 1f);     // 박스 앞면이 바닥에 닿게
+            projector.fadeFactor = Range(0.3f, 0.65f);
+        }
+    }
+
     public static void BuildRoomLights(
         TileType[,]        grid,
         Transform          parent,
@@ -450,6 +547,9 @@ public class MapBuilder
             var lightLocal = wallLocal + inwardDir * (cellSize * 0.45f);
             var go = Object.Instantiate(cfg.wallLightPrefab,
                 parent.TransformPoint(lightLocal), Quaternion.LookRotation(inwardDir), parent);
+
+            // 챕터 무드를 먼저 입히고, 출구 승격은 그 위에 곱한다(승격은 무드가 아니라 위계다).
+            cfg.wallLightTint?.ApplyTo(go);
 
             if (boost)
             {
@@ -525,9 +625,10 @@ public class MapBuilder
         if (cfg.centerLightPrefab != null)
         {
             float ceilingY = baseY + wallLayers * cellSize;
-            Object.Instantiate(cfg.centerLightPrefab,
+            var centerGo = Object.Instantiate(cfg.centerLightPrefab,
                 parent.TransformPoint(new Vector3(0f, ceilingY - cellSize * 0.3f, 0f)),
                 Quaternion.identity, parent);
+            cfg.centerLightTint?.ApplyTo(centerGo);
         }
     }
 
@@ -540,6 +641,16 @@ public class MapBuilder
     /// <param name="edge">문 엣지 — 바깥 방향 결정(North=+Z/South=-Z/East=+X/West=-X).</param>
     /// <param name="widthCells">개구부 폭(셀 수). 측벽은 폭+1 위치에 세운다.</param>
     /// <param name="lengthCells">바깥으로 뻗는 길이(셀 수). 0 이하면 아무것도 안 함.</param>
+    /// <summary>문 하나의 복도+챔버에 배치할 실시간 조명 상한. 방마다 문이 최대 3개라 캡이 없으면 조명이 폭증한다.</summary>
+    private const int MaxCorridorLights = 4;
+
+    /// <summary>
+    /// 복도·챔버 조명에 곱하는 감쇠. 이 조명들은 <b>'문 너머에 뭔가 있다'는 깊이 단서</b>일 뿐
+    /// 플레이 공간 조명이 아니다. 본 방과 같은 세기(WallTorch 3.5 / 반경 9m)로 켜두면 좁은 복도에서
+    /// 서로 겹쳐 가산되고, 봉인 석문이 올라가는 순간 그게 문틈으로 한꺼번에 쏟아져 화면이 날아간다.
+    /// </summary>
+    private const float CorridorLightDim = 0.35f;
+
     public static List<PlacedBlock> BuildDoorCorridor(
         BlockPalette palette,
         Transform    parent,
@@ -549,14 +660,15 @@ public class MapBuilder
         int          lengthCells,
         float        cellSize,
         float        baseY,
-        int          wallLayers)
+        int          wallLayers,
+        System.Random rng = null)
     {
         var placed = new List<PlacedBlock>();
         if (palette == null || lengthCells <= 0) return placed;
 
-        var floorDef = palette.Pick(TileType.Floor);
-        var wallDef  = palette.Pick(TileType.Wall);
-        var ceilDef  = palette.Pick(TileType.Ceiling);
+        var floorDef = palette.Pick(TileType.Floor, rng);
+        var wallDef  = palette.Pick(TileType.Wall, rng);
+        var ceilDef  = palette.Pick(TileType.Ceiling, rng);
         bool ceilFlip = ceilDef == null;          // 전용 천장 없으면 바닥 타일 뒤집기(BuildCeiling과 동일)
         var ceilUse  = ceilDef ?? floorDef;
         if (floorDef?.prefab == null) return placed;
@@ -581,6 +693,39 @@ public class MapBuilder
         int half       = Mathf.Max(0, widthCells / 2); // RoomDoorPlanner.Open과 동일 규약(개구부 = 2*half+1)
         float ceilingY = baseY + wallLayers * cellSize;
 
+        // ── 통로·챔버 조명 ────────────────────────────────────────
+        // 예전엔 복도와 끝 챔버에 조명이 <b>하나도 없어</b> 앰비언트만 받는 평평한 덩어리로 보였다 —
+        // 문 너머가 "대충 만든 임시 방"처럼 읽히던 주원인. 방과 <b>같은 팔레트 조명 설정</b>을 쓰므로
+        // 챕터 무드(색·강도)가 방에서 통로로 그대로 이어진다.
+        var   lightCfg  = palette.Lighting;
+        bool  canLight  = lightCfg != null && lightCfg.wallLightPrefab != null;
+        int   lightStep = canLight ? Mathf.Max(2, lightCfg.wallLightSpacing) : int.MaxValue;
+        float lightY    = baseY + wallLayers * cellSize * (lightCfg?.wallLightHeightRatio ?? 0.4f);
+        int   lightBudget = MaxCorridorLights;   // 실시간 조명 폭증 방지(문마다 복도+챔버가 생긴다)
+
+        // 측벽 안쪽 면에 조명 1개. lateralCells = 벽이 선 측면 칸수.
+        void PlaceSideLight(Vector3 axisLocal, int sign, int lateralCells)
+        {
+            if (!canLight || lightBudget <= 0) return;
+
+            Vector3 inward  = -sign * lateral;
+            Vector3 wallLoc = axisLocal + lateral * (sign * lateralCells * cellSize);
+            wallLoc.y = lightY;
+
+            var go = Object.Instantiate(
+                lightCfg.wallLightPrefab,
+                parent.TransformPoint(wallLoc + inward * (cellSize * 0.45f)),
+                Quaternion.LookRotation(parent.TransformDirection(inward)),
+                parent);
+            lightCfg.wallLightTint?.ApplyTo(go);   // 챕터 무드
+
+            // 연출용 감쇠 — 팔레트 무드(색·intensityMul)를 적용한 뒤 마지막에 곱한다.
+            var lt = go.GetComponentInChildren<Light>();   // WallTorch는 Light가 자식에 있다
+            if (lt != null) lt.intensity *= CorridorLightDim;
+
+            lightBudget--;
+        }
+
         // step=1..length: 바닥(개구부 폭) + 측벽(폭+1) + 천장
         for (int step = 1; step <= lengthCells; step++)
         {
@@ -600,6 +745,11 @@ public class MapBuilder
             if (wallDef?.prefab != null)
                 for (int sign = -1; sign <= 1; sign += 2)
                     StackWall(wallDef, parent, axis + lateral * (sign * (half + 1) * cellSize), baseY, cellSize, wallReps, $"Corridor_W_{step}_{sign}", placed);
+
+            // 일정 간격으로 양쪽 벽에 조명 — 통로가 "이어지는 길"로 읽히게 한다.
+            if (step % lightStep == 0)
+                for (int sign = -1; sign <= 1; sign += 2)
+                    PlaceSideLight(axis, sign, half + 1);
         }
 
         // 끝막이 대신 — 복도 끝을 '다음 방'으로 열어, 통로가 실제 다른 방으로 이어진 것처럼 보이게 한다.
@@ -613,7 +763,10 @@ public class MapBuilder
             int nearStep     = lengthCells + 1;
             int farStep      = lengthCells + chamberDepth;
 
-            // 바닥만 깔고 천장은 덮지 않는다(개방) — 본 방과 동일한 개방형이라 부감에서 '방'으로 보인다.
+            // 천장은 <b>방과 같은 방식</b>으로 맞춘다 — 열린 방(숲·폐허·성역)은 개방, 덮인 방(요새)은 덮는다.
+            // 요새처럼 밀폐된 챕터에서 문 너머만 뻥 뚫려 있으면 컨셉이 어긋난다.
+            bool chamberCeiling = palette.HasCeiling && ceilUse?.prefab != null;
+
             for (int step = nearStep; step <= farStep; step++)
             {
                 Vector3 axis = openingCenterLocal + outward * (step * cellSize);
@@ -621,10 +774,29 @@ public class MapBuilder
                 {
                     Vector3 fLocal = axis + lateral * (lat * cellSize); fLocal.y = baseY;
                     Place(floorDef, parent, fLocal, Quaternion.identity, 3, $"Chamber_F_{step}_{lat}", TileType.Floor, placed);
+
+                    if (chamberCeiling)
+                    {
+                        Vector3 cLocal = fLocal; cLocal.y = ceilingY;
+                        Place(ceilUse, parent, cLocal, ceilFlip ? Quaternion.Euler(180f, 0f, 0f) : Quaternion.identity,
+                              3, $"Chamber_C_{step}_{lat}", TileType.Ceiling, placed);
+                    }
                 }
                 for (int sign = -1; sign <= 1; sign += 2)
                     StackWall(wallDef, parent, axis + lateral * (sign * (chamberHalf + 1) * cellSize), baseY, cellSize, wallReps, $"Chamber_W_{step}_{sign}", placed);
+
+                // 챔버 벽 조명 — 불 켜진 공간이라야 '다음 방'으로 읽힌다(어두우면 그냥 덩어리).
+                if ((step - nearStep) % lightStep == 0)
+                    for (int sign = -1; sign <= 1; sign += 2)
+                        PlaceSideLight(axis, sign, chamberHalf + 1);
             }
+            // ── 베일 ──
+            // 챔버는 '다음 방'을 흉내낸 빈 공간이라 또렷하게 보이면 가짜 티가 난다.
+            // 입구를 가려 <b>암시</b>로 바꾼다 — 안 보이면 상상이 채우고, 깊이감도 함께 생긴다.
+            // 가리는 방식은 챕터 컨셉이 정한다(어둠/안개 vs 빛).
+            BuildCorridorVeil(palette, parent, openingCenterLocal, outward,
+                              lengthCells, chamberHalf, cellSize, baseY, wallLayers);
+
             // 근벽(어깨) — 복도 개구부(±half) 밖의 넓어진 부분을 막아 '방 입구(문틀)'를 만든다.
             Vector3 nearAxis = openingCenterLocal + outward * (lengthCells * cellSize);
             for (int lat = half + 1; lat <= chamberHalf; lat++)
@@ -652,6 +824,208 @@ public class MapBuilder
 
         return placed;
     }
+
+    /// <summary>
+    /// 통로 끝 '다음 방'을 가리는 베일. 챕터 컨셉에 따라 두 방식으로 갈린다.
+    ///  · <b>Fog</b>      — 안개를 겹겹이 깔아 어둠으로 지운다(숲=낮게 깔린 미스트 / 폐허=흩날리는 먼지 / 요새=밀폐된 연무).
+    ///  · <b>Radiance</b> — 챔버 입구에 강한 빛을 세워 <b>너무 밝아 안 보이게</b> 한다(성역).
+    ///    다른 챕터가 어둠으로 가릴 때 성역만 빛으로 가리면 챕터 대비가 가장 강하게 선다.
+    /// 색은 팔레트가 정한 베일색(기본 = 챕터 지배색인 벽조명 색)을 쓴다.
+    /// </summary>
+    private static void BuildCorridorVeil(
+        BlockPalette palette, Transform parent, Vector3 openingCenterLocal, Vector3 outward,
+        int lengthCells, int chamberHalf, float cellSize, float baseY, int wallLayers)
+    {
+        if (palette == null) return;
+
+        Color veilColor = palette.VeilColor;
+        float spread    = (chamberHalf + 1) * cellSize;
+        Vector3 mouth   = openingCenterLocal + outward * ((lengthCells + 1) * cellSize);
+
+        if (palette.VeilMode == CorridorVeilMode.Radiance)
+        {
+            // 성역 — 챔버 입구에서 쏟아지는 빛. 실루엣만 남고 안쪽 형상은 날아간다.
+            var go = new GameObject("Corridor_Radiance");
+            go.transform.SetParent(parent, false);
+            var local = mouth; local.y = baseY + wallLayers * cellSize * 0.6f;
+            go.transform.localPosition = local;
+
+            var lt = go.AddComponent<Light>();
+            lt.type      = LightType.Point;
+            lt.color     = veilColor;
+            lt.intensity = palette.VeilRadianceIntensity;
+            lt.range     = spread * 1.6f * palette.VeilScale;
+            lt.shadows   = LightShadows.None;   // 가리는 게 목적이라 그림자는 오히려 형상을 드러낸다
+            return;
+        }
+
+        if (palette.CorridorFogPrefab == null) return;
+
+        // 안개 — 겹 수·높이·크기를 팔레트가 정한다(챕터마다 다른 밀도·기류).
+        int layers = palette.VeilLayers;
+        for (int f = 0; f < layers; f++)
+        {
+            Vector3 fogLocal = mouth + outward * (f * 4f * cellSize);   // 안쪽으로 갈수록 겹쳐 더 짙게
+            fogLocal.y = baseY + palette.VeilHeight;
+
+            var fog = Object.Instantiate(palette.CorridorFogPrefab,
+                                         parent.TransformPoint(fogLocal), parent.rotation, parent);
+            fog.name = $"Corridor_Veil_{f}";
+
+            // ⚠️ 프리팹은 <b>이미 자기 크기를 갖고 있다</b>(루트 스케일·파티클 크기).
+            //    이걸 덮어쓰고 챔버 폭(m)을 스케일로 쓰면 수십 배가 되어 안개가 본 방까지 삼킨다.
+            //    반드시 원본 스케일에 배율만 곱한다.
+            fog.transform.localScale = palette.CorridorFogPrefab.transform.localScale * palette.VeilScale;
+
+            TintParticles(fog, veilColor);
+        }
+    }
+
+    /// <summary>안개 프리팹을 챕터 색으로 물들인다 — 프리팹 하나로 전 챕터를 커버하기 위함.</summary>
+    private static void TintParticles(GameObject go, Color c)
+    {
+        var systems = go.GetComponentsInChildren<ParticleSystem>(true);
+        for (int i = 0; i < systems.Length; i++)
+        {
+            var main = systems[i].main;
+            var sc   = main.startColor.color;
+            main.startColor = new ParticleSystem.MinMaxGradient(new Color(c.r, c.g, c.b, sc.a));
+        }
+    }
+
+    // ── S5 층계 회랑(10-02 d6) ─────────────────────────────────────
+
+    private const int   StairHalf       = 2;      // 폭 = 2*2+1 = 5칸
+    private const float StairRise       = 0.25f;  // 한 칸 오름 — 플레이어 StepClimb 상한(0.35 m) 아래
+    private const int   StairBack       = 8;      // 들어선 자리 뒤 평지 — 카메라가 플레이어 뒤 ~7 m라 뒷벽이 바로 붙으면 벽 밖에서 비췄다(10-02 4차 실측)
+    private const int   StairFlatA      = 3;      // 들어선 자리 평지
+    private const int   StairRunA       = 14;     // 첫 계단
+    private const int   StairLanding    = 5;      // 꺾이는 층계참(정사각)
+    private const int   StairRunB       = 14;     // 둘째 계단(오른쪽으로 꺾여)
+    private const int   StairFlatB      = 4;      // 끝 층계참
+    private const float StairCeilAbove  = 8f;     // 낮은 천장 — 카메라가 플레이어 위 ~5 m · 뒤 ~7 m라 계단에선 카메라 밑 바닥이 1.7 m 낮다 → 6.5면 천장 위로 나갔다
+    private const int   StairLightEvery = 4;    // 양쪽 벽에 4칸마다 — 6칸 · 한쪽이면 회랑 입구가 조명 없이 회색이었다(10-02 2차 실측)
+    private const int   StairLightMax   = 12;
+
+    /// <summary>
+    /// S5 층계 회랑 — 곧은 계단 → 꺾이는 층계참(오른쪽) → 곧은 계단 → 끝 층계참과 문. 한 칸 0.25 m씩 7 m를 오른다.
+    /// 재료는 길이를 따라 <paramref name="lower"/>(아래층) → <paramref name="upper"/>(위층)로 섞인다(앞 1/3 · 가운데 칸마다 섞임 · 뒤 1/3).
+    /// 들어서는 곳 = 루트 원점(+Z를 본다). 문은 끝 층계참의 +X 벽 가운데(3칸 열림).
+    /// </summary>
+    public static Transform BuildStairCorridor(BlockPalette lower, BlockPalette upper, Vector3 originWorld, float cellSize,
+                                               System.Random rng, out Vector3 doorCenterWorld, out Vector3 doorForwardWorld)
+    {
+        rng ??= new System.Random();
+        upper ??= lower;
+        var root = new GameObject("@StairCorridor").transform;
+        root.position = originWorld;
+        doorCenterWorld = originWorld;
+        doorForwardWorld = Vector3.right;
+        if (lower == null) return root;
+
+        // 칸 목록 — (칸, 바닥 높이, 길 따라 진행 0~1)
+        var cells = new List<(Vector2Int c, float h, float t)>();
+        int zL0 = StairFlatA + StairRunA;
+        int pathLen = StairFlatA + StairRunA + StairLanding + StairRunB + StairFlatB;
+        int step = 0;
+        void Row(int z, float h, int idx)       { for (int x = -StairHalf; x <= StairHalf; x++) cells.Add((new Vector2Int(x, z), h, idx / (float)pathLen)); }
+        void Col(int x, float h, int idx)       { for (int z = zL0; z <= zL0 + 2 * StairHalf; z++) cells.Add((new Vector2Int(x, z), h, idx / (float)pathLen)); }
+        for (int k = -StairBack; k < 0; k++) Row(k, 0f, 0);   // 뒤 평지(진행 0 — 아래층 재료)
+        for (int k = 0; k < StairFlatA; k++) Row(k, 0f, step++);
+        for (int k = 0; k < StairRunA; k++)  Row(StairFlatA + k, (k + 1) * StairRise, step++);
+        float hLand = StairRunA * StairRise;
+        for (int k = 0; k < StairLanding; k++) Row(zL0 + k, hLand, step++);
+        for (int j = 0; j < StairRunB; j++) Col(StairHalf + 1 + j, hLand + (j + 1) * StairRise, step++);
+        float hEnd = hLand + StairRunB * StairRise;
+        int xEnd0 = StairHalf + 1 + StairRunB;
+        for (int j = 0; j < StairFlatB; j++) Col(xEnd0 + j, hEnd, step++);
+        int xDoor = xEnd0 + StairFlatB;
+        var door = new HashSet<Vector2Int> { new(xDoor, zL0 + 1), new(xDoor, zL0 + 2), new(xDoor, zL0 + 3) };
+
+        BlockPalette PaletteAt(float t)
+        {
+            if (t < 1f / 3f) return lower;
+            if (t > 2f / 3f) return upper;
+            return rng.NextDouble() < (t - 1f / 3f) * 3f ? upper : lower;
+        }
+
+        var placed = new List<PlacedBlock>();
+        var floorSet = new Dictionary<Vector2Int, (float h, float t)>();
+        foreach (var (c, h, t) in cells) floorSet[c] = (h, t);
+
+        foreach (var (c, h, t) in cells)
+        {
+            var p = PaletteAt(t);
+            var floorDef = p.Pick(TileType.Floor, rng);
+            var riserDef = RiserDef(p, floorDef, rng);
+            var ceilDef  = p.Pick(TileType.Ceiling, rng);
+            Vector3 local = new Vector3(c.x * cellSize, h, c.y * cellSize);
+            if (floorDef?.prefab != null)
+                Place(floorDef, root, local, Quaternion.identity, 3, $"Stair_F_{c.x}_{c.y}", TileType.Floor, placed);
+            // 계단 앞면 — 바닥 바로 밑에 한 칸(바닥 윗면과 겹치지 않게 살짝 내림). 걷는 면이라 Ground 레이어.
+            if (riserDef?.prefab != null && h > 0f)
+                Place(riserDef, root, local + Vector3.down * (cellSize + 0.02f), Quaternion.identity, 3, $"Stair_R_{c.x}_{c.y}", TileType.Wall, placed);
+            var ceilUse = ceilDef ?? floorDef;
+            if (ceilUse?.prefab != null)
+                Place(ceilUse, root, local + Vector3.up * StairCeilAbove, ceilDef == null ? Quaternion.Euler(180f, 0f, 0f) : Quaternion.identity,
+                      3, $"Stair_C_{c.x}_{c.y}", TileType.Ceiling, placed);
+        }
+
+        // 벽 — 바닥 칸의 이웃 중 바닥이 아닌 칸(문 자리 제외)에 계단 높이를 따라 세운다
+        var walls = new Dictionary<Vector2Int, (float minH, float maxH, float t)>();
+        var dirs = new[] { Vector2Int.up, Vector2Int.down, Vector2Int.left, Vector2Int.right };
+        foreach (var (c, h, t) in cells)
+            foreach (var d in dirs)
+            {
+                var n = c + d;
+                if (floorSet.ContainsKey(n) || door.Contains(n)) continue;
+                walls[n] = walls.TryGetValue(n, out var w) ? (Mathf.Min(w.minH, h), Mathf.Max(w.maxH, h), Mathf.Max(w.t, t)) : (h, h, t);
+            }
+        int lights = 0;
+        foreach (var kv in walls)
+        {
+            var p = PaletteAt(kv.Value.t);
+            var wallDef = p.Pick(TileType.Wall, rng);
+            if (wallDef?.prefab == null) continue;
+            float baseY = kv.Value.minH - cellSize;
+            // 쌓는 간격 = 벽 조각 높이 — Stacked는 1 m 큐브, Single(숲 · 심연 절벽)은 조각 하나가 wallHeight를 가진다.
+            float pieceH = p.WallMode == WallBuildMode.Single ? Mathf.Max(cellSize, p.WallHeight) : cellSize;
+            int layers = Mathf.CeilToInt((kv.Value.maxH + StairCeilAbove + cellSize - baseY) / pieceH);
+            StackWall(wallDef, root, new Vector3(kv.Key.x * cellSize, 0f, kv.Key.y * cellSize), baseY, pieceH, layers,
+                      $"Stair_W_{kv.Key.x}_{kv.Key.y}", placed);
+        }
+
+        // 횃불 — 길 따라 일정 간격, 옆벽 안쪽(팔레트 조명 설정 그대로)
+        foreach (var (c, h, t) in cells)
+        {
+            if (lights >= StairLightMax) break;
+            bool alongZ = c.y < zL0;                                // 첫 계단 구간은 +Z로, 나머지는 +X로 걷는다
+            int along = alongZ ? c.y : c.x + zL0;
+            if (along % StairLightEvery != 1) continue;
+            bool edgePos = alongZ ? c.x == StairHalf  : c.y == zL0 + 2 * StairHalf;
+            bool edgeNeg = alongZ ? c.x == -StairHalf : c.y == zL0;
+            if (!edgePos && !edgeNeg) continue;
+            if (!alongZ && c.x < StairHalf + 1) continue;   // 층계참은 첫 계단 구간이 이미 밝힌다
+            var cfg = PaletteAt(t).Lighting;
+            if (cfg == null || cfg.wallLightPrefab == null) continue;
+            Vector3 outward = (alongZ ? Vector3.right : Vector3.forward) * (edgePos ? 1f : -1f);
+            Vector3 pos = new Vector3(c.x * cellSize, h + StairCeilAbove * cfg.wallLightHeightRatio, c.y * cellSize) + outward * (cellSize * 0.55f);
+            var go = Object.Instantiate(cfg.wallLightPrefab, root.TransformPoint(pos), Quaternion.LookRotation(-outward), root);
+            cfg.wallLightTint?.ApplyTo(go);
+            lights++;
+        }
+
+        doorCenterWorld  = root.TransformPoint(new Vector3((xDoor - 0.5f) * cellSize, hEnd, (zL0 + 2) * cellSize));
+        doorForwardWorld = root.TransformDirection(Vector3.right);
+        return root;
+    }
+
+    /// <summary>
+    /// 계단 앞면(한 칸 높이) 블록 — Stacked 팔레트는 1 m 벽 큐브, Single(숲 · 심연)은 벽 조각이 8 m 절벽이라 바닥 블록으로 메운다.
+    /// 숲에서 벽 조각을 쓰면 첫 계단이 아레나 한가운데 기둥처럼 솟았다(10-02 4차 실측).
+    /// </summary>
+    private static BlockDef RiserDef(BlockPalette palette, BlockDef floorDef, System.Random rng)
+        => palette.WallMode == WallBuildMode.Stacked ? palette.Pick(TileType.Wall, rng) ?? floorDef : floorDef;
 
     /// <summary>local 위치에 블록 1개 인스턴스화 후 placed에 기록.</summary>
     private static void Place(
@@ -696,7 +1070,7 @@ public class MapBuilder
         return go;
     }
 
-    private static float CalcRotation(FacingRule rule, Vector3 pos, Vector3 center)
+    private static float CalcRotation(FacingRule rule, Vector3 pos, Vector3 center, System.Random rng = null)
     {
         switch (rule)
         {
@@ -711,7 +1085,7 @@ public class MapBuilder
                 return Mathf.Atan2(outDir.x, outDir.z) * Mathf.Rad2Deg;
 
             case FacingRule.Random:
-                return Random.Range(0, 4) * 90f;
+                return (rng != null ? rng.Next(0, 4) : Random.Range(0, 4)) * 90f;
 
             default:
                 return 0f;
@@ -736,7 +1110,8 @@ public class MapBuilder
     }
 
     /// <summary>디버그용 블록 명명. 릴리즈 빌드에서는 호출문(문자열 보간 포함)이 제거돼 GC 할당이 사라진다.
-    /// 런타임 코드는 블록 이름에 의존하지 않는다(이름 기반 Find 없음 — 확인 완료).</summary>
+    /// ⚠️ 10-29 예외 — 카메라 가림(CameraOcclusionFader.CeilingNames)이 천장 이름 앞부분을 본다. 천장은 <see cref="CeilingName"/>을 따로 붙인다.</summary>
+    private const string CeilingName = "Ceiling_";
     [System.Diagnostics.Conditional("UNITY_EDITOR")]
     private static void Name(GameObject go, string n) => go.name = n;
 }

@@ -14,24 +14,29 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::MainWeaponSO
   weaponDisplayKey: T3_Bow_Display
   weaponPrefabKey: T3_Bow_Weapon
-  displayName: "전설의 보우"
+  displayName: "\uC804\uC124\uC758 \uBCF4\uC6B0"
+  tagline: 
+  uiThemeColor: {r: 0, g: 0, b: 0, a: 0}
   iconKey: T3_BowIcon
-  icon: {fileID: 21300000, guid: c8fabe273cb5a504f8844f06c5eedcdc, type: 3}
+  icon: {fileID: 21300000, guid: 42097aef83a7852409133e4870647576, type: 3}
   tier: 3
   rarity: 2
   baseAttack: 18
   baseDefense: 2
-  attackSpeed: 2.5
+  attackSpeed: 1.8
   attackRange: 5
   areaOfEffect: 0.5
+  critChance: 25
+  critDamage: 1.25
   groundEndCount: 3
   airEndCount: 3
   animationSet: {fileID: 11400000, guid: 0c7956163cdeda94eaa93e73dce12eaa, type: 2}
-  effectPackage: {fileID: 11400000, guid: 7604366b65b80e149900239bd5f56519, type: 2}
-  colliderPackage: {fileID: 11400000, guid: 40ca726e49d81b34f935026c0057bcb6, type: 2}
   abilitySet: {fileID: 11400000, guid: 1123aee89c710c74885c8a9b9298cdfb, type: 2}
+  trailVfxPrefab: {fileID: 0}
   weaponType: 2
-  skillQ: {fileID: 11400000, guid: f8ed2817829c9e448b483cd3c381c397, type: 2}
+  evolution: {fileID: 0}
+  form: {fileID: 0}
+  skillQ: {fileID: 11400000, guid: f13606e204e18f64ea72e2d77f8d9ee1, type: 2}
   skillE: {fileID: 11400000, guid: 31982dfcf2ce0e74ea006f2cfb53741e, type: 2}
   holdThreshold: 0
   promoteMode: 0

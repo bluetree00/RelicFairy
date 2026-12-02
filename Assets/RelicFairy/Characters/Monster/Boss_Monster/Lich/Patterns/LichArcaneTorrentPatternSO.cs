@@ -103,6 +103,10 @@ public class LichArcaneTorrentState : UnInterruptibleState<LichArcaneTorrentPatt
 {
     private enum Phase { Rise, Charge, Sweep, Descend, Recovery }
 
+    private const float FlowBurstInterval = 0.12f;
+    private const float FlowBurstScale    = 0.6f;
+    private const float MoveSpeedFloor    = 1f;     // 리치 둘레를 이보다 느리게 돌면 제자리로 본다(m/s)
+
     private Phase      _phase;
     private float      _timer;
     private float      _groundY;    // 격류 바닥 평면 Y
@@ -111,8 +115,14 @@ public class LichArcaneTorrentState : UnInterruptibleState<LichArcaneTorrentPatt
     private float      _tickTimer;
     private float      _flowTimer;
     private GameObject _beam;       // 텔레그래프 가이드
+    private GameObject _arc;        // 쓸어 갈 범위(보라 부채꼴)
     private GameObject _chargeVfx;  // 시전 VFX 인스턴스
     private GameObject _beamVfx;    // 빔 VFX 인스턴스
+    private Transform  _beamFrom;   // 격류 광선 두 끝(LichVfx.PlayBeamTracked가 매 프레임 따라간다)
+    private Transform  _beamTo;
+    private bool       _signaled;
+    private Vector3    _prevPlayer;
+    private Vector3    _playerVel;  // 플레이어 수평 속도(부드럽게) — 회전 방향을 이동 쪽으로(10-22 E2 L3)
 
     public LichArcaneTorrentState(LichArcaneTorrentPatternSO data) : base(data) { }
 
@@ -123,6 +133,9 @@ public class LichArcaneTorrentState : UnInterruptibleState<LichArcaneTorrentPatt
         _tickTimer = 0f;
         _flowTimer = 0f;
         _groundY   = (ctx.Monster as LichMonster)?.SpawnGroundY ?? ctx.Transform.position.y;
+        _signaled  = false;
+        _playerVel  = Vector3.zero;
+        _prevPlayer = LichPatternUtil.PlayerFloorPos(ctx);
 
         ctx.Animator?.CrossFade("DeathRayStart", 0.1f);
 
@@ -141,12 +154,16 @@ public class LichArcaneTorrentState : UnInterruptibleState<LichArcaneTorrentPatt
         {
             case Phase.Rise:
                 FacePlayer(ctx);
+                TrackPlayer(ctx, Time.deltaTime);
                 if (_timer >= Data.riseDuration) BeginCharge(ctx);
                 break;
 
             case Phase.Charge:
                 UpdateBeamVisual(ctx);
                 UpdateChargeVfx(ctx);
+                // 보라가 차오르고 발사 0.15초 전 빨강(리치 예고 규약).
+                LichPatternUtil.TickTelegraph(_beam, _timer, Data.chargeDuration, 0.15f, ref _signaled);
+                PatternGuideHelper.SetProgress(_arc, _timer / Mathf.Max(0.01f, Data.chargeDuration));
                 if (_timer >= Data.chargeDuration) BeginSweep(ctx);
                 break;
 
@@ -166,7 +183,7 @@ public class LichArcaneTorrentState : UnInterruptibleState<LichArcaneTorrentPatt
                 break;
 
             case Phase.Recovery:
-                if (_timer >= Data.recoveryDuration)
+                if (_timer >= LichPatternUtil.Recovery(ctx, Data.recoveryDuration))
                     ctx.Monster.ChangeState<ChaseState>();
                 break;
         }
@@ -175,8 +192,10 @@ public class LichArcaneTorrentState : UnInterruptibleState<LichArcaneTorrentPatt
     public override void Exit(MonsterContext ctx)
     {
         PatternGuideHelper.SafeDestroy(ref _beam);
+        PatternGuideHelper.SafeDestroy(ref _arc);
         DestroyVfx(ref _chargeVfx);
         DestroyVfx(ref _beamVfx);
+        DestroyBeamEnds();
 
         var mc = (ctx.Monster as LichMonster)?.MovementController;
         mc?.RequestMovementState(LichMovementState.AltitudeDescend);
@@ -195,13 +214,20 @@ public class LichArcaneTorrentState : UnInterruptibleState<LichArcaneTorrentPatt
     {
         _phase    = Phase.Charge;
         _timer    = 0f;
-        _sweepDir = Random.value > 0.5f ? 1f : -1f;
+        _sweepDir = SweepDirection(ctx);   // 플레이어가 도는 쪽(예측) · 절반은 반대(10-22 E2 L3)
+        LichSfx.Play(LichSfxSlot.CastCharge, ctx.Transform.position);   // 격류 충전(10-29 Ch4 사운드 점검 — 무음이었다)
 
         // 시작각: 플레이어 yaw에서 스윕 반대편으로 오프셋 → 격류가 플레이어 위치를 가로지른다.
         _beamAngle = YawToPlayer(ctx) - _sweepDir * (Data.sweepArc * 0.5f);
 
-        _beam = PatternGuideHelper.Beam(
-            BeamOrigin(ctx), BeamDir(), Data.beamRange, Data.beamWidth, PatternGuideHelper.Telegraph);
+        _beam = LichPatternUtil.PrepareTelegraph(
+            PatternGuideHelper.Beam(BeamOrigin(ctx), BeamDir(), Data.beamRange, Data.beamWidth, LichPatternUtil.Arcane),
+            LichPatternUtil.Arcane);
+        // 쓸어 갈 범위 — 시작선만 보이고 나머지 쓸 자리는 예고가 없었다(10-13 검증). 시작선(빨강 신호)과 구분해 보라
+        _arc = LichPatternUtil.PrepareTelegraph(
+            PatternGuideHelper.Sector(BeamOrigin(ctx), Data.beamRange, Data.sweepArc,
+                                      _beamAngle + _sweepDir * Data.sweepArc * 0.5f, LichPatternUtil.Arcane),
+            LichPatternUtil.Arcane);
         AimBossToBeam(ctx);
         UpdateBeamVisual(ctx);
 
@@ -214,12 +240,22 @@ public class LichArcaneTorrentState : UnInterruptibleState<LichArcaneTorrentPatt
     {
         _phase     = Phase.Sweep;
         _timer     = 0f;
-        _tickTimer = 0f;
+        _tickTimer = Data.tickInterval;   // 첫 틱은 쓸기 시작 순간 — 0이면 처음 0.4초(32°)가 판정 없이 지나갔다(10-13 검증)
         _flowTimer = 0f;
         ctx.Animator?.CrossFade("DeathRayLoop", 0.1f);
-        PatternGuideHelper.SetColor(_beam, PatternGuideHelper.Active);
+        PatternGuideHelper.SetColor(_beam, LichPatternUtil.Lethal);
+        LichPatternUtil.Impact(LichImpact.Heavy);
+        LichSfx.Play(LichSfxSlot.FireBeam, ctx.Transform.position);
 
-        // 빔 VFX 훅 — 바닥 격류를 따라 스폰.
+        // 격류 광선 — 바닥 높이로 쓸고 돈다(두 끝을 매 프레임 옮긴다).
+        _beamFrom = new GameObject("LichTorrent_From").transform;
+        _beamTo   = new GameObject("LichTorrent_To").transform;
+        UpdateBeamEnds(ctx);
+        // 굵기 인자 = 판정 폭(10-08 점검 — 예전 ×2). 팩 광선 드라이버(PixPlays BeamVfx)는 이 값을 읽지 않고 배율도 프리팹 값으로
+        // 되돌려 보이는 굵기는 프리팹 그대로다(×2도 효과가 없었다). 판정 폭은 바닥 예고가 그대로 보여 준다.
+        LichVfx.PlayBeamTracked(LichVfxSlot.ArcaneBeam, _beamFrom, _beamTo, Data.beamWidth, Data.sweepDuration + 0.1f);
+
+        // 빔 VFX 훅(에셋 지정 시) — 바닥 격류를 따라 스폰.
         if (Data.beamVfxPrefab != null && _beamVfx == null)
             _beamVfx = Object.Instantiate(Data.beamVfxPrefab, BeamOrigin(ctx), Quaternion.LookRotation(BeamDir()));
     }
@@ -230,8 +266,10 @@ public class LichArcaneTorrentState : UnInterruptibleState<LichArcaneTorrentPatt
         _timer = 0f;
         ctx.Animator?.CrossFade("DeathRayEnd", 0.1f);
         PatternGuideHelper.SafeDestroy(ref _beam);
+        PatternGuideHelper.SafeDestroy(ref _arc);
         DestroyVfx(ref _chargeVfx);
         DestroyVfx(ref _beamVfx);
+        DestroyBeamEnds();
         (ctx.Monster as LichMonster)?.MovementController?
             .RequestMovementState(LichMovementState.AltitudeDescend);
     }
@@ -263,7 +301,8 @@ public class LichArcaneTorrentState : UnInterruptibleState<LichArcaneTorrentPatt
         Vector3 origin = BeamOrigin(ctx);
         Vector3 dir    = BeamDir();
         _beam.transform.position   = origin + dir * (Data.beamRange * 0.5f) + Vector3.up * 0.04f;
-        _beam.transform.rotation   = Quaternion.LookRotation(Vector3.up, dir);
+        // 앞면이 위를 보게(PatternGuideHelper.Beam과 같은 회전) — 반대로 두면 뒷면 컬링으로 안 보인다(09-19 감사).
+        _beam.transform.rotation   = Quaternion.LookRotation(Vector3.down, dir);
         _beam.transform.localScale = new Vector3(Data.beamWidth, Data.beamRange, 1f);
     }
 
@@ -274,8 +313,27 @@ public class LichArcaneTorrentState : UnInterruptibleState<LichArcaneTorrentPatt
         _chargeVfx.transform.rotation = ctx.Transform.rotation;
     }
 
+    /// <summary>격류 광선 두 끝 — 리치 앞 바닥에서 사정거리 끝까지, 바닥 살짝 위.</summary>
+    private void UpdateBeamEnds(MonsterContext ctx)
+    {
+        if (_beamFrom == null || _beamTo == null) return;
+        Vector3 origin = BeamOrigin(ctx) + Vector3.up * 0.4f;
+        Vector3 dir    = BeamDir();
+        _beamFrom.position = origin + dir * 0.8f;
+        _beamTo.position   = origin + dir * Data.beamRange;
+    }
+
+    private void DestroyBeamEnds()
+    {
+        if (_beamFrom != null) Object.Destroy(_beamFrom.gameObject);
+        if (_beamTo   != null) Object.Destroy(_beamTo.gameObject);
+        _beamFrom = null;
+        _beamTo   = null;
+    }
+
     private void UpdateBeamVfx(MonsterContext ctx)
     {
+        UpdateBeamEnds(ctx);
         if (_beamVfx == null) return;
         _beamVfx.transform.position = BeamOrigin(ctx);
         _beamVfx.transform.rotation = Quaternion.LookRotation(BeamDir());
@@ -283,9 +341,8 @@ public class LichArcaneTorrentState : UnInterruptibleState<LichArcaneTorrentPatt
 
     private void AimBossToBeam(MonsterContext ctx)
     {
-        Vector3 dir = BeamDir();
-        if (dir.sqrMagnitude > 0.001f)
-            ctx.Transform.rotation = Quaternion.LookRotation(dir);
+        // 몸 방향을 격류에 쥐어 준다 — 이동 컨트롤러가 플레이어 쪽으로 되돌리지 않게.
+        LichPatternUtil.HoldFacing(ctx, _beamAngle, 3600f);
     }
 
     /// <summary>격류 라인을 따라 마력 모트를 방출 — 레이저가 아닌 "흐르는 마법 기류" 연출.</summary>
@@ -293,19 +350,14 @@ public class LichArcaneTorrentState : UnInterruptibleState<LichArcaneTorrentPatt
     {
         if (Data.flowEmitInterval <= 0f) return;
         _flowTimer += Time.deltaTime;
-        if (_flowTimer < Data.flowEmitInterval) return;
+        if (_flowTimer < FlowBurstInterval) return;
         _flowTimer = 0f;
 
+        // 격류를 따라 터지는 보라 별 — 기본 도형 구체(회색 모트) 대신 실제 이펙트(09-19). 초당 약 8개로 제한.
         Vector3 origin = BeamOrigin(ctx);
         Vector3 dir    = BeamDir();
-        int count = Mathf.Max(1, Data.flowMotesPerEmit);
-        for (int i = 0; i < count; i++)
-        {
-            float along = Random.Range(2f, Data.beamRange);
-            Vector3 pos = origin + dir * along + Vector3.up * 0.3f;
-            PatternGuideHelper.Sphere(pos, Data.flowMoteRadius, PatternGuideHelper.Summon,
-                lifetime: Data.flowMoteLifetime);
-        }
+        float along = Random.Range(2f, Data.beamRange);
+        LichVfx.Play(LichVfxSlot.DarkRainImpact, origin + dir * along + Vector3.up * 0.2f, Quaternion.identity, FlowBurstScale);
     }
 
     // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -319,30 +371,15 @@ public class LichArcaneTorrentState : UnInterruptibleState<LichArcaneTorrentPatt
         _tickTimer += Time.deltaTime;
         if (_tickTimer < Data.tickInterval) return;
 
-        Vector3 toPlayer = ctx.Runtime.PlayerTarget.position - ctx.Transform.position;
-        toPlayer.y = 0f;
-        float dist = toPlayer.magnitude;
-        if (dist > Data.beamRange || dist < 0.01f) return;
-
-        // 거리에 따른 격류 폭의 각도 환산 — 가까울수록 넓게 판정.
-        float halfWidthAngle = Mathf.Atan2(Data.beamWidth * 0.5f, dist) * Mathf.Rad2Deg;
-        if (Vector3.Angle(BeamDir(), toPlayer) > halfWidthAngle) return;
-
-        _tickTimer = 0f;
-
-        var player = ctx.Runtime.PlayerTarget.GetComponent<PlayerController>();
-        if (player == null) return;
-
-        int dmg = Mathf.Max(1, (int)(ctx.Config.stat.attackPower * Data.damageMultiplier));
-        player.TakeDamage(dmg);
-
-        if (Data.knockbackMultiplier > 0f)
-        {
-            Vector3 kb = toPlayer.normalized;
-            kb.y = 0.2f;
-            if (kb.sqrMagnitude > 0.001f) kb.Normalize();
-            player.ApplyKnockback(kb * ctx.Config.stat.knockbackForce * Data.knockbackMultiplier);
-        }
+        // 바닥 직선(사정거리 × 폭) — 공용 판정이라 회피 무적이면 맞지 않고 넉백도 없다.
+        // 넉백은 격류가 이미 지나간 옆으로 — 쓸고 가는 앞쪽(또는 광선을 따라)으로 밀면 다음 틱에 또 걸렸다(10-08 점검).
+        Vector3 dir      = BeamDir();
+        Vector3 trailing = Vector3.Cross(Vector3.up, dir) * -_sweepDir;
+        bool damaged = LichPatternUtil.HitBeam(ctx, BeamOrigin(ctx), dir, Data.beamRange, Data.beamWidth * 0.5f,
+                                               Data.damageMultiplier, out bool contact, Data.knockbackMultiplier, trailing);
+        if (!contact) return;
+        _tickTimer = 0f;   // 닿으면 틱을 쓴다 — 흘렸어도(무효화 · 저스트 회피) 매 프레임 다시 굴리지 않게(10-08 점검)
+        if (damaged) LichPatternUtil.Impact(LichImpact.Light, true);
     }
 
     // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -363,6 +400,36 @@ public class LichArcaneTorrentState : UnInterruptibleState<LichArcaneTorrentPatt
         d.y = 0f;
         if (d.sqrMagnitude < 0.001f) return ctx.Transform.eulerAngles.y;
         return Quaternion.LookRotation(d).eulerAngles.y;
+    }
+
+    /// <summary>
+    /// 회전 방향 — 플레이어가 리치 둘레를 도는 쪽(이동 예측)으로 쓸고, 절반 확률로 반대로(10-22 E2 L3 — 실측 0/3).
+    /// 거의 서 있으면 무작위.
+    /// </summary>
+    private float SweepDirection(MonsterContext ctx)
+    {
+        float dir    = Random.value > 0.5f ? 1f : -1f;
+        var   target = ctx.Runtime.PlayerTarget;
+        if (target != null)
+        {
+            Vector3 to = target.position - ctx.Transform.position;
+            to.y = 0f;
+            // + = 시계 방향(yaw 증가) — 격류 각도 진행(_beamAngle += … × _sweepDir)과 같은 부호
+            float tangential = to.sqrMagnitude > 0.01f ? Vector3.Cross(to.normalized, _playerVel).y : 0f;
+            if (Mathf.Abs(tangential) >= MoveSpeedFloor) dir = Mathf.Sign(tangential);
+        }
+        return Random.value < 0.5f ? -dir : dir;
+    }
+
+    /// <summary>플레이어 수평 속도를 부드럽게 잰다(순간 회피 한 번에 끌려가지 않게 · 성흔 탄막과 같은 방식).</summary>
+    private void TrackPlayer(MonsterContext ctx, float dt)
+    {
+        if (dt <= 0f) return;
+        Vector3 p   = LichPatternUtil.PlayerFloorPos(ctx);
+        Vector3 v   = (p - _prevPlayer) / dt;
+        v.y         = 0f;
+        _playerVel  = Vector3.Lerp(_playerVel, v, Mathf.Clamp01(dt * 6f));
+        _prevPlayer = p;
     }
 
     private static void FacePlayer(MonsterContext ctx)

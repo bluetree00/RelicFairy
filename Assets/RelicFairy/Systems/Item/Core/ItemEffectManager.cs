@@ -45,19 +45,54 @@ public sealed class ItemEffectManager
 
         if (_inventory == null) return;
 
+        // 발동 계열 각인 — 같은 계열 룬을 모을수록 그 계열 효과가 커진다(빌드 컨셉 「발동 계열」, 09-29).
+        BuildImprint.Recount(_ctx.Session);
+
         foreach (var item in _inventory.PlacedItems)
         {
             if (item.effects == null) continue;
 
             foreach (var slot in item.effects)
             {
-                var effect = ItemEffectRegistry.Create(slot);
+                var fam   = BuildFamilyRules.FromSlot(slot.effectType, slot.trigger);
+                int stage = BuildFamilyRules.IsScalable(slot.effectType) ? BuildImprint.Stage(fam) : 0;
+                var effect = ItemEffectRegistry.Create(stage > 0
+                    ? Scaled(slot, BuildImprint.EffectMultiplier(fam), fam, stage) : slot);
                 if (effect == null) continue;
+                if (effect is TriggerBurstEffect burst) burst.SetElement(item.element);   // 탄두 = 이 룬의 속성
+                else if (effect is PoisonOnHitEffect dot) dot.SetElement(item.element);  // 불 룬 = 화상(10-11)
 
                 _activeEffects.Add(effect);
                 effect.OnActivate(_ctx);
             }
         }
+
+        // 근접 강화 증강(10-15) — 두 무기의 증강 효과. 켜짐은 그 무기를 들 때만(MeleeAugmentEffect.IsActive).
+        MeleeAugmentEffect.AppendFor(_ctx.Player, _activeEffects, _ctx);
+        // 근접 버팀 — 기억의 제단 3칸(10-29)
+        MeleeWard.AppendAltar(_activeEffects, _ctx);
+    }
+
+    /// <summary>
+    /// 각인 단계를 입힌 슬롯 사본 — 원본(인벤토리 룬)은 건드리지 않는다. 주 수치(value)는 배율로 키우고,
+    /// 연격은 연타 요구 수(value2)를 단계만큼 줄이고(최소 2), 필살은 「치명 N회」 요구를 단계만큼 줄이고(최소 3 · 10-14 A2),
+    /// 처치 발동 룬은 폭발 반경(value3)을 단계마다 15% 넓힌다.
+    /// </summary>
+    private static ItemEffectSlot Scaled(ItemEffectSlot s, float mult, BuildFamily fam, int stage)
+    {
+        float v2 = s.value2, v3 = s.value3;
+        if (fam == BuildFamily.Combo && (s.trigger == "SameTarget" || s.trigger == "OnHitCount") && v2 > 2f)
+            v2 = UnityEngine.Mathf.Max(2f, v2 - stage);
+        if (fam == BuildFamily.Crit && s.trigger == "OnCritCount" && v2 > 3f)
+            v2 = UnityEngine.Mathf.Max(3f, v2 - stage);
+        if (fam == BuildFamily.Kill && s.effectType == "TriggerBurst" && v3 > 0f)
+            v3 *= 1f + 0.15f * stage;
+        return new ItemEffectSlot
+        {
+            slot = s.slot, effectType = s.effectType, trigger = s.trigger,
+            value = s.value * mult, value2 = v2, value3 = v3,
+            maxStack = s.maxStack, duration = s.duration, description = s.description, vfxKey = s.vfxKey,
+        };
     }
 
     /// <summary>컨텍스트 갱신 (무기 변경, HP 변경 시).</summary>
@@ -100,18 +135,34 @@ public sealed class ItemEffectManager
     public void SetPersistentStack(string key, int value) =>
         _persistentStacks[key] = value;
 
+    /// <summary>
+    /// 10-31 정예 · 보스에게 주는 피해 배율(맞서는 분노 등) — 룬 시너지 · 격발 · 전설 · 도트 · 서약 피해(MonsterBase.TakeSynergyDamage)가 읽는다.
+    /// 무기 · 스킬 주 피해는 OnPreDealDamage가 따로 곱한다. 예전엔 주 피해에만 붙었다.
+    /// </summary>
+    public float GradeDamageMultiplier()
+    {
+        float m = 1f;
+        foreach (var eff in _activeEffects)
+            if (eff is TargetGradeBonusEffect g && g.IsActive(_ctx)) m *= g.Multiplier;
+        return m;
+    }
+
     // ── 버프창 표시 수집 ────────────────────────────────────
 
     /// <summary>
     /// 현재 조건이 충족된 활성 지속 버프(조건부 Cond* 등)를 버프창 표시 항목으로 수집.
     /// 읽기 전용 — 효과 상태/조건을 질의만 한다(동작/밸런스 무변경). HUD 어댑터(ItemBuffViewSource)가 폴링 호출.
     /// </summary>
-    public void CollectActiveBuffViews(List<BuffViewItem> into)
+    /// <param name="skipPassive">상시 스탯 룬(<see cref="PassiveStatEffectBase"/>)은 빼고 조건이 붙은 것만 — 스탯 상세 창 「지금 켜진 조건부 효과」(11-05).</param>
+    public void CollectActiveBuffViews(List<BuffViewItem> into, bool skipPassive = false)
     {
         if (into == null) return;
         for (int i = 0; i < _activeEffects.Count; i++)
+        {
+            if (skipPassive && _activeEffects[i] is PassiveStatEffectBase) continue;
             if (_activeEffects[i] is IItemBuffViewProvider p && p.TryGetBuffView(_ctx, out var item))
                 into.Add(item);
+        }
     }
 
     // ── 스탯 합산 ───────────────────────────────────────────
@@ -142,7 +193,7 @@ public sealed class ItemEffectManager
         // 다음-공격-강화 버퍼 소비(1타 한정) — 일반(근접)공격에서만(원거리/스킬 누수 방지).
         if (meleeAttack && _nextAttackBonus > 0f)
         {
-            pkt.FinalDamage *= 1f + _nextAttackBonus;
+            pkt.AddBonus(BonusSource.Item, _nextAttackBonus);
             _nextAttackBonus = 0f;
         }
     }
@@ -169,6 +220,10 @@ public sealed class ItemEffectManager
         foreach (var eff in _activeEffects)
             if (eff.IsActive(_ctx))
                 eff.OnKill(_ctx, target);
+
+        // 유물 파츠 처치 훅 — 죽은 적 GameObject를 넘겨 화상/출혈 전염·처치 보상 등에 쓴다.
+        // (룬 디스패처의 QuestEvents 경로는 codeName뿐이라 여기서 발화. 미생성 시 no-op.)
+        _ctx.Player?.RuneEffectsOrNull?.PartsOrNull?.NotifyKill(target);
     }
 
     /// <summary>활성 보스드랍 아이템들의 추가 드랍 횟수 합(설계 ④). RoomClearGate가 보스방에서 호출.</summary>
@@ -238,6 +293,7 @@ public sealed class ItemEffectManager
 
     public void OnRoomEnter()
     {
+        _ctx.Stats?.ExpireRoomShield();   // 앞 방의 「방까지」 보호막을 걷고 나서 새 방 효과(강철 의지 등)를 낸다(10-29)
         foreach (var eff in _activeEffects)
             if (eff.IsActive(_ctx))
                 eff.OnRoomEnter(_ctx);
@@ -309,6 +365,7 @@ public sealed class ItemEffectManager
         var dyn = new ItemDynamicStats();
         foreach (var eff in _activeEffects)
             eff.ContributeDynamicStats(_ctx, ref dyn);
+        BuildImprint.ContributeStats(_ctx, ref dyn);   // 발동 계열 각인 단계 전용 스탯(T3)
         _ctx.Stats?.ApplyItemDynamicStats(in dyn);
 
         // 공격 판정 변형(형태/사거리/다단/투사체) 합산 → 무기 판정 코드가 읽는 전역 스냅샷에 push

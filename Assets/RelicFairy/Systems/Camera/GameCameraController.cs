@@ -27,6 +27,7 @@ public class GameCameraController : MonoBehaviour
     [SerializeField] private float startRoomTourHeight   = 6f;    // 천장(약 11.9) 아래 방 내부로
     [SerializeField] private float startRoomTourArc      = 90f; // 좌우 스윕 각도(도)
     [SerializeField] private float startRoomPlayerBlendDuration = 1.2f; // 둘러보기 → 플레이어(CombatGirl) 추적 전환 보간 시간
+    [SerializeField] private float startRoomHandoffTimeout      = 8f;   // 둘러보기 후 인계가 오지 않을 때 카메라를 강제 복귀시키는 한도(비스케일 초)
 
     [Header("Start Room Tour 시네마틱 프레임 (레터박스)")]
     [SerializeField] private float          startRoomTourFrameDuration = 0.5f;  // 바 슬라이드 인/아웃 시간
@@ -67,6 +68,11 @@ public class GameCameraController : MonoBehaviour
     private bool _isPanning;
     private bool _prePanBrainEnabled;
     private bool _prePanCmEnabled;
+
+    // 둘러보기 종료 → 게임플레이 인계 감시. 인계가 오지 않으면 Brain이 꺼진 채 남아 카메라가 얼어붙는다.
+    private bool _handoffPending;
+    private int  _handoffVersion;
+
     private bool _bossOrbitViewActive;
     private Transform _bossOrbitOwner;
     private Transform _savedBossFollow;
@@ -74,12 +80,15 @@ public class GameCameraController : MonoBehaviour
     private CinemachineFreeLook.Orbit[] _savedBossOrbits;
     private CinemachineFreeLook.Orbit[] _savedDKPlayerOrbits;
     private CinemachineFreeLook.Orbit[] _savedProcessionalOrbits;
+    private CinemachineFreeLook.Orbit[] _savedArenaOrbits;
+    private readonly System.Collections.Generic.HashSet<object> _framingSuppressors = new();
 
     // heading 회전 연출(RotateHeadingTo) 중복 실행 방지 — 새 요청이 오면 이전 회전을 취소한다.
     private CancellationTokenSource _headingCts;
 
     // 구역 카메라 진입 전 기본 오빗. 최초 ApplyZoneOrbit에서 1회 저장하고 계속 유지한다(구역 릴레이).
     private CinemachineFreeLook.Orbit[] _savedZoneOrbits;
+    private CinemachineFreeLook _framedFreeLook;   // 사용자 시점 조정(CameraUserFraming)을 붙인 FreeLook
     private CancellationTokenSource     _dkOrbitTransitionCts;
     private bool _topDownViewActive;
     private bool _savedBrainBeforeTopDown;
@@ -100,7 +109,16 @@ public class GameCameraController : MonoBehaviour
     /// </summary>
     public bool IsOrbitOverridden =>
         _bossOrbitViewActive || _topDownViewActive || _isPanning
-        || _savedDKPlayerOrbits != null || _savedProcessionalOrbits != null;
+        || _savedDKPlayerOrbits != null || _savedProcessionalOrbits != null || _savedArenaOrbits != null;
+
+    /// <summary>
+    /// 전투 자동 줌아웃(<see cref="CombatCameraFraming"/>)을 멈춰 달라는 요청이 있는가 — 보스방이 자기 구도를 쓸 때.
+    /// 궤도를 점유하지는 않는다(점유는 <see cref="IsOrbitOverridden"/>).
+    /// </summary>
+    public bool IsCombatFramingSuppressed => _framingSuppressors.Count > 0;
+
+    /// <summary>화룡 탑다운(바닥 전체 · 바로 아래로)이 켜져 있는가 — 화룡 메테오 바닥 예고가 이때 더 진하게 그린다(10-26).</summary>
+    public bool IsDragonTopDownActive => _topDownViewActive;
 
     // ── Events ──
     /// <summary>카메라 인트로 줌인이 완전히 끝난 직후 발생</summary>
@@ -119,6 +137,19 @@ public class GameCameraController : MonoBehaviour
         _cinemachine = FindFirstObjectByType<CinemachineFreeLook>(FindObjectsInactive.Include);
         _brain = GetComponent<CinemachineBrain>();
         _camera = GetComponent<Camera>();
+
+        // 카메라 갱신은 LateUpdate로 고정한다 — SmartUpdate(에셋 기본값)를 쓰면 안 된다.
+        //
+        // SmartUpdate는 추적 대상이 "물리 스텝 뒤에 움직였나 / LateUpdate에 움직였나"를 세서
+        // 대상별로 갱신 주기를 고른다. 그런데 Follow 대상인 CameraRigAnchor는 LateUpdate에서만
+        // 움직이고, Brain과 실행 순서가 같아(둘 다 0) 선후가 정해져 있지 않다. Anchor가 Brain보다
+        // 늦게 돌면 그 이동이 다음 프레임의 물리 스텝 확인에서 잡혀 'Fixed 이동'으로 집계되고,
+        // 60fps 근처에서는 대부분의 프레임에 물리 스텝이 끼므로 Fixed로 분류된다 →
+        // 카메라가 50Hz로만 갱신돼 60Hz 화면에서 이동·대시 중 끊기듯 떨린다(프레임률 따라 달라짐).
+        //
+        // 플레이어는 Rigidbody Interpolate라 LateUpdate 시점의 위치가 이미 매끄럽다 → LateUpdate가 정답.
+        // 씬마다 에셋 값을 고치는 대신 여기서 일괄 고정한다(이 컴포넌트가 모든 게임플레이 카메라에 붙어 있다).
+        if (_brain != null) _brain.m_UpdateMethod = CinemachineBrain.UpdateMethod.LateUpdate;
 
         // Cinemachine 비활성 (인트로 끝까지)
         if (_brain != null) _brain.enabled = false;
@@ -159,7 +190,7 @@ public class GameCameraController : MonoBehaviour
 
         _fadeCanvas = go.GetComponent<Canvas>();
         _fadeCanvas.renderMode = RenderMode.ScreenSpaceOverlay;
-        _fadeCanvas.sortingOrder = 9999;
+        _fadeCanvas.sortingOrder = UISortingOrder.CameraFade;
 
         var scaler = go.GetComponent<CanvasScaler>();
         scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
@@ -260,6 +291,7 @@ public class GameCameraController : MonoBehaviour
     private void BindGameplayFollow(Transform follow, bool alignHeadingToTarget)
     {
         _introStarted = true; // 레거시 줌인 인트로(OnPlayerBound) 차단
+        _handoffPending = false;   // 인계가 실제로 시작됐다 — 감시 타이머 해제
 
         if (_cinemachine == null) _cinemachine = FindFirstObjectByType<CinemachineFreeLook>(FindObjectsInactive.Include);
         if (_brain == null) _brain = GetComponent<CinemachineBrain>();
@@ -284,6 +316,10 @@ public class GameCameraController : MonoBehaviour
     /// </summary>
     public void ApplyZoneOrbit(Vector2 top, Vector2 mid, Vector2 bot, float duration = 1.2f)
     {
+        // 전투 동적 프레이밍이 매 프레임 궤도를 덮어쓰므로 구역 궤도는 그 「베이스」를 바꾼다(09-28 — 직접 바꾸면 한 프레임 만에 지워졌다).
+        var framing = CombatCameraFraming.Active;
+        if (framing != null) { framing.SetZoneBase(top, mid, bot, duration); return; }
+
         EnsureCinemachineRefs();
         if (_cinemachine == null) return;
 
@@ -303,6 +339,9 @@ public class GameCameraController : MonoBehaviour
     /// <summary>구역 이탈 시 기본(구역 진입 전) 오빗으로 복귀. 저장값이 없으면 무시.</summary>
     public void RestoreZoneOrbit(float duration = 1.2f)
     {
+        var framing = CombatCameraFraming.Active;
+        if (framing != null) { framing.ClearZoneBase(duration); return; }
+
         EnsureCinemachineRefs();
         if (_cinemachine == null || _savedZoneOrbits == null) return;
 
@@ -392,6 +431,56 @@ public class GameCameraController : MonoBehaviour
         catch (OperationCanceledException) { }
     }
 
+    /// <summary>
+    /// 둘러보기는 Brain을 끈 채 끝나고, 카메라를 게임플레이로 되돌리는 책임은 뒤따르는
+    /// <see cref="HandToGameplayCamera"/>에 있다. 그런데 그 사이는 전부 비동기다 —
+    /// 플레이어 프리팹 로드·무기 매니저 대기·대사 팝업. 어느 하나가 실패하거나 예외를 던지면
+    /// 인계가 통째로 날아가고, Brain이 꺼진 채 남아 카메라가 둘러보기 포즈에 얼어붙는다
+    /// (= 챕터에 들어섰는데 화면이 안 돌아온 상태. 실패 여부가 로드 타이밍에 달려 "가끔"으로 보인다).
+    /// 한도 안에 인계가 오지 않으면 강제로 되돌리고 원인을 로그로 남긴다.
+    /// </summary>
+    private void BeginHandoffWatchdog()
+    {
+        _handoffPending = true;
+        HandoffWatchdogAsync(++_handoffVersion, this.GetCancellationTokenOnDestroy()).Forget();
+    }
+
+    private async UniTaskVoid HandoffWatchdogAsync(int myVersion, CancellationToken ct)
+    {
+        try
+        {
+            float t = 0f;
+            while (t < startRoomHandoffTimeout)
+            {
+                ct.ThrowIfCancellationRequested();
+                if (this == null) return;
+                // 인계가 왔거나(BindGameplayFollow) 새 둘러보기가 시작됐으면 이 감시는 할 일이 없다.
+                if (!_handoffPending || myVersion != _handoffVersion) return;
+                t += Time.unscaledDeltaTime;   // 대사 팝업이 timeScale을 0으로 잡으므로 비스케일로 센다
+                await UniTask.Yield();
+            }
+        }
+        catch (OperationCanceledException) { return; }
+
+        if (this == null || !_handoffPending || myVersion != _handoffVersion) return;
+        if (_isPanning) return;   // 컷신이 제어권을 쥐고 있다 — 복원은 그쪽 몫
+
+        _handoffPending = false;
+        EnsureCinemachineRefs();
+
+        // Follow 대상이 없으면 되돌려도 카메라가 갈 곳이 없다(원점으로 튄다). 원인만 남기고 손대지 않는다.
+        if (_cinemachine == null || _cinemachine.Follow == null)
+        {
+            Debug.LogWarning($"[GameCameraController] 시작방 인계가 {startRoomHandoffTimeout:0.#}초 안에 오지 않았고 추적 대상도 없다 — 플레이어 스폰이 실패했을 가능성. 카메라는 그대로 둔다.");
+            return;
+        }
+
+        _cinemachine.enabled = true;
+        _cinemachine.PreviousStateIsValid = false;
+        if (_brain != null) _brain.enabled = true;
+        Debug.LogWarning($"[GameCameraController] 시작방 인계가 {startRoomHandoffTimeout:0.#}초 안에 오지 않아 카메라를 강제 복귀시켰다 — HandToGameplayCamera 호출 경로(플레이어 스폰·무기 로드)를 확인할 것.");
+    }
+
     public async UniTask PrepareMapViewAsync(Vector3 mapCenter, float fadeTime, CancellationToken ct)
     {
         if (_introStarted) return;
@@ -450,35 +539,52 @@ public class GameCameraController : MonoBehaviour
         Quaternion fromRot = transform.rotation;
         float dur = Mathf.Max(0.01f, duration);
 
-        float t = 0f;
-        while (t < dur)
+        // ⚠️ 이 블렌드는 <b>중간에 빠져나가더라도</b> Brain을 돌려줘야 한다. 안 돌려주면 카메라가
+        //    수동 포즈에 얼어붙어 플레이어를 따라가지 않는다 — 챕터에 들어섰는데 화면이 안 돌아온
+        //    상태가 그것이다. 그래서 인계(Brain 재활성)를 finally에 둔다.
+        //    단 컷신이 제어권을 가져갔으면(_panVersion 변화) 복원 책임은 그쪽이다 — 건드리지 않는다.
+        try
         {
-            if (this == null) return;
-            if (myVersion != _panVersion) return;   // 컷신이 제어권을 가져갔다
-            ct.ThrowIfCancellationRequested();
-            t += Time.deltaTime;
-            float k    = Mathf.Clamp01(t / dur);
-            float ease = 1f - (1f - k) * (1f - k) * (1f - k); // easeOutCubic
+            float t = 0f;
+            while (t < dur)
+            {
+                if (this == null) return;
+                if (myVersion != _panVersion) return;   // 컷신이 제어권을 가져갔다
+                ct.ThrowIfCancellationRequested();
+                // ⚠️ <b>unscaled 고정.</b> 이 블렌드는 fire-and-forget으로 돌고, 호출측(대기방 진입)은
+                //    곧바로 대사 팝업을 띄운다. 대사 팝업은 BlocksGameplay라 timeScale을 0으로 잡는다 —
+                //    scaled 시간을 쓰면 t가 한 프레임도 늘지 않아 <b>블렌드가 중간 포즈에서 얼어붙는다.</b>
+                //    카메라가 정면으로 돌아오지 못한 채 대사 내내 비스듬히 고정되던 원인(2026-08-20 QA).
+                float dt = Time.unscaledDeltaTime;
+                t += dt;
+                float k    = Mathf.Clamp01(t / dur);
+                float ease = 1f - (1f - k) * (1f - k) * (1f - k); // easeOutCubic
 
-            _cinemachine.InternalUpdateCameraState(Vector3.up, Time.deltaTime);
-            Vector3    toPos = _cinemachine.State.FinalPosition;
-            Quaternion toRot = _cinemachine.State.FinalOrientation;
+                _cinemachine.InternalUpdateCameraState(Vector3.up, dt);
+                Vector3    toPos = _cinemachine.State.FinalPosition;
+                Quaternion toRot = _cinemachine.State.FinalOrientation;
 
-            transform.position = Vector3.Lerp(fromPos, toPos, ease);
-            transform.rotation = Quaternion.Slerp(fromRot, toRot, ease);
-            await UniTask.Yield();
+                transform.position = Vector3.Lerp(fromPos, toPos, ease);
+                transform.rotation = Quaternion.Slerp(fromRot, toRot, ease);
+                await UniTask.Yield();
+            }
         }
+        finally
+        {
+            // Cinemachine에 제어권 인계. 정상 완료면 카메라가 이미 목표 포즈라 스냅해도 끊김이 없고,
+            // 취소로 왔다면 포즈는 중간이지만 PreviousStateIsValid=false로 다음 프레임에 제자리를 잡는다.
+            if (this != null && myVersion == _panVersion && _cinemachine != null)
+            {
+                _cinemachine.PreviousStateIsValid = false;
+                if (_brain != null) _brain.enabled = true;
 
-        if (this == null) return;
-        if (myVersion != _panVersion) return;   // 컷신이 제어권을 가져갔다면 인계하지 않는다
+                // 수동 제어(TakeManualControl) 잠금 해제 — 이게 없으면 _isPanning이 true로 남아
+                // 이후 보스전 오빗 전환·구역 카메라가 전부 무시되고 카메라가 고정된다.
+                _isPanning = false;
 
-        // Cinemachine에 제어권 인계 — 카메라가 이미 목표 포즈에 도달했으므로 스냅해도 끊김 없음
-        _cinemachine.PreviousStateIsValid = false;
-        if (_brain != null) _brain.enabled = true;
-
-        // 수동 제어(TakeManualControl) 잠금 해제 — 이게 없으면 _isPanning이 true로 남아
-        // 이후 보스전 오빗 전환·구역 카메라가 전부 무시되고 카메라가 고정된다.
-        _isPanning = false;
+                _handoffPending = false;   // 인계 완료 — 감시 해제
+            }
+        }
     }
 
     public void ActivateBossOrbitView(Transform bossTarget, Transform lookAtTarget = null)
@@ -817,6 +923,78 @@ public class GameCameraController : MonoBehaviour
         TransitionDKOrbitAsync(top, mid, bot, duration, this.GetCancellationTokenOnDestroy()).Forget();
     }
 
+    // ── Arena Orbit (보스 아레나 전투 구도) ─────────────────────
+    /// <summary>
+    /// 보스 아레나 전투 구도 — 플레이어 추적·수평각은 그대로 두고 오빗(높이, 반경)만 옮긴다.
+    /// 이미 켜져 있으면 새 값으로 옮겨 간다(페이지별 구도). 원래 오빗은 처음 켤 때 한 번 저장한다.
+    /// 켜진 동안 <see cref="IsOrbitOverridden"/> — 전투 자동 줌아웃이 양보한다.
+    /// </summary>
+    public void ActivateArenaOrbit(Vector2 top, Vector2 middle, Vector2 bottom, float duration = 1.0f)
+    {
+        EnsureCinemachineRefs();
+        if (_cinemachine == null) return;
+
+        if (_savedArenaOrbits == null)
+        {
+            _savedArenaOrbits = new CinemachineFreeLook.Orbit[]
+            {
+                _cinemachine.m_Orbits[0],
+                _cinemachine.m_Orbits[1],
+                _cinemachine.m_Orbits[2],
+            };
+        }
+
+        TransitionDKOrbitAsync(top, middle, bottom, duration, this.GetCancellationTokenOnDestroy()).Forget();
+    }
+
+    /// <summary>아레나 구도를 끄고 원래 오빗으로 서서히 되돌린다.</summary>
+    public void DeactivateArenaOrbit(float duration = 1.0f)
+    {
+        EnsureCinemachineRefs();
+        if (_cinemachine == null || _savedArenaOrbits == null) return;
+
+        var top = new Vector2(_savedArenaOrbits[0].m_Height, _savedArenaOrbits[0].m_Radius);
+        var mid = new Vector2(_savedArenaOrbits[1].m_Height, _savedArenaOrbits[1].m_Radius);
+        var bot = new Vector2(_savedArenaOrbits[2].m_Height, _savedArenaOrbits[2].m_Radius);
+        _savedArenaOrbits = null;
+
+        TransitionDKOrbitAsync(top, mid, bot, duration, this.GetCancellationTokenOnDestroy()).Forget();
+    }
+
+    /// <summary>전투 자동 줌아웃 정지 요청을 걸거나 푼다. 요청자가 하나라도 남아 있으면 정지.</summary>
+    public void SetCombatFramingSuppressed(object owner, bool suppressed)
+    {
+        if (owner == null) return;
+        if (suppressed) _framingSuppressors.Add(owner);
+        else            _framingSuppressors.Remove(owner);
+    }
+
+    /// <summary>
+    /// 수동 제어 중인 카메라를 <paramref name="position"/>으로 옮기며 <paramref name="lookAt"/>을 보게 한다(컷신 샷).
+    /// <see cref="TakeManualControl"/> 뒤에 쓴다. 실시간 기준 — 슬로모·대사창 중에도 움직인다.
+    /// </summary>
+    public async UniTask MoveManualCameraAsync(Vector3 position, Vector3 lookAt, float duration, CancellationToken ct)
+    {
+        if (this == null) return;
+        Vector3    fromP = transform.position;
+        Quaternion fromR = transform.rotation;
+        Vector3    dir   = lookAt - position;
+        Quaternion toR   = dir.sqrMagnitude > 0.0001f ? Quaternion.LookRotation(dir, Vector3.up) : fromR;
+        float      d     = Mathf.Max(0.0001f, duration);
+
+        for (float t = 0f; t < d; )
+        {
+            ct.ThrowIfCancellationRequested();
+            t += Time.unscaledDeltaTime;
+            float k = PanEase(t / d);
+            transform.position = Vector3.Lerp(fromP, position, k);
+            transform.rotation = Quaternion.Slerp(fromR, toR, k);
+            await UniTask.Yield(PlayerLoopTiming.Update, ct);
+        }
+        transform.position = position;
+        transform.rotation = toR;
+    }
+
     /// <summary>
     /// 스타트 방 캐릭터 선택 직후 호출. Cinemachine이 이미 player를 추적 중인 상태에서
     /// Brain을 끄고 현재 위치에서 player 쪽으로 줌인 후 Cinemachine 복귀.
@@ -898,6 +1076,9 @@ public class GameCameraController : MonoBehaviour
             // 취소·완료 모두 레터박스 아웃 (둘러보기 종료 → 조작 복귀 신호)
             await CinematicFrame.HideAsync(startRoomTourFrameDuration, startRoomTourFrameEase);
         }
+
+        // 둘러보기는 Brain을 끈 채 끝난다 — 되돌리는 책임은 뒤따르는 인계에 있다. 그게 오는지 감시한다.
+        BeginHandoffWatchdog();
     }
 
     /// <summary>
@@ -1009,6 +1190,8 @@ public class GameCameraController : MonoBehaviour
         _panCts?.Cancel();
         _panCts?.Dispose();
         _panCts = new CancellationTokenSource();
+        // TopDown 해제 애니메이션이 진행 중이면 취소 — 같은 프레임에 transform을 동시 제어하면 카메라가 튀는 문제 방지
+        _topDownReturnCts?.Cancel();
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(_panCts.Token, ct);
         int myVersion = System.Threading.Interlocked.Increment(ref _panVersion);
         _isPanning = true;
@@ -1053,119 +1236,17 @@ public class GameCameraController : MonoBehaviour
             // 2) 존 조망 유지
             await UniTask.Delay(TimeSpan.FromSeconds(holdDuration), cancellationToken: linked.Token);
 
-            // 3) 플레이어 위치로 복귀
-            Vector3    retStart    = transform.position;
-            Quaternion retStartRot = transform.rotation;
-            Vector3    retEnd      = playerTransform != null
-                ? playerTransform.position + _originalPosition
-                : fromPos;
-
-            for (float t = 0f; t < returnDuration; t += Time.deltaTime)
-            {
-                linked.Token.ThrowIfCancellationRequested();
-                float ease = PanEase(t / returnDuration);
-                transform.position = Vector3.Lerp(retStart, retEnd, ease);
-                transform.rotation = Quaternion.Slerp(retStartRot, _originalRotation, ease);
-                await UniTask.Yield(linked.Token);
-            }
-        }
-        catch (OperationCanceledException) { }
-        finally
-        {
-            // 마지막 팬만 Cinemachine을 원래 상태로 복원한다.
-            // 이전 팬은 새 팬이 이어받으므로 복원하지 않는다.
-            if (myVersion == _panVersion)
-            {
-                _isPanning = false;
-                if (_brain != null)
-                {
-                    if (playerTransform != null)
-                    {
-                        transform.position = playerTransform.position + _originalPosition;
-                        transform.rotation = _originalRotation;
-                    }
-                    if (_prePanBrainEnabled) _brain.enabled = true;
-                }
-                if (_cinemachine != null && _prePanCmEnabled) _cinemachine.enabled = true;
-            }
-        }
-    }
-
-    /// <summary>방 진입 전용 연출 — 카메라가 방을 넓게 부감으로 끌어올려 보여주고(넓어진 순간 onWide 호출 → 문 잠금),
-    /// 잠깐 유지 후 플레이어로 복귀. 보스 팬과 별개의 전용 경로. 몬스터 스폰은 이 UniTask 완료 후 호출자가 시작한다.</summary>
-    /// <param name="wideHeight">방 중앙 위로 끌어올릴 높이(방 크기에 맞춰 조정).</param>
-    /// <param name="wideBack">뒤로 물러날 거리(부감 각도).</param>
-    public async UniTask PlayRoomEntryIntroAsync(
-        Vector3 roomCenter, Transform playerTransform,
-        float riseDuration, float holdDuration, float returnDuration,
-        float wideHeight, float wideBack,
-        System.Action onWide, CancellationToken ct)
-    {
-        if (this == null) return;
-
-        if (!_isPanning)
-        {
-            _prePanBrainEnabled = _brain != null && _brain.enabled;
-            _prePanCmEnabled    = _cinemachine != null && _cinemachine.enabled;
-        }
-        _panCts?.Cancel();
-        _panCts?.Dispose();
-        _panCts = new CancellationTokenSource();
-        using var linked = CancellationTokenSource.CreateLinkedTokenSource(_panCts.Token, ct);
-        int myVersion = System.Threading.Interlocked.Increment(ref _panVersion);
-        _isPanning = true;
-
-        if (_brain != null)       _brain.enabled       = false;
-        if (_cinemachine != null) _cinemachine.enabled = false;
-
-        Vector3    fromPos = transform.position;
-        Quaternion fromRot = transform.rotation;
-
-        // 방 전체를 담는 넓은 부감 — 방 중앙 위로 끌어올려 내려다본다.
-        Vector3    toPos   = roomCenter + new Vector3(0f, wideHeight, -wideBack);
-        Vector3    lookDir = roomCenter - toPos;
-        Quaternion toRot   = lookDir.sqrMagnitude > 0.01f
-            ? Quaternion.LookRotation(lookDir, Vector3.up)
-            : fromRot;
-
-        try
-        {
-            // 1) 넓게 끌어올림
-            for (float t = 0f; t < riseDuration; t += Time.deltaTime)
-            {
-                linked.Token.ThrowIfCancellationRequested();
-                float e = PanEase(t / riseDuration);
-                transform.position = Vector3.Lerp(fromPos, toPos, e);
-                transform.rotation = Quaternion.Slerp(fromRot, toRot, e);
-                await UniTask.Yield(linked.Token);
-            }
-            transform.position = toPos;
-            transform.rotation = toRot;
-
-            // 넓게 보이는 순간 → 문 잠금 시작
-            onWide?.Invoke();
-
-            // 2) 방 조망 유지 (문이 잠기는 동안)
-            await UniTask.Delay(TimeSpan.FromSeconds(holdDuration), cancellationToken: linked.Token);
-
-            // 3) 넓은 뷰 → 플레이어 추적 게임플레이 포즈로 자연스럽게 수렴.
-            //    Cinemachine이 해석한 실제 포즈로 블렌드하므로 브레인 인계 시 팝(다시 위로 튐)이 없다.
-            //    (수동 오프셋 복귀 + SnapToTarget는 Cinemachine 해석 포즈와 어긋나 '한 번 더 위로 이동' 유발 → 폐기)
-            if (_cinemachine != null && playerTransform != null)
-            {
-                _cinemachine.Follow = playerTransform;
-                _cinemachine.LookAt = playerTransform;
-            }
+            // 3) 플레이어 위치로 복귀 — Cinemachine 실제 포즈로 블렌드 (스냅 없음)
             await BlendToActiveCameraAsync(returnDuration, linked.Token);
         }
         catch (OperationCanceledException) { }
         finally
         {
+            // BlendToActiveCameraAsync가 정상 경로에선 brain + _isPanning을 이미 복원.
+            // 취소·예외 시에만 보장한다.
             if (myVersion == _panVersion)
             {
                 _isPanning = false;
-                // BlendToActiveCameraAsync가 정상 경로에선 이미 Cinemachine 해석 포즈로 수렴 + 브레인 복원.
-                // 취소 등 중단 시에만 게임플레이 카메라 복원을 보장한다.
                 if (_cinemachine != null && _prePanCmEnabled) _cinemachine.enabled = true;
                 if (_brain != null && _prePanBrainEnabled)    _brain.enabled       = true;
             }
@@ -1196,8 +1277,9 @@ public class GameCameraController : MonoBehaviour
 
         Vector3    fromPos = transform.position;
         Quaternion fromRot = transform.rotation;
-        Vector3    toPos   = playerTransform != null ? playerTransform.position + _originalPosition : fromPos;
-        Quaternion toRot   = _originalRotation;
+        Vector3    toPos   = fromPos;
+        Quaternion toRot   = fromRot;
+        if (playerTransform != null) GameplayPose(playerTransform, out toPos, out toRot);
 
         try
         {
@@ -1218,8 +1300,8 @@ public class GameCameraController : MonoBehaviour
                 _isPanning = false;
                 if (playerTransform != null)
                 {
-                    transform.position = playerTransform.position + _originalPosition;
-                    transform.rotation = _originalRotation;
+                    GameplayPose(playerTransform, out var endPos, out var endRot);
+                    transform.SetPositionAndRotation(endPos, endRot);
                 }
                 if (_brain != null && _prePanBrainEnabled) _brain.enabled = true;
                 if (_cinemachine != null && _prePanCmEnabled) _cinemachine.enabled = true;
@@ -1228,6 +1310,22 @@ public class GameCameraController : MonoBehaviour
     }
 
     private static float PanEase(float t) => 1f - Mathf.Pow(1f - Mathf.Clamp01(t), 3f);
+
+    /// <summary>
+    /// 게임플레이 카메라(FreeLook)가 지금 플레이어를 따라 잡을 자세 — 감쇠 없이 한 번 계산한다.
+    /// 예전 목표 「플레이어 + Awake 때 카메라 월드 위치」는 씬 카메라 높이(약 24 m)라, 보간하면 위로 솟았다가 FreeLook이 잡으며 끊겼다(10-14 84 알림).
+    /// FreeLook이 없거나 따라갈 대상이 없으면 예전 오프셋.
+    /// </summary>
+    private void GameplayPose(Transform player, out Vector3 pos, out Quaternion rot)
+    {
+        pos = player.position + _originalPosition;
+        rot = _originalRotation;
+        if (_cinemachine == null || _cinemachine.Follow == null) return;
+        _cinemachine.InternalUpdateCameraState(Vector3.up, -1f);
+        var state = _cinemachine.State;
+        pos = state.FinalPosition;
+        rot = state.FinalOrientation;
+    }
 
     // ── Event Handlers ──
 
@@ -1251,6 +1349,14 @@ public class GameCameraController : MonoBehaviour
 
         Vector3 offset = _originalPosition;
         Quaternion endRot = _originalRotation;
+
+        // 이 줌인이 도는 2.5초 안에 컷신이 TakeManualControl()로 제어권을 가져가면 카메라는 놓는다(블렌드와 같은 규칙).
+        // 플레이어 바인드(OnPlayerBound)가 인계(HandStartRoomCamera)보다 먼저 와서 이 줌인이 시작되는 흐름이 있다 —
+        // 리치 추방 착지는 곧바로 가까운 카메라를 걸었는데, 이 루프가 매 프레임 「플레이어 + 씬 기본 카메라 높이」로 끌어
+        // 착지가 32 → 49 m 부감으로 찍혔다(10-13 83 실측). 평소엔 Brain이 LateUpdate에서 덮어써 드러나지 않았다.
+        // 물러나도 오버레이 정리 · OnIntroComplete(플레이어 등장 연출)는 그대로 한다.
+        int  myVersion = _panVersion;
+        bool yielded   = false;
 
         // _fadeOverlay가 이미 투명(PrepareMapViewAsync 완료)이면 페이드 재실행 없이 줌만 수행
         bool needFade = _fadeOverlay != null && _fadeOverlay.color.a > 0.01f;
@@ -1279,6 +1385,7 @@ public class GameCameraController : MonoBehaviour
         while (elapsed < introDuration)
         {
             if (this == null || target == null) break;
+            if (myVersion != _panVersion) { yielded = true; break; }   // 컷신이 제어권을 가져갔다
             elapsed += Time.deltaTime;
             float t = Mathf.Clamp01(elapsed / introDuration);
             float ease = 1f - (1f - t) * (1f - t) * (1f - t);
@@ -1299,9 +1406,10 @@ public class GameCameraController : MonoBehaviour
         }
 
         if (this == null) return;
+        yielded |= myVersion != _panVersion;
 
-        // 완료
-        if (target != null)
+        // 완료 — 제어권을 넘겼으면 카메라는 건드리지 않는다
+        if (!yielded && target != null)
         {
             transform.position = target.position + offset;
             transform.rotation = endRot;
@@ -1322,7 +1430,8 @@ public class GameCameraController : MonoBehaviour
         OnIntroComplete?.Invoke();
 
         // 탑다운 활성 중이면 Cinemachine 복귀 스킵 — 이후 DeactivateDragonTopDownView가 복원
-        if (!_topDownViewActive)
+        // 컷신이 제어권을 가져갔으면 복원도 그쪽 몫이다(Brain을 여기서 켜면 컷신 카메라가 덮인다)
+        if (!_topDownViewActive && !yielded)
         {
             if (_cinemachine != null) _cinemachine.enabled = true;
             if (_brain != null)       _brain.enabled       = true;
@@ -1357,5 +1466,11 @@ public class GameCameraController : MonoBehaviour
             _cinemachine = FindFirstObjectByType<CinemachineFreeLook>(FindObjectsInactive.Include);
         if (_brain == null)
             _brain = GetComponent<CinemachineBrain>();
+        // 플레이어 시점 사용자 조정(설정 「카메라」 — 10-24) — FreeLook마다 한 번 붙인다(씬이 바뀌면 새 FreeLook)
+        if (_cinemachine != null && _framedFreeLook != _cinemachine)
+        {
+            if (!_cinemachine.TryGetComponent<CameraUserFraming>(out _)) _cinemachine.gameObject.AddComponent<CameraUserFraming>();
+            _framedFreeLook = _cinemachine;
+        }
     }
 }

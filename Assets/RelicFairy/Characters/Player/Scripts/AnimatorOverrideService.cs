@@ -80,8 +80,24 @@ public sealed class AnimatorOverrideService
         return true;
     }
 
+    /// <summary>
+    /// 유물 오버라이드 — <b>무기 교체(<see cref="ResetOverrides"/>)로 되돌아가지 않는다.</b>
+    /// 원복 대상(_dirtyKeys)에 넣지 않는 것이 유일한 차이다.
+    /// 유물 Q는 전용 상태(RelicQ_*)를 쓰므로 보통은 무기와 키가 겹치지 않지만,
+    /// 공용 상태를 쓰는 유물이 생겨도 무기 교체에 지워지지 않도록 여기서 보장한다.
+    /// </summary>
+    public bool OverrideRelic(string keyName, AnimationClip newClip)
+    {
+        if (!_originalByName.TryGetValue(keyName, out var original)) return false;
+        AOC[original] = newClip;
+        _currentMap[original] = newClip;
+        _dirtyKeys.Remove(keyName);   // 다른 경로가 먼저 더럽혔더라도 원복 대상에서 뺀다
+        return true;
+    }
+
     /// <summary>현재 무기가 덮어쓴 오버라이드를 베이스라인(무기 미적용 기본 클립)으로 되돌린다.
-    /// 무기 교체/해제 시 이전 무기의 클립(로코모션 포함)이 남는 것을 방지.</summary>
+    /// 무기 교체/해제 시 이전 무기의 클립(로코모션 포함)이 남는 것을 방지.
+    /// 유물 Q 키는 _dirtyKeys에 들어가지 않으므로 여기서 건드려지지 않는다.</summary>
     public void ResetOverrides()
     {
         if (_dirtyKeys.Count == 0) return;

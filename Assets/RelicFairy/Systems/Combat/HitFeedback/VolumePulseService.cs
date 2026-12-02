@@ -33,6 +33,15 @@ public static class VolumePulseService
     private const float PulseDamageThreshold = 1f;    // 이하 약타/DoT 틱은 풀스크린 펄스 생략 (히트스톱/플래시/데미지넘버는 별개)
     private const float PulseMinInterval     = 0.12f; // 비크리 연타 시 펄스 최소 간격(초). 크리는 무시하고 항상 발화.
 
+    // 주는 쪽 단계별 펄스 상한(09-25) — 매 타격 반복되는 연출이라 기본·스킬 타격은 「살짝」에 묶는다.
+    // 막타만 원래 세기(0.35)를 쓴다. 크리는 같은 단계 안에서 조금 더 세다. 수동 Pulse(보스·서약 연출)는 무관.
+    private const float CapBasic            = 0.08f;
+    private const float CapBasicCritical    = 0.12f;
+    private const float CapSkill            = 0.12f;
+    private const float CapSkillCritical    = 0.18f;
+    private const float CapFinisher         = PeakNormal;
+    private const float CapFinisherCritical = 0.50f;
+
     // ── Static ────────────────────────────────────────────────────
     private class Host : MonoBehaviour { }
 
@@ -57,7 +66,7 @@ public static class VolumePulseService
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     private static void ResetStatics()
     {
-        HitFeedbackService.OnHit -= OnHit; // 중복 구독 방지 (Init 에서 += 재등록)
+        GlobalFeelCoalescer.OnBurst -= OnHitBurst; // 중복 구독 방지 (Init 에서 += 재등록)
         _initialized   = false;
         _host          = null;
         _volume        = null;
@@ -80,7 +89,7 @@ public static class VolumePulseService
         BuildVolume();
         BuildCurve();
 
-        HitFeedbackService.OnHit += OnHit;
+        GlobalFeelCoalescer.OnBurst += OnHitBurst;
     }
 
     // ── Public Methods ────────────────────────────────────────────
@@ -145,23 +154,33 @@ public static class VolumePulseService
     }
 
     // ── Event Handler ─────────────────────────────────────────────
-    private static void OnHit(HitInfo info)
+    private static void OnHitBurst(HitBurst burst)
     {
-        bool isCrit = info.IsCritical;
+        bool isCrit = burst.AnyCritical;
 
         // ① 비크리 약타/연타는 풀스크린 PostFX 펄스 생략 — 멀미·시각노이즈 방지.
         //    크리티컬은 임계/쿨다운 무시하고 항상 발화(타격감 보존).
+        //    ⚠ 크리가 쿨다운을 무시하는 규약은, 프레임 합산(GlobalFeelCoalescer) 이전엔
+        //    분열 볼리의 크리 여러 발이 각자 펄스를 걸어 화면을 통째로 흔들던 구멍이었다.
+        //    합산 후에는 프레임당 최대 1회라 이 면제가 안전하다.
         if (!isCrit)
         {
-            if (info.Damage < PulseDamageThreshold) return;
+            if (burst.MaxDamage < PulseDamageThreshold) return;
             if (Time.unscaledTime - _lastPulseTime < PulseMinInterval) return;
         }
 
-        float peak     = isCrit ? PeakCritical     : PeakNormal;
+        float peak     = Mathf.Min(isCrit ? PeakCritical : PeakNormal, CapFor(burst.Tier, isCrit));
         float duration = isCrit ? DurationCritical : DurationNormal;
         _lastPulseTime = Time.unscaledTime;
         StartPulse(peak, duration);
     }
+
+    private static float CapFor(DealtHitTier tier, bool isCrit) => tier switch
+    {
+        DealtHitTier.Finisher => isCrit ? CapFinisherCritical : CapFinisher,
+        DealtHitTier.Skill    => isCrit ? CapSkillCritical    : CapSkill,
+        _                     => isCrit ? CapBasicCritical    : CapBasic,
+    };
 
     private static void StartPulse(float peak, float duration)
     {

@@ -13,7 +13,7 @@ using UnityEngine.UI;
 using UnityEngine.SceneManagement;
 using TMPro;
 
-public sealed class CombatPanelView : MonoBehaviour
+public sealed partial class CombatPanelView : MonoBehaviour
 {
     [Header("Status — HP")]
     [SerializeField] private Slider   hpSlider;
@@ -47,6 +47,9 @@ public sealed class CombatPanelView : MonoBehaviour
     [SerializeField] private float ghostLerpSpeed = 1.2f;
 
     private Image _hpFrameImg;
+    private RectTransform _reviveBadge;    // 부활 잔여 표식(체력바 왼쪽)
+    private Image         _reviveFrame;
+    private TMP_Text      _reviveLabel;
     private bool HasHpSkin => hpTrackSprite != null || hpFillHighSprite != null || hpFillLowSprite != null;
 
     // 무기 슬롯(배경·테두리·아이콘 원형)은 <b>프리팹이 정본</b>이다 — @UIRoot/WeaponPanel 하위에
@@ -66,8 +69,8 @@ public sealed class CombatPanelView : MonoBehaviour
     [Header("유물 게이지 스킨 (선택)")]
     [SerializeField] private Sprite relicGaugeFrameSprite;   // 유물게이지 테두리 (검 실루엣 외곽)
     [SerializeField] private Sprite relicGaugeTrackSprite;   // 유물 게이지 검정
-    [SerializeField] private Sprite relicGaugeFillSprite;    // 유물 게이지 보라 (평시)
-    [SerializeField] private Sprite relicGaugeReadySprite;   // 유물 게이지 빨강 (절정/IsSkillReady)
+    [SerializeField] private Sprite relicGaugeFillSprite;    // 유물 게이지 보라 — 광란(IsSkillReady) · 10-18부터(예전 평시)
+    [SerializeField] private Sprite relicGaugeReadySprite;   // 유물 게이지 빨강 — 평시 광기 · 10-18부터(예전 절정)
 
     [Header("유물 태양 게이지 — 가웨인 전용 (선택)")]
     [Tooltip("충전중(열린 태양) — 중앙 공간으로 충전 게이지가 통과한다.")]
@@ -179,16 +182,31 @@ public sealed class CombatPanelView : MonoBehaviour
     // ── 버프창 도킹(좌측 중앙 — 원신/명조식, 주변시야 배치) ──
     // 그리드: 화면 왼쪽에서 오른쪽으로 늘고 위로 쌓임(유물 패시브=좌하단 첫 셀).
     // 잔여 시간은 칸 위 스윕(BuffCell)이 직접 그린다 — 아래로 막대를 깔 세로 여유가 없다.
-    // 목업 기준(1920×1080): 좌하단에서 좌 114 / 아래 275. 무기 패널(위쪽 끝 244) 위, 서약 박스(아래쪽 끝 337) 아래.
-    private const float BuffDockX       = 114f;
-    private const float BuffDockBottomY = 275f;
+    // 왼쪽 끝 = 무기 칸(WeaponPanel x 40)과 같은 선. 아래 = 무기 칸 위 칼 장식(위쪽 끝 ≈273)에서 14 위,
+    // 위 = 서약 박스(아래쪽 끝 337) 아래 — 한 줄(36)이 그 사이에 들어간다.
+    private const float BuffDockX       = 40f;
+    // 무기 칸 위 이름(「무명의 형상」, 09-21 추가 · 09-28 간격 26)이 302~324를 쓴다 — 287이면 버프 아이콘 줄이 이름 위에 겹쳤다
+    // (ae 보스 시뮬 09-28 실측). 이름 위 12px로 올린다.
+    private const float BuffDockBottomY = 336f;
+    private const float BuffCellSize    = 36f;   // 버프 칸 한 변(그리드 칸 = 톤 v2 1px 테 크기)
 
     // ── 캐릭터 HUD 레이아웃(원신/명조식): HP 하단중앙 · 스킬 우하단 2포드(유물 Q / 무기 E·R) ──
     private static readonly Color RelicColor  = new Color(1.00f, 0.80f, 0.30f, 1f);  // 유물=금
     private static readonly Color WeaponColor = new Color(0.45f, 0.70f, 1.00f, 1f);  // 무기=강철청
 
     // HP fill 색: 가득=초록 → 절반=노랑 → 위험=빨강 (전주의적 위험 신호)
+    private static readonly Color ReviveOn     = new Color(0.75f, 0.58f, 0.22f, 0.92f);
+    private static readonly Color ReviveOff    = new Color(0.18f, 0.17f, 0.16f, 0.75f);
+    private static readonly Color ReviveInkOn  = new Color(0.14f, 0.10f, 0.04f, 1f);
+    private static readonly Color ReviveInkOff = new Color(0.45f, 0.43f, 0.40f, 1f);
     private static readonly Color HpColorFull = new Color(0.30f, 0.82f, 0.35f, 1f);
+    // 스킨 체력바 — 납품 초록(5,203,66 · 채도 95%)이 화면에서 가장 원색이라 어두운 챕터에서 스티커처럼 떴다.
+    // 무채색 원본에 채도를 낮춘 초록/빨강을 입힌다(09-28 UI 톤 통일, 사용자 결정 ②). 잔상은 흐린 호박색.
+    private static readonly Color HpSkinHigh  = new Color(0.36f, 0.64f, 0.40f, 1f);
+    private static readonly Color HpSkinLow   = new Color(0.74f, 0.30f, 0.26f, 1f);
+    private static readonly Color HpSkinGhost = new Color(0.86f, 0.64f, 0.32f, 0.85f);
+    private Sprite _hpHighMaster;
+    private Sprite _hpLowMaster;
     private static readonly Color HpColorMid  = new Color(0.95f, 0.78f, 0.20f, 1f);
     private static readonly Color HpColorLow  = new Color(0.90f, 0.22f, 0.20f, 1f);
     private bool _layoutBuilt;
@@ -205,6 +223,12 @@ public sealed class CombatPanelView : MonoBehaviour
     private System.Action  _relicChanged;
     private bool           _lastSkillReady;  // 절정(정오 등) 진입 엣지
     private float          _relicFlash;      // 진입 플래시(1→0)
+    private PlayerController _relicOwner;      // Q 문(CanUseSkill) · 남은 횟수(QUsesLeft)를 묻는 플레이어 — 없으면 예전대로 게이지 조건(10-12 A4)
+    private bool           _qGateOpen = true; // 지금 Q를 쓸 수 있나(실제 문) — 명조형 Q 빛도 이 값을 본다
+    private TMP_Text       _qUsesLabel;       // Q 칸 오른쪽 위 「×N」(2회 이상일 때만 · 지연 생성)
+    private int            _qUsesShown = -1;
+    private TMP_Text       _qLockLabel;       // Q 칸 안 아래 「정오에 사용」 · 「광란에 사용」(잠긴 동안만 · 지연 생성 · 10-30 H-15)
+    private int            _qLockShown = -1;  // 표시 중인 잠김 글(0 없음 · 1 정오 · 2 광란) — 바뀔 때만 쓴다
 
     // 가웨인 태양 게이지(Style==Sun 전용) — 수평 바 대신 사용. 열린 태양(충전)+게이지 / 닫힌 태양(정오)+내부 감소.
     private RectTransform _sunRoot;
@@ -220,6 +244,67 @@ public sealed class CombatPanelView : MonoBehaviour
 
     // 툴팁 화면 클램프용 코너 버퍼(재사용 — 호버 시 GC 억제).
     private static readonly Vector3[] _tooltipCorners = new Vector3[4];
+    private static readonly Vector3[] _columnCorners  = new Vector3[4];   // 좌하단 쌓기(HudView) — 무기 칸 윗변
+
+    /// <summary>좌하단 세로 쌓기(<see cref="HudView"/>)용 — 버프 · 패시브 칸 줄. 아직 안 만들어졌으면 null.</summary>
+    public RectTransform BuffGridRect => buffListRoot as RectTransform;
+
+    /// <summary>발동 알림 줄(왼쪽 기둥 오른쪽에 <see cref="HudView"/>가 놓는다). 아직 안 만들어졌으면 null.</summary>
+    public RectTransform ItemNoticeRect => _itemNoticeRoot as RectTransform;
+
+    private static readonly List<Graphic> s_columnGraphics = new();
+
+    /// <summary>
+    /// 왼쪽 기둥(무기 두 칸의 그림 · 글자 + 버프 · 패시브 줄)의 화면 오른쪽 끝(월드 x). 없으면 NaN.
+    /// 무기 칸 테두리는 칸보다 오른쪽으로 길게 그려진다(칼 장식) — 칸 사각형이 아니라 보이는 그림 전부로 잰다.
+    /// </summary>
+    public float LeftColumnRightWorld()
+    {
+        float right = float.NaN;
+        for (int i = 0; !WuwaHud && i < _weaponSlotRoot.Length; i++)   // 명조형은 무기가 기둥에 없다
+        {
+            var root = _weaponSlotRoot[i];
+            if (root == null || !root.gameObject.activeInHierarchy) continue;
+            root.GetComponentsInChildren(false, s_columnGraphics);
+            foreach (var g in s_columnGraphics)
+            {
+                g.rectTransform.GetWorldCorners(_columnCorners);
+                right = float.IsNaN(right) ? _columnCorners[2].x : Mathf.Max(right, _columnCorners[2].x);
+            }
+        }
+        if (buffListRoot is RectTransform grid && grid.gameObject.activeInHierarchy && grid.rect.height > 1f)
+        {
+            grid.GetWorldCorners(_columnCorners);
+            right = float.IsNaN(right) ? _columnCorners[2].x : Mathf.Max(right, _columnCorners[2].x);
+        }
+        return right;
+    }
+
+    /// <summary>
+    /// 무기 두 칸의 화면 윗변(월드 y) — 칸 · 칸 위 이름 글자 중 가장 높은 곳. 칸이 아직 없으면 NaN.
+    /// 활성 칸(1.15배) 기준으로 잰다 — 교체 순간 칸이 튀어도(<see cref="WeaponPopDur"/>) 위 위젯이 따라 흔들리지 않게.
+    /// </summary>
+    public float WeaponColumnTopWorld()
+    {
+        if (WuwaHud) return WuwaDockBottomWorld();   // 명조형 — 무기가 아래 가운데로 옮겨 가 왼쪽 기둥은 바닥부터
+        float top = float.NaN;
+        for (int i = 0; i < _weaponSlotRoot.Length; i++)
+        {
+            var root = _weaponSlotRoot[i];
+            if (root == null || !root.gameObject.activeInHierarchy || root.localScale.y <= 0f) continue;
+            float k  = (ThinHud ? 1f : ActiveSlotScale) / root.localScale.y;   // 지금 배율 → 활성 배율로 환산(톤 v2는 배율 없음)
+            float py = root.position.y;                         // 피벗(배율 중심)
+            root.GetWorldCorners(_columnCorners);
+            float t = py + (_columnCorners[1].y - py) * k;
+            if (_weaponName[i] != null && _weaponName[i].gameObject.activeInHierarchy)
+            {
+                _weaponName[i].rectTransform.GetWorldCorners(_columnCorners);
+                t = Mathf.Max(t, py + (_columnCorners[1].y - py) * k);
+            }
+            top = float.IsNaN(top) ? t : Mathf.Max(top, t);
+        }
+        return top;
+    }
 
     // ─────────────────────────────────────────────────────────
     // HP
@@ -253,11 +338,11 @@ public sealed class CombatPanelView : MonoBehaviour
                 _ghostTimer  = ghostDelay;
                 _ghostActive = true;
             }
+            if (ThinHud && newRatio > _hpTargetRatio + 0.001f) _hpSweepT = 0f;   // 회복 = 밝은 띠가 지나감
             _hpTargetRatio = newRatio;
         }
 
-        if (hpText != null)
-            hpText.text = $"{clampedHp} / {clampedMax}";
+        WriteHpText(clampedHp, clampedMax);   // 보호막이 있으면 「+N」을 덧붙인다(CombatPanelView.Shield)
     }
 
     private void ApplyHpFill(float ratio)
@@ -268,11 +353,23 @@ public sealed class CombatPanelView : MonoBehaviour
         if (hpFillImage != null)
         {
             hpFillImage.fillAmount = ratio;
-            if (HasHpSkin)
+            if (WuwaHud)
             {
-                // 스킨: 색 틴트 대신 고/저체력 fill 스프라이트 스왑(둘 다 지정 시)
-                if (hpFillHighSprite != null && hpFillLowSprite != null)
-                    hpFillImage.sprite = ratio <= hpFillSwapThreshold ? hpFillLowSprite : hpFillHighSprite;
+                // 명조형 — 장식 아트 없이 한 줄, 색 = 상태(30% 이하 붉게). 결 = 바 옷(10-18 ⑲ 시안 A — 왼쪽 어둡게 · 위 반사선)
+                hpFillImage.sprite = UIBarDress.FillGrain;
+                hpFillImage.color  = ratio <= LowHpRatio ? UITheme.Thin.HpLow : UITheme.Thin.HpFill;
+            }
+            else if (HasHpSkin)
+            {
+                // 스킨: 무채색 원본 위에 고/저체력 색(원본을 못 만들었으면 예전처럼 스프라이트 스왑)
+                bool low = ratio <= hpFillSwapThreshold;
+                if (_hpHighMaster != null)
+                {
+                    hpFillImage.sprite = low && _hpLowMaster != null ? _hpLowMaster : _hpHighMaster;
+                    hpFillImage.color  = low ? HpSkinLow : HpSkinHigh;
+                }
+                else if (hpFillHighSprite != null && hpFillLowSprite != null)
+                    hpFillImage.sprite = low ? hpFillLowSprite : hpFillHighSprite;
             }
             else
             {
@@ -310,12 +407,18 @@ public sealed class CombatPanelView : MonoBehaviour
             hpFillImage.sprite = null;   // 늘어난 fill 아트 → 단색(슬라이더가 폭 제어)
             hpFillImage.type   = Image.Type.Simple;
         }
-        if (hpText != null) hpText.fontSize = 11f;   // 얇은 바에 맞춘 소형 수치
+        // 바 안쪽(620×21)에 얹는 수치다. 11px은 바에는 맞았지만 글자 하한(16)에 한참 못 미쳐
+        // 런 중 체력을 읽으려면 눈을 붙여야 했다(2026-09-10 런 HUD 실측). 21px 트랙에 16px은 들어간다.
+        if (hpText != null) hpText.fontSize = 16f;
     }
 
     /// <summary>디자이너 아트로 체력바 스킨 적용: 트랙(바탕) + fill(초록/빨강) + 테두리 오버레이.</summary>
     private void ApplyHpSkin()
     {
+        // 수치 글자 크기는 프리팹이 11px로 구워 두었다 — 스킨 경로는 CleanHpBarVisual을 타지 않아
+        // 그 값이 그대로 살아 런 중 체력이 읽히지 않았다(2026-09-10 런 HUD 실측). 트랙(620×21)에 16px은 들어간다.
+        if (hpText != null) hpText.fontSize = 16f;
+
         // 트랙(배경) — 프레임 안쪽 창에 맞춰 인셋(넘침 방지)
         if (hpTrackSprite != null && _hpBar != null && FindChildRecursive(_hpBar, "Background") is RectTransform bgRT
             && bgRT.TryGetComponent<Image>(out var bgImg))
@@ -331,7 +434,10 @@ public sealed class CombatPanelView : MonoBehaviour
             hpFillImage.type       = Image.Type.Filled;
             hpFillImage.fillMethod = Image.FillMethod.Horizontal;
             hpFillImage.color      = Color.white;
-            if (hpFillHighSprite != null) hpFillImage.sprite = hpFillHighSprite;
+            _hpHighMaster = UISpriteMaster.Neutral(hpFillHighSprite);
+            _hpLowMaster  = UISpriteMaster.Neutral(hpFillLowSprite);
+            if (_hpHighMaster != null) { hpFillImage.sprite = _hpHighMaster; hpFillImage.color = HpSkinHigh; }
+            else if (hpFillHighSprite != null) hpFillImage.sprite = hpFillHighSprite;
 
             // Fill Area(슬라이더 컨테이너)를 인셋 — Slider는 fillRect의 '앵커'만 구동하므로
             // 컨테이너를 줄이면 필이 프레임 창 안에 정확히 갇힌다.
@@ -347,7 +453,9 @@ public sealed class CombatPanelView : MonoBehaviour
         // 색은 유지 — 잔상은 틴트로 구분한다.
         if (hpGhostFillImage != null && hpFillHighSprite != null)
         {
-            hpGhostFillImage.sprite     = hpFillHighSprite;
+            // 잔상도 같은 원본 — 예전엔 주황(프리팹 색)이 초록 스프라이트에 곱해져 짙은 초록이라 잔상이 거의 안 보였다.
+            hpGhostFillImage.sprite     = _hpHighMaster != null ? _hpHighMaster : hpFillHighSprite;
+            if (_hpHighMaster != null) hpGhostFillImage.color = HpSkinGhost;
             hpGhostFillImage.type       = Image.Type.Filled;
             hpGhostFillImage.fillMethod = Image.FillMethod.Horizontal;
             hpGhostFillImage.fillOrigin = (int)Image.OriginHorizontal.Left;
@@ -394,20 +502,29 @@ public sealed class CombatPanelView : MonoBehaviour
     }
 
     /// <summary>
-    /// Q(유물) 슬롯 활성 아트 판단 — <b>쿨다운 완료 AND 유물 게이지 조건(IRelicResource.IsSkillReady)</b>
+    /// Q(유물) 슬롯 활성 아트 판단 — <b>쿨다운 완료 AND 유물의 실제 Q 문(IRelicBehavior.CanUseSkill)</b>
     /// 둘 다 만족해야 '사용 가능'이므로 두 조건을 합쳐 테두리를 스왑한다.
-    /// 유물 리소스가 없는 경우(게이지 게이팅 없음)엔 쿨다운만으로 판단.
+    /// 정오 · 광란만 보던 IsSkillReady는 실제 문과 어긋났다 — 가웨인 붙든 새벽 · 황혼 사용권은 잠겨 보이고, 정오에 쓴 뒤 · 랜슬롯 심판 소진은 켜져 보였다(10-12 B5 · A4).
+    /// 해 · 고리 게이지 그림은 그대로 IsSkillReady를 본다. 플레이어를 모르면(실측 도구) 예전대로 게이지 조건.
     /// </summary>
     private void RefreshQFrame()
     {
-        bool gaugeReady = _relicResource == null || _relicResource.IsSkillReady;
+        var relic = _relicOwner != null ? _relicOwner.RelicBehavior : null;
+        bool gaugeReady = relic != null ? relic.CanUseSkill(SkillType.Q) : _relicResource == null || _relicResource.IsSkillReady;
+        _qGateOpen = gaugeReady;
+        SetQUses(_qHasSkill && relic != null ? relic.QUsesLeft : 0);
 
         // Q는 '사용할 수 있을 때만' 열어둔다 — 스킬 자체가 없거나 게이지 조건(정오 등)이 닫혀 있으면 잠금.
         // 쿨다운은 전용 연출이 따로 있으므로 잠금 조건에서 제외한다.
         // Q 잠금의 단일 소유자가 여기다(게이지가 매 프레임 변하므로). 프레젠터는 _qHasSkill만 갱신한다.
         skillQ?.SetLocked(!_qHasSkill || !gaugeReady, GetSafeFont());
+        // 잠긴 까닭 한 마디(10-30 H-15) — 게이지가 아직 정오 · 광란이 아닐 때만(정오에 이미 쓴 뒤 · 심판 소진은 까닭이 다르다)
+        bool waitGauge = _qHasSkill && !gaugeReady && _relicResource != null && !_relicResource.IsSkillReady;
+        SetQLockHint(!waitGauge ? 0 : _relicResource is ZenithGauge ? 1 : _relicResource is MadnessStack ? 2 : 0);
 
-        if (_qFrameImg == null || relicSlotActiveSprite == null) return;
+        SetThinReady(_qThin, _qHasSkill && _qCooldownReady && gaugeReady);   // 톤 v2 — 유물 Q 있음 · 쿨다운 · 게이지 = 유물칸이 그려지며 켜짐
+
+        if (ThinHud || _qFrameImg == null || relicSlotActiveSprite == null) return;   // 톤 v2는 얇은 테가 그림 · 색을 바꾼다
 
         bool ready = _qCooldownReady && gaugeReady;
 
@@ -416,14 +533,83 @@ public sealed class CombatPanelView : MonoBehaviour
             _qFrameImg.sprite = target;
     }
 
+    /// <summary>Q 남은 횟수 — 2 이상이면 「×N」(황혼 사용권 · 두 번째 심판), 1 · 0이면 숫자 없음. 바뀔 때만 쓴다(매 프레임 불린다).</summary>
+    private void SetQUses(int n)
+    {
+        int show = n >= 2 ? n : 0;
+        if (show == _qUsesShown) return;
+        _qUsesShown = show;
+        if (show > 0) EnsureQUsesLabel();
+        if (_qUsesLabel == null) return;
+        // 끌 때는 글자를 비운다 — HUD 하드 가드가 0.2초마다 꺼진 전투 패널 글자를 다시 켠다
+        if (show > 0) _qUsesLabel.SetText("×{0}", show);
+        else _qUsesLabel.text = string.Empty;
+    }
+
+    /// <summary>Q 칸 오른쪽 위 바깥(게이지 고리 밖) 「×N」 — 처음 2회 이상이 될 때 짓는다. 금 = 지금 누를 것.</summary>
+    private void EnsureQUsesLabel()
+    {
+        if (_qUsesLabel != null) return;
+        var q = _wQSlot != null ? _wQSlot : FindChildRecursive(transform, "HUD_QSkile") as RectTransform;
+        if (q == null) return;
+        var rt = (RectTransform)new GameObject("QUses", typeof(RectTransform)).transform;
+        rt.SetParent(q, false);
+        Anchor(rt, Vector2.one, new Vector2(2f, 2f), new Vector2(40f, 24f), new Vector2(0.5f, 0.5f));
+        _qUsesLabel = rt.gameObject.AddComponent<TextMeshProUGUI>();
+        UITheme.StyleThinText(_qUsesLabel, UIWeight.Medium, UITheme.Thin.Body, UITheme.Thin.Gold, shadow: true);
+        _qUsesLabel.alignment        = TextAlignmentOptions.Center;
+        _qUsesLabel.textWrappingMode = TextWrappingModes.NoWrap;
+        _qUsesLabel.raycastTarget    = false;
+    }
+
+    /// <summary>
+    /// Q가 잠긴 까닭 — 칸 안 아래 작은 글(1 「정오에 사용」 · 2 「광란에 사용」 · 0 없음). 바뀔 때만 쓴다(매 프레임 불린다).
+    /// 10-30 H-15 — 잠겨 있을 때 고리만 흐려 「Q가 왜 안 나가는지」 몰랐다. 끌 때는 글자를 비운다(하드 가드).
+    /// </summary>
+    private void SetQLockHint(int kind)
+    {
+        if (kind == _qLockShown) return;
+        _qLockShown = kind;
+        if (kind > 0) EnsureQLockLabel();
+        if (_qLockLabel == null) return;
+        _qLockLabel.text = kind == 1 ? Loc.T("정오에 사용") : kind == 2 ? Loc.T("광란에 사용") : string.Empty;
+    }
+
+    /// <summary>Q 칸 안 아래(아래에서 20% · 잠기면 아이콘이 어두워 글이 읽힌다) 잠김 글 — 처음 잠길 때 짓는다.</summary>
+    private void EnsureQLockLabel()
+    {
+        if (_qLockLabel != null) return;
+        var q = _wQSlot != null ? _wQSlot : FindChildRecursive(transform, "HUD_QSkile") as RectTransform;
+        if (q == null) return;
+        var rt = (RectTransform)new GameObject("QLockHint", typeof(RectTransform)).transform;
+        rt.SetParent(q, false);
+        Anchor(rt, new Vector2(0.5f, 0.2f), Vector2.zero, new Vector2(90f, 20f), new Vector2(0.5f, 0.5f));
+        _qLockLabel = rt.gameObject.AddComponent<TextMeshProUGUI>();
+        UITheme.StyleThinText(_qLockLabel, UIWeight.Medium, UITheme.Thin.Caption, UITheme.Thin.Ink, shadow: true);
+        _qLockLabel.alignment        = TextAlignmentOptions.Center;
+        _qLockLabel.textWrappingMode = TextWrappingModes.NoWrap;
+        _qLockLabel.raycastTarget    = false;
+    }
+
     /// <summary>
     /// "지금 든 무기" 강조 — 칸 배경/테두리는 <b>프리팹이 authoring한 실제 오브젝트</b>이고,
     /// 코드는 밝기만 토글한다(활성 칸=밝게, 비활성=옅게, 미장착=더 어둡게).
     /// </summary>
     private void RefreshWeaponFrames()
     {
-        slot0?.SetSelected(_hasWeaponEquipped && _activeWeaponIndex == 0);
-        slot1?.SetSelected(_hasWeaponEquipped && _activeWeaponIndex == 1);
+        for (int i = 0; i < _weaponSlotRoot.Length; i++)
+        {
+            bool active = _hasWeaponEquipped && _activeWeaponIndex == i;
+            (i == 0 ? slot0 : slot1)?.SetSelected(active);
+
+            // 의뢰서 3-4의 「활성 = 금테 + 1.15배」. 배율은 칸 루트에 건다(색은 WeaponSlotUI가 맡는다).
+            if (_weaponSlotRoot[i] != null && _weaponPopSlot != i)
+                _weaponSlotRoot[i].localScale = Vector3.one * (active && !ThinHud ? ActiveSlotScale : 1f);   // 톤 v2 = 배율 튐 없음
+            _weaponThin[i]?.SetState(active ? ThinFrameState.Active : ThinFrameState.Idle, animate: true);
+            if (_weaponName[i] != null)
+                _weaponName[i].color = active ? WeaponNameActive : WeaponNameIdle;
+        }
+        if (WuwaHud) PlaceWeapons(animate: true);   // 명조형 — 든 무기 = 큰 원(자리 · 크기 맞바꿈)
     }
 
     /// <summary>유물(Q) 슬롯: 마름모 내부 + 테두리. 쿨다운 완료 시 활성 테두리로 스왑.</summary>
@@ -446,14 +632,12 @@ public sealed class CombatPanelView : MonoBehaviour
         _eFrameImg = SkinSquareSlot(FindChildRecursive(transform, "HUD_ESkile") as RectTransform);
         _rFrameImg = SkinSquareSlot(FindChildRecursive(transform, "HUD_RSkile") as RectTransform);
         SkinSquareSlot(FindChildRecursive(transform, "HUD_Active_01") as RectTransform);
-        SkinSquareSlot(FindChildRecursive(transform, "HUD_Active_02") as RectTransform);
-        SkinSquareSlot(FindChildRecursive(transform, "HUD_Active_03") as RectTransform);
     }
 
     /// <summary>E/R 슬롯 테두리 스왑: 사용 가능=금색(er_2x) / 쿨다운 중=기본(흰색).</summary>
     private void SetSkillFrameReady(Image frame, bool ready)
     {
-        if (frame == null) return;
+        if (frame == null || ThinHud) return;   // 톤 v2는 얇은 테(UIThinFrame)가 그림 · 색을 바꾼다
         var target = (ready && skillFrameReadySprite != null) ? skillFrameReadySprite : skillFrameSprite;
         if (target != null && frame.sprite != target)
             frame.sprite = target;
@@ -515,27 +699,29 @@ public sealed class CombatPanelView : MonoBehaviour
         // 게이지 외곽 테두리(검 실루엣 라인)
         AddSkinLayer(_relicBar, "SkinFrame", relicGaugeFrameSprite, true);
 
-        // 라벨이 검 실루엣에 묻히지 않도록 바 위쪽으로 뺀다.
+        // 라벨 자리 — 바 위쪽 바깥은 체력바와 겹치고(2026-09-10 「광기 0%」가 체력바에 물림), 바 안쪽은 검 실루엣
+        // 위라 그림과 겹친다. 태양 게이지와 같은 규칙으로 <b>게이지 왼쪽 끝 바깥</b>, 세로 가운데에 둔다.
         if (_relicBarLabel != null)
         {
             var lrt = _relicBarLabel.rectTransform;
-            lrt.anchorMin = new Vector2(0f, 1f);
-            lrt.anchorMax = new Vector2(1f, 1f);
-            lrt.pivot     = new Vector2(0.5f, 0f);
-            lrt.offsetMin = new Vector2(0f, 0f);
-            lrt.offsetMax = new Vector2(0f, 14f);
+            lrt.anchorMin = lrt.anchorMax = new Vector2(0f, 0.5f);
+            lrt.pivot            = new Vector2(1f, 0.5f);
+            lrt.anchoredPosition = new Vector2(-8f, 0f);
+            lrt.sizeDelta        = new Vector2(160f, 22f);   // 16px 글자의 줄높이는 21 — 그보다 낮으면 줄이 지워진다
+            _relicBarLabel.alignment = TextAlignmentOptions.MidlineRight;
         }
     }
 
     /// <summary>ATK/DEF 텍스트 좌측에 검·방패 아이콘 배치.</summary>
     private void ApplyStatIconSkin()
     {
-        float size = _statSkinned ? 32f : 16f;   // 목업 아이콘은 32px — 16px는 절반 이하라 눈에 안 띈다
-        AddStatIcon(_atkText, atkIconSprite, size);
-        AddStatIcon(_defText, defIconSprite, size);
+        float size = _statSkinned ? StatIconSize : 16f;
+        float gap  = _statSkinned ? StatIconGap  : 2f;
+        AddStatIcon(_atkText, atkIconSprite, size, gap);
+        AddStatIcon(_defText, defIconSprite, size, gap);
     }
 
-    private static void AddStatIcon(TMP_Text label, Sprite icon, float size)
+    private static void AddStatIcon(TMP_Text label, Sprite icon, float size, float gap)
     {
         if (label == null || icon == null) return;
 
@@ -546,7 +732,7 @@ public sealed class CombatPanelView : MonoBehaviour
         rt.anchorMin = new Vector2(0f, 0.5f);
         rt.anchorMax = new Vector2(0f, 0.5f);
         rt.pivot     = new Vector2(1f, 0.5f);
-        rt.anchoredPosition = new Vector2(-2f, 0f);
+        rt.anchoredPosition = new Vector2(-gap, 0f);
         rt.sizeDelta = new Vector2(size, size);
 
         var img = go.GetComponent<Image>();
@@ -635,6 +821,7 @@ public sealed class CombatPanelView : MonoBehaviour
         }
 
         ApplyHpFill(_hpDisplayRatio);
+        if (ThinHud) TickThinHp(_hpDisplayRatio);
     }
 
     // ─────────────────────────────────────────────────────────
@@ -649,6 +836,19 @@ public sealed class CombatPanelView : MonoBehaviour
         {
             _slotHasWeapon[index] = info.HasWeapon;
             _hasWeaponEquipped    = _slotHasWeapon[0] || _slotHasWeapon[1];
+
+            // 「지금 든 장비」는 이름으로 확정된다 — 타입 아이콘만으로는 무형검과 카타나가 같은 그림이다.
+            if (_weaponName[index] != null)
+                _weaponName[index].text = WuwaHud ? string.Empty : info.HasWeapon ? info.Name : "없음";   // 명조형 = 이름 없음(끄면 하드 가드가 켠다)
+            if (_weaponLevel[index] != null)
+            {
+                // 10-22 사용자 「무기 쪽 재련 텍스트가 겹치고 재련 수치를 굳이 HUD에서?」 — 걷는다(재련소 · ESC 장비 · 런 결과에 있다).
+                // 글자를 비워 둬야 HUD 하드 가드가 다시 켜도 안 보인다.
+                bool showLv = false;
+                // 끌 때 글자도 비운다 — HUD 하드 가드가 0.2초마다 전투 패널 글자를 다시 켜서 옛 「+N」이 +0 무기에 떴다(09-28).
+                _weaponLevel[index].text = showLv ? Loc.F("재련 {0}", WeaponReforgeService.CountAt(info.EnhanceLevel)) : string.Empty;   // 10-19 — 「+N」 대신 재련 횟수
+                _weaponLevel[index].gameObject.SetActive(showLv);
+            }
             RefreshWeaponFrames();   // 스킨 시 활성/비활성 테두리 스왑(미지정이면 no-op)
         }
     }
@@ -692,24 +892,32 @@ public sealed class CombatPanelView : MonoBehaviour
         if (skill == SkillType.R)
         {
             bool onCd = !ready;
+            _rOnCd = onCd;
+            if (onCd && _rActiveLook) EndRActiveLook();   // 11-05 켜짐(대검 속성 검) → 재사용으로 넘어간다
             if (_rCooldownBg != null) _rCooldownBg.SetActive(onCd);
             if (_rCooldownFill != null)
                 _rCooldownFill.fillAmount = (onCd && total > 0f) ? remaining / total : 0f;
             if (_rCooldownTxt != null)
-                _rCooldownTxt.text = onCd ? Mathf.CeilToInt(remaining).ToString() : string.Empty;
+            {
+                if (onCd) SetCooldownLabel(_rCooldownTxt, remaining);
+                else      _rCooldownTxt.text = string.Empty;
+            }
             SetSkillFrameReady(_rFrameImg, ready);   // 사용가능 → 금색 테두리
+            SetThinReady(_rThin, ready);             // 톤 v2 — 켜짐 · 눌림
             return;
         }
 
         // 유물(Q): 쿨다운 상태만 기록하고, 활성 아트 판단은 게이지 조건까지 합쳐 RefreshQFrame이 결정.
         if (skill == SkillType.Q)
         {
+            if (WuwaHud && _qCooldownReady && !ready) PlayQStreak();   // 명조형 — 쓴 순간 게이지가 Q로 빠져나간다
             _qCooldownReady = ready;
             RefreshQFrame();
         }
         else if (skill == SkillType.E)
         {
             SetSkillFrameReady(_eFrameImg, ready);   // 사용가능 → 금색 테두리
+            SetThinReady(_eThin, ready);             // 톤 v2 — 켜짐 · 눌림
         }
 
         GetSkillSlot(skill)?.SetCooldown(remaining, total);
@@ -743,7 +951,8 @@ public sealed class CombatPanelView : MonoBehaviour
             // 이모지 자물쇠는 폰트에 글리프가 없으면 네모로 깨지므로 쓰지 않는다.
             if (_rCooldownBg  != null) _rCooldownBg.SetActive(false);
             if (_rCooldownTxt != null) _rCooldownTxt.text = string.Empty;
-            if (_rFrameImg    != null)
+            if (ThinHud) _rThin?.SetState(locked ? ThinFrameState.Idle : ThinFrameState.Ready, animate: false);   // 톤 v2 — 색은 얇은 테가
+            else if (_rFrameImg != null)
             {
                 var c = _rFrameImg.color;
                 _rFrameImg.color = new Color(c.r, c.g, c.b, locked ? 0.4f : 1f);
@@ -752,15 +961,6 @@ public sealed class CombatPanelView : MonoBehaviour
         }
 
         GetSkillSlot(skill)?.SetLocked(locked, GetSafeFont());
-    }
-
-    // ─────────────────────────────────────────────────────────
-    // Active 슬롯
-    // ─────────────────────────────────────────────────────────
-    public void SetActiveSlot(int index, Sprite icon)
-    {
-        if (index >= 0 && index < activeSlots.Length)
-            activeSlots[index]?.SetIcon(icon);
     }
 
     // ─────────────────────────────────────────────────────────
@@ -798,23 +998,28 @@ public sealed class CombatPanelView : MonoBehaviour
         var slotGo = FindChildRecursive(transform, "HUD_Active_01");
         if (slotGo == null) return;
 
-        // 개수는 좌상단 모서리 — 아이콘(가운데)·키 라벨(우하단)과 자리를 나눠 겹치지 않게 한다.
-        // 키 라벨은 StyleKeyLabel이 모든 슬롯을 우하단(KeyLabelPivot)으로 정규화하므로,
-        // 자리를 비켜주는 쪽은 포션에만 있는 개수 라벨이다. 우하단에 두면 18pt 볼드 개수가
-        // 12pt 키(C)를 덮어 "무슨 키로 먹는지" 표시가 사라진다.
+        // 개수는 칸 <b>위 바깥</b> 가운데 — 칸 안 모서리에 두면 세로로 긴 물약 그림과 테두리 장식에
+        // 겹쳐 안 읽혔다. 키(C)는 칸 아래 가운데(StyleKeyLabel)라 위·아래로 자리가 갈린다.
         var go = new GameObject("PotionCount", typeof(RectTransform));
         go.transform.SetParent(slotGo, false);
         var rt = go.GetComponent<RectTransform>();
-        rt.anchorMin = rt.anchorMax = new Vector2(0f, 1f);
-        rt.pivot     = new Vector2(0f, 1f);
-        rt.anchoredPosition = new Vector2(3f, -2f);
-        rt.sizeDelta = new Vector2(40f, 22f);
+        rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 1f);
+        rt.pivot     = new Vector2(0.5f, 0f);
+        rt.anchoredPosition = new Vector2(0f, FrameBelow(slotGo) + KeyLabelGap);
+        rt.sizeDelta = new Vector2(64f, 22f);
+        if (WuwaHud)   // 명조형 — 원 위 가운데(10-10: 원이 커지자 오른쪽 아래 모서리 숫자가 원 테에 걸쳤다)
+        {
+            rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 1f);
+            rt.pivot            = new Vector2(0.5f, 0f);
+            rt.anchoredPosition = new Vector2(0f, 3f);
+            rt.sizeDelta        = new Vector2(48f, 22f);
+        }
 
         _potionCountLabel = go.AddComponent<TextMeshProUGUI>();
-        if (slotLabelFont != null) _potionCountLabel.font = slotLabelFont;
-        _potionCountLabel.fontSize  = 18f;
-        _potionCountLabel.fontStyle = FontStyles.Bold;
-        _potionCountLabel.alignment = TextAlignmentOptions.TopLeft;
+        if (ThinHud) AssignSafeFont(_potionCountLabel); else if (slotLabelFont != null) _potionCountLabel.font = slotLabelFont;
+        _potionCountLabel.fontSize  = WuwaHud ? WKeySize : 18f;
+        _potionCountLabel.fontStyle = BoldUnlessThin;
+        _potionCountLabel.alignment = TextAlignmentOptions.Bottom;
         _potionCountLabel.raycastTarget = false;
         var ol = go.AddComponent<UnityEngine.UI.Outline>();   // 아이콘 위에서도 읽히게 외곽선
         ol.effectColor    = new Color(0f, 0f, 0f, 0.9f);
@@ -841,6 +1046,17 @@ public sealed class CombatPanelView : MonoBehaviour
         [SerializeField] private Sprite iconSword;
         [SerializeField] private Sprite iconBow;
         [SerializeField] private Sprite iconCrossbow;
+
+        private bool _thin;
+
+        /// <summary>장식 테 Image — 톤 v2가 얇게 깎아 넘겨받는다(10-08).</summary>
+        internal Image CellFrame => cellFrame;
+        /// <summary>칸 바탕 · 아이콘 — 명조형이 원으로 바꾼다(10-08).</summary>
+        internal Image CellBg => cellBg;
+        internal Image Icon   => iconImage;
+
+        /// <summary>톤 v2(10-08) — 테 색은 얇은 테(UIThinFrame)가 맡는다. 바탕 · 아이콘 밝기만 여기서.</summary>
+        internal void ApplyThin() => _thin = true;
 
         public void Apply(WeaponSlotInfo info)
         {
@@ -871,9 +1087,18 @@ public sealed class CombatPanelView : MonoBehaviour
         /// </summary>
         internal void SetSelected(bool selected)
         {
-            var c = selected ? Color.white : new Color(1f, 1f, 1f, 0.5f);
-            if (cellBg    != null) cellBg.color    = c;
-            if (cellFrame != null) cellFrame.color = c;
+            if (_thin)
+            {
+                if (cellBg    != null) cellBg.color    = WuwaHud ? (selected ? WDisc : UITheme.Thin.WithA(WDisc, 0.35f))   // 명조형 — 원판(흰 그림)이라 어둡게
+                                                                 : selected ? Color.white : WeaponBgIdle;
+                if (iconImage != null) iconImage.color = selected ? Color.white : WeaponIconIdle;
+                return;   // 테 색은 얇은 테(UIThinFrame)가 맡는다
+            }
+            // 예전엔 두 칸의 차이가 알파 0.5뿐이라 어느 쪽을 들고 있는지 흐렸다 —
+            // 의뢰서대로 활성은 금테, 비활성은 어둡게 눌러 한눈에 갈리게 한다(배율은 패널이 건다).
+            if (cellBg    != null) cellBg.color    = selected ? Color.white : WeaponBgIdle;
+            if (cellFrame != null) cellFrame.color = selected ? WeaponFrameActive : WeaponFrameIdle;
+            if (iconImage != null) iconImage.color = selected ? Color.white : WeaponIconIdle;
         }
 
         private Sprite ResolveTypeIcon(WeaponType type) => type switch
@@ -910,6 +1135,8 @@ public sealed class CombatPanelView : MonoBehaviour
 
         /// <summary>스킬을 쓸 수 없는 상태인가 — 아이콘을 어둡게 죽여 표시한다.</summary>
         private bool _locked;
+        private Color _keyLabelBase;     // 잠금 흐림을 되돌릴 원래 글자색
+        private bool  _keyLabelBaseSet;
 
         public bool IsLocked => _locked;
 
@@ -917,6 +1144,9 @@ public sealed class CombatPanelView : MonoBehaviour
         {
             if (iconImage == null) return;
             iconImage.sprite = icon;
+            // 아이콘 아트는 정사각이 아니다(예: Icon_Sword 25×75) — 정사각 슬롯에 늘리면 3배로 뭉개진다.
+            // 프리팹 배선 아이콘이라 여기서 규격을 강제한다(키 라벨을 StyleKeyLabel로 맞추는 것과 같은 이유).
+            iconImage.preserveAspect = true;
             iconImage.gameObject.SetActive(icon != null);
             // 잠금 중이면 새 아이콘도 어둡게 유지(SetIcon이 SetLocked보다 늦게 와도 톤이 안 튄다).
             iconImage.color = _locked ? new Color(0.30f, 0.30f, 0.34f, 0.85f) : Color.white;
@@ -944,8 +1174,10 @@ public sealed class CombatPanelView : MonoBehaviour
 
             if (keyLabel != null)
             {
-                var c = keyLabel.color;
-                keyLabel.color = new Color(c.r, c.g, c.b, locked ? 0.35f : 1f);
+                // 흐림은 알파가 아니라 밝기로 — HUD 하드 가드가 0.2초마다 알파 0.95 미만을 1로 되돌려 잠금 표시가 지워졌다(09-28).
+                if (!_keyLabelBaseSet) { _keyLabelBase = keyLabel.color; _keyLabelBaseSet = true; }
+                var b = _keyLabelBase;
+                keyLabel.color = locked ? new Color(b.r * 0.4f, b.g * 0.4f, b.b * 0.4f, 1f) : b;
             }
 
             // 잠긴 슬롯엔 쿨다운 연출이 남아있으면 안 된다.
@@ -1000,7 +1232,7 @@ public sealed class CombatPanelView : MonoBehaviour
                 var tmp = go.AddComponent<TextMeshProUGUI>();
                 if (font != null) tmp.font = font;
                 tmp.fontSize      = 18f;
-                tmp.fontStyle     = FontStyles.Bold;
+                tmp.fontStyle     = BoldUnlessThin;
                 tmp.alignment     = TextAlignmentOptions.Center;
                 tmp.color         = Color.white;
                 tmp.raycastTarget = false;
@@ -1016,13 +1248,37 @@ public sealed class CombatPanelView : MonoBehaviour
                 cooldownBg.SetActive(onCooldown);
 
             if (cooldownText != null)
-                cooldownText.text = onCooldown ? Mathf.CeilToInt(remaining).ToString() : string.Empty;
+            {
+                if (onCooldown) SetCooldownLabel(cooldownText, remaining);
+                else            cooldownText.text = string.Empty;
+            }
 
             if (cooldownOverlay != null)
             {
                 cooldownOverlay.gameObject.SetActive(onCooldown);
                 cooldownOverlay.fillAmount = (onCooldown && total > 0f) ? remaining / total : 0f;
             }
+        }
+
+        /// <summary>톤 v2(10-07) — 쿨다운 숫자 = Light 28 · 키 글자 = Medium 15(굵게 없음).</summary>
+        internal void StyleThin()
+        {
+            if (cooldownText != null) UITheme.StyleThinText(cooldownText, UIWeight.Light, 28f, UITheme.Thin.Ink, shadow: true);
+            if (keyLabel != null)     UITheme.StyleThinText(keyLabel, UIWeight.Medium, UITheme.Thin.Small, keyLabel.color, shadow: true);
+        }
+
+        /// <summary>명조형(10-08) — 재사용 대기 부채꼴 = 원판 · 숫자 = Medium <paramref name="textSize"/>.</summary>
+        internal void UseRound(Sprite disc, float textSize)
+        {
+            if (cooldownOverlay != null)
+            {
+                cooldownOverlay.sprite        = disc;
+                cooldownOverlay.type          = Image.Type.Filled;
+                cooldownOverlay.fillMethod    = Image.FillMethod.Radial360;
+                cooldownOverlay.fillOrigin    = (int)Image.Origin360.Top;
+                cooldownOverlay.fillClockwise = true;
+            }
+            if (cooldownText != null) UITheme.StyleThinText(cooldownText, UIWeight.Medium, textSize, UITheme.Thin.Ink, shadow: true);
         }
     }
 
@@ -1040,6 +1296,10 @@ public sealed class CombatPanelView : MonoBehaviour
         {
             if (iconImage == null) return;
             iconImage.sprite = icon;
+            // 포션 아트(체력 물약 246×402)처럼 정사각이 아닌 아이콘이 칸에 늘어나지 않게 — 스킬 칸과 같은 규격.
+            iconImage.preserveAspect = true;
+            // 프리팹의 아이콘 이미지 알파가 0이라 포션 아이콘이 한 번도 보이지 않았다 — 스킬 칸처럼 색을 되돌린다.
+            iconImage.color = Color.white;
             iconImage.gameObject.SetActive(icon != null);
         }
     }
@@ -1059,20 +1319,28 @@ public sealed class CombatPanelView : MonoBehaviour
         EnsureStatPanel();       // ATK/DEF → HpBar
 
         // Q/E는 프리팹에 cooldownOverlay·cooldownText가 미할당이라 R처럼 도는 연출이 없었다 → 런타임 보강.
-        skillQ?.EnsureCooldownVisuals(skillInnerSprite, GetSafeFont());
-        skillE?.EnsureCooldownVisuals(skillInnerSprite, GetSafeFont());
+        // 톤 v2: 부채꼴 모양 = 칸 모양(Q 마름모 · E 네모) — 납품 안쪽 아트를 쓰면 마름모 밖으로 네모 모서리가 돌았다.
+        skillQ?.EnsureCooldownVisuals(ThinHud ? UIThinShapes.Fill(ThinShape.Diamond, SkillQSize, SkillQSize) : skillInnerSprite, GetSafeFont());
+        skillE?.EnsureCooldownVisuals(ThinHud ? UIThinShapes.Fill(ThinShape.Square, SkillERSize, SkillERSize) : skillInnerSprite, GetSafeFont());
 
-        ApplySlotSkins();        // 디자이너 아트 스킨(미지정 시 기존 플랫 외형 유지)
+        ApplySlotSkins();               // 디자이너 아트 스킨(미지정 시 기존 플랫 외형 유지)
+        if (ThinHud) ApplyThinSkin();   // 톤 v2 — 위 납품 테를 얇게 깎아 넘겨받고 활성화 연출을 건다(10-08)
+        if (WuwaHud) ApplyWuwaLayout(); // 명조형 — 아래 가운데 한 묶음 · 오른쪽 원형 칸(10-08)
     }
 
     private void OnEnable()
     {
         SceneManager.sceneLoaded += HandleSceneLoaded;
+        RelicEvolutionCue.Procced += HandleRelicEvolutionProcced;   // 진화가 일한 순간 Q 칸 반짝임(10-23 W4)
         // 꺼져 있는 동안 만료된 알림이 한 프레임 번쩍이지 않게 즉시 정리한다.
         UpdateBuffNotice();
     }
 
-    private void OnDisable() => SceneManager.sceneLoaded -= HandleSceneLoaded;
+    private void OnDisable()
+    {
+        SceneManager.sceneLoaded -= HandleSceneLoaded;
+        RelicEvolutionCue.Procced -= HandleRelicEvolutionProcced;
+    }
 
     /// <summary>씬 전환(예: 게이트 통과) 시 전환성 획득/안내 알림을 즉시 클리어 — 다음 씬으로 잔류 방지.</summary>
     private void HandleSceneLoaded(Scene scene, LoadSceneMode mode)
@@ -1085,6 +1353,19 @@ public sealed class CombatPanelView : MonoBehaviour
     // 레이아웃 분해(원신/명조식): 프리팹 authored 요소를 역할별 컨테이너로 재배치.
     // 재부모는 GameObject를 보존하므로 CombatPanelView 직렬화 참조(슬라이더/아이콘)는 유지됨.
     // ─────────────────────────────────────────────────────────
+    // ── 우하단 스킬 묶음(스킨 시) — 정본 합성본(HUD 의뢰서 s8) 비율 ──
+    // 크기 위계가 한눈에 읽혀야 한다: Q(유물) > E = R(무기 스킬) > 액티브(포션).
+    // 예전 값(Q 104 / E 88 / R 100 / 액티브 80)은 서로 10~20px 차이라 일부러 다른 건지 안 읽혔고,
+    // 무기 칸보다 80px 위에 떠 있어 좌우 아래 줄이 어긋났다.
+    // 값은 전부 rect — 테두리는 FrameOverhang(1.18)배로 그려지므로 보이는 크기는 ×1.18.
+    private const float SkillEdgeMargin = 40f;    // 화면 오른쪽 끝 ↔ 보이는 테두리(왼쪽 무기 칸 여백과 같다)
+    private const float SkillBaseline   = 76f;    // 화면 아래 ↔ E·R 테두리 아래끝(무기 칸 아래끝과 같은 선)
+    private const float SkillGap        = 14f;    // 이웃 칸 테두리 사이
+    private const float SkillERSize     = 124f;   // E·R (보이는 146)
+    private const float SkillQSize      = 156f;   // Q 마름모 (보이는 184)
+    private const float ActiveSize      = 80f;    // 액티브·포션 (보이는 94)
+    private const float ActiveRowGap    = 34f;    // 액티브 줄 테두리 아래끝 ↔ E·R 테두리 위끝(사이에 키 표시가 들어간다)
+
     private void EnsureLayout()
     {
         if (_layoutBuilt) return;
@@ -1103,6 +1384,7 @@ public sealed class CombatPanelView : MonoBehaviour
         // HP fill 이미지가 미할당이면 슬라이더 Fill에서 확보(색상 제어용)
         if (hpFillImage == null && hpSlider != null && hpSlider.fillRect != null)
             hpFillImage = hpSlider.fillRect.GetComponent<Image>();
+        BuildReviveBadge();   // 부활 잔여 — 체력바와 같은 곳에서 읽혀야 "목숨"으로 읽힌다
         CleanHpBarVisual();   // 늘어난 장식 아트 → 단색 플랫 바
         if (hpText != null)
         {
@@ -1113,17 +1395,29 @@ public sealed class CombatPanelView : MonoBehaviour
 
         // 스킬 2포드(우하단): 유물(Q) / 무기(E·R).
         // 스킨 시 래거시 색판(금/청 alpha 0.14)·Outline·"유물"/"무기" 라벨을 만들지 않는다 — 아트 프레임이 대체.
-        // 스킨 시 Y를 올려 아이템 행(y=300)과의 간격을 목업 수준(약 120)으로 좁힌다.
-        float podY = HasSkillSkin ? 120f : 26f;
-        _relicPod  = CreatePod("RelicPod",  new Vector2(-336f, podY), new Vector2(118f, 118f), RelicColor,  HasRelicSlotSkin);
-        _weaponPod = CreatePod("WeaponPod", new Vector2(-24f,  podY), new Vector2(300f, 118f), WeaponColor, HasSkillSkin);
-        // 슬롯 rect — 테두리는 오버행 1.18배로 그려지므로 '보이는 크기 ÷ 1.18'이 rect다.
-        // 목업 보이는 크기: Q 다이아 ≈123 / E ≈104 / R ≈118 → rect 104 / 88 / 100.
-        ReparentSkill("HUD_QSkile", _relicPod,  new Vector2(0.5f, 0.5f), new Vector2(0f, -6f), new Vector2(104f, 104f));
-        ReparentSkill("HUD_ESkile", _weaponPod, new Vector2(0f, 0.5f),   new Vector2(94f, -6f), new Vector2(88f, 88f));
+        if (HasSkillSkin)
+        {
+            // 포드 = 보이는 테두리 상자. 무기 포드 오른쪽·아래 끝이 곧 R 테두리 끝이다.
+            float erV  = SkillERSize * FrameOverhang;
+            float qV   = SkillQSize  * FrameOverhang;
+            float podW = erV * 2f + SkillGap;
+            // Q는 E·R과 가운데 높이를 맞춘다(마름모 아래 꼭짓점이 바닥선보다 조금 내려온다 — 정본과 같다).
+            float qBottom = SkillBaseline + (erV - qV) * 0.5f;
+            _relicPod  = CreatePod("RelicPod",  new Vector2(-(SkillEdgeMargin + podW + SkillGap), qBottom), new Vector2(qV, qV), RelicColor, HasRelicSlotSkin);
+            _weaponPod = CreatePod("WeaponPod", new Vector2(-SkillEdgeMargin, SkillBaseline), new Vector2(podW, erV), WeaponColor, true);
+            ReparentSkill("HUD_QSkile", _relicPod,  new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(SkillQSize, SkillQSize));
+            ReparentSkill("HUD_ESkile", _weaponPod, new Vector2(0f, 0.5f), new Vector2(erV * 0.5f, 0f), new Vector2(SkillERSize, SkillERSize));
+        }
+        else
+        {
+            _relicPod  = CreatePod("RelicPod",  new Vector2(-336f, 26f), new Vector2(118f, 118f), RelicColor,  HasRelicSlotSkin);
+            _weaponPod = CreatePod("WeaponPod", new Vector2(-24f,  26f), new Vector2(300f, 118f), WeaponColor, false);
+            ReparentSkill("HUD_QSkile", _relicPod,  new Vector2(0.5f, 0.5f), new Vector2(0f, -6f), new Vector2(104f, 104f));
+            ReparentSkill("HUD_ESkile", _weaponPod, new Vector2(0f, 0.5f),   new Vector2(94f, -6f), new Vector2(88f, 88f));
+        }
         if (!HasRelicSlotSkin) AddPodLabel(_relicPod,  "유물", RelicColor);
         if (!HasSkillSkin)     AddPodLabel(_weaponPod, "무기", WeaponColor);
-        // R은 EnsureRSlot이 _weaponPod 우측에 배치(궁극=가장 큼)
+        // R은 EnsureRSlot이 _weaponPod 우측에 배치
 
         // 무기 2칸(WeaponPanel)은 프리팹이 정본 — 위치·크기·배경·테두리 모두 프리팹에 authoring 돼 있다.
         // 여기서 재배치하면 에디터에서 맞춘 배치가 실행 시 되돌아가므로 <b>건드리지 않는다</b>.
@@ -1143,25 +1437,71 @@ public sealed class CombatPanelView : MonoBehaviour
             backdrop.SetAsFirstSibling();   // 중앙 요소들 뒤로
         }
 
-        // 액티브 아이템 1/2/3 → 스킬 클러스터 위쪽 행. 스킨 시 목업 비율(90px, 우측 여백 56)로 확대.
-        float aSize = HasSkillSkin ? 80f : 46f;   // 테두리 오버행 1.18배 → 보이는 크기 ≈95 (목업)
-        float aY    = HasSkillSkin ? 300f : 172f;
-        float aStep = HasSkillSkin ? 102f : 46f;
-        float aX    = HasSkillSkin ? -101f : -300f;
-        ReanchorActive("HUD_Active_01", new Vector2(aX,             aY), aSize);
-        ReanchorActive("HUD_Active_02", new Vector2(aX - aStep,     aY), aSize);
-        ReanchorActive("HUD_Active_03", new Vector2(aX - aStep * 2, aY), aSize);
-
-        // 원래 컨테이너는 <b>끄지 않고 배경 이미지만</b> 숨긴다.
-        // HP·스킬·액티브는 위에서 전부 다른 부모로 옮겨가고 여기 남는 건 WeaponPanel 하나인데,
-        // WeaponPanel은 프리팹이 정본이라 이 컨테이너를 끄면 함께 사라진다.
-        // (예전엔 WeaponPanel도 코드가 옮겼기 때문에 통째로 꺼도 됐다 → 지금은 배경만 숨김.)
-        if (FindChildRecursive(transform, "CombatStatusRoot") is RectTransform legacyRoot
-            && legacyRoot.TryGetComponent<Image>(out var legacyBg))
-            legacyBg.enabled = false;   // 하단중앙 빈 박스 잔류 방지
+        // 포션 칸(HUD_Active_01) → 스킬 묶음 위쪽 줄. 스킨 시 오른쪽 끝을 R 테두리 끝선에 맞추고,
+        // E·R 위로 키 표시 한 줄(ActiveRowGap)만큼 띄운다. 액티브 칸 2·3은 액티브 아이템 시스템이 없어 프리팹에서 걷었다(09-28).
+        float aV    = ActiveSize * FrameOverhang;
+        float aSize = HasSkillSkin ? ActiveSize : 46f;
+        float aY    = HasSkillSkin ? SkillBaseline + SkillERSize * FrameOverhang + ActiveRowGap + aV * 0.5f : 172f;
+        float aX    = HasSkillSkin ? -(SkillEdgeMargin + aV * 0.5f) : -300f;
+        ReanchorActive("HUD_Active_01", new Vector2(aX, aY), aSize);
+        // 원래 컨테이너(CombatStatusRoot)에는 WeaponPanel 하나만 남는다 — 옛 배경 Image는 프리팹에서 걷었다(09-28).
     }
 
     /// <summary>transform 직속 빈 RectTransform 컨테이너 생성.</summary>
+    /// <summary>
+    /// 「부활 1회」 표식. <b>체력바 왼쪽 끝</b>에 붙는다 — 재화가 아니라 목숨이라,
+    /// 재화 줄이 아니라 체력과 같은 자리에서 읽혀야 한다.
+    ///
+    /// <para>해금하지 않았으면 아예 만들지 않는다(빈 표식은 잡음일 뿐이다).
+    /// 소모하면 지우지 않고 <b>꺼진 채로 남긴다</b> — 사라지면 "원래 없었나" 싶지만,
+    /// 꺼진 표식은 "방금 그걸 썼다"를 말한다.</para>
+    /// </summary>
+    private void BuildReviveBadge()
+    {
+        if (_hpBar == null || _reviveBadge != null) return;
+
+        var go = new GameObject("ReviveBadge", typeof(RectTransform));
+        _reviveBadge = (RectTransform)go.transform;
+        _reviveBadge.SetParent(_hpBar, false);
+        _reviveBadge.anchorMin = new Vector2(0f, 0.5f);
+        _reviveBadge.anchorMax = new Vector2(0f, 0.5f);
+        _reviveBadge.pivot     = new Vector2(1f, 0.5f);
+        _reviveBadge.anchoredPosition = new Vector2(-38f, 0f);   // 체력바 왼쪽 하트(HP_Icon, -28~-4) 바깥 — -10이면 하트를 덮었다
+        _reviveBadge.sizeDelta = new Vector2(58f, 30f);
+
+        _reviveFrame = go.AddComponent<Image>();
+        _reviveFrame.color         = ReviveOn;
+        _reviveFrame.raycastTarget = false;
+
+        var labelGo = new GameObject("Label", typeof(RectTransform));
+        labelGo.transform.SetParent(_reviveBadge, false);
+        var lrt = (RectTransform)labelGo.transform;
+        lrt.anchorMin = Vector2.zero; lrt.anchorMax = Vector2.one;
+        lrt.offsetMin = Vector2.zero; lrt.offsetMax = Vector2.zero;
+
+        _reviveLabel = labelGo.AddComponent<TextMeshProUGUI>();
+        _reviveLabel.text          = "부활";
+        _reviveLabel.fontSize      = 16f;   // 가독성 하한(16px)
+        _reviveLabel.fontStyle     = BoldUnlessThin;
+        _reviveLabel.alignment     = TextAlignmentOptions.Center;
+        _reviveLabel.color         = ReviveInkOn;
+        _reviveLabel.raycastTarget = false;
+
+        _reviveBadge.gameObject.SetActive(false);   // 해금·잔여를 아는 Presenter가 켠다
+    }
+
+    /// <summary>부활 표식을 갱신한다. <paramref name="owned"/>가 false면 표식 자체를 감춘다.</summary>
+    public void SetRevive(bool owned, bool available)
+    {
+        if (_reviveBadge == null) return;
+
+        _reviveBadge.gameObject.SetActive(owned);
+        if (!owned) return;
+
+        if (_reviveFrame != null) _reviveFrame.color = available ? ReviveOn  : ReviveOff;
+        if (_reviveLabel != null) _reviveLabel.color = available ? ReviveInkOn : ReviveInkOff;
+    }
+
     private RectTransform CreateContainer(string name, Vector2 anchor, Vector2 pos, Vector2 size, Vector2 pivot)
     {
         var go = new GameObject(name, typeof(RectTransform));
@@ -1213,7 +1553,7 @@ public sealed class CombatPanelView : MonoBehaviour
         rt.sizeDelta = new Vector2(70f, 16f);
         var tmp = go.AddComponent<TextMeshProUGUI>();
         AssignSafeFont(tmp);
-        tmp.text = text; tmp.fontSize = 12f; tmp.fontStyle = FontStyles.Bold;
+        tmp.text = text; tmp.fontSize = 12f; tmp.fontStyle = BoldUnlessThin;
         tmp.alignment = TextAlignmentOptions.Center; tmp.color = color;
         tmp.raycastTarget = false;
     }
@@ -1228,18 +1568,6 @@ public sealed class CombatPanelView : MonoBehaviour
     {
         rt.anchorMin = Vector2.zero; rt.anchorMax = Vector2.one;
         rt.offsetMin = Vector2.zero; rt.offsetMax = Vector2.zero;
-    }
-
-    /// <summary>지정 이름의 모든 자손 오브젝트를 비활성화(비활성 포함 순회). 무기 빈 슬롯 텍스트 정리 등.</summary>
-    private static void DisableChildrenNamed(Transform root, string name)
-    {
-        if (root == null) return;
-        for (int i = 0; i < root.childCount; i++)
-        {
-            var c = root.GetChild(i);
-            if (c.name == name && c.gameObject.activeSelf) c.gameObject.SetActive(false);
-            DisableChildrenNamed(c, name);
-        }
     }
 
     /// <summary>유물 아이덴티티 바(체력바 아래): 트랙 + fill(anchorMax.x로 폭) + 중앙 라벨. 유물 바인딩 전엔 숨김.</summary>
@@ -1274,7 +1602,8 @@ public sealed class CombatPanelView : MonoBehaviour
         lrt.offsetMin = Vector2.zero; lrt.offsetMax = Vector2.zero;
         _relicBarLabel = lblGO.AddComponent<TextMeshProUGUI>();
         AssignSafeFont(_relicBarLabel);
-        _relicBarLabel.fontSize = 10f;
+        // 10px은 글자 하한(16)의 절반이라 게이지 수치가 안 읽혔다(2026-09-10). 바 안쪽 18px 칸에 맞춰 16px.
+        _relicBarLabel.fontSize = 16f;
         _relicBarLabel.alignment = TextAlignmentOptions.Center;
         _relicBarLabel.color = Color.white;
         _relicBarLabel.raycastTarget = false;
@@ -1360,13 +1689,13 @@ public sealed class CombatPanelView : MonoBehaviour
         _sunClosedFill.raycastTarget  = false;
         closedRT.gameObject.SetActive(false);
 
-        // 라벨(태양 아래 — 컨테이너 최하단)
-        var lblRT = MakeSunChild("Label", new Vector2(0f, 0f), new Vector2(300f, 15f));
-        lblRT.pivot = new Vector2(0.5f, 0f);
+        // 라벨 — 게이지 <b>왼쪽 끝 바깥</b>. 예전엔 태양 아래 11px라 아래쪽 햇살에 묻히고 화면 아래로 잘렸다.
+        var lblRT = MakeSunChild("Label", new Vector2(-SunGaugeW * 0.5f - 8f, SunCenterY + SunGaugeOff), new Vector2(120f, 22f));
+        lblRT.pivot = new Vector2(1f, 0.5f);
         _sunLabel = lblRT.gameObject.AddComponent<TextMeshProUGUI>();
         AssignSafeFont(_sunLabel);
-        _sunLabel.fontSize      = 11f;
-        _sunLabel.alignment     = TextAlignmentOptions.Center;
+        _sunLabel.fontSize      = 16f;
+        _sunLabel.alignment     = TextAlignmentOptions.MidlineRight;
         _sunLabel.color         = Color.white;
         _sunLabel.raycastTarget = false;
         var lblOl = lblRT.gameObject.AddComponent<Outline>();
@@ -1410,9 +1739,13 @@ public sealed class CombatPanelView : MonoBehaviour
 
         // 게이지 조건이 바뀌면 Q 슬롯 사용가능 표시도 즉시 따라간다(쿨다운과 AND).
         RefreshQFrame();
+        // 「여명 12초 — …」 남은 초 · 멈춤도 매 프레임 묻는다(10-30 H-01 · H-02) — 라벨은 OnChanged(구간 전환)로만 갈려 초가 흐르지 않았다.
+        // Label은 표시값(초 · 멈춤 · 각인 · 가속)이 바뀔 때만 새 글을 만들고, 같은 글이면 TMP가 다시 그리지 않는다(광란 글과 같은 방식).
+        RefreshRelicLabel();
 
         if (_sunOpenImg   != null && _sunOpenImg.gameObject.activeSelf   == noon)  _sunOpenImg.gameObject.SetActive(!noon);
-        if (_sunGaugeRoot != null && _sunGaugeRoot.gameObject.activeSelf == noon)  _sunGaugeRoot.gameObject.SetActive(!noon);
+        // 명조형은 정오에도 게이지가 남는다 — 남은 정오 시간만큼 흰 금빛으로 타들어 간다(TickWuwa)
+        if (!WuwaHud && _sunGaugeRoot != null && _sunGaugeRoot.gameObject.activeSelf == noon)  _sunGaugeRoot.gameObject.SetActive(!noon);
         if (_sunClosedImg != null && _sunClosedImg.gameObject.activeSelf != noon)  _sunClosedImg.gameObject.SetActive(noon);
 
         if (noon)
@@ -1430,20 +1763,53 @@ public sealed class CombatPanelView : MonoBehaviour
         if (_relicFlash > 0f) _relicFlash = Mathf.Max(0f, _relicFlash - Time.unscaledDeltaTime * 2.5f);
         // 이 메서드의 다른 위젯 참조는 전부 널 체크를 하는데 여기만 빠져 있었다.
         // _sunRoot가 비면 Update가 매 프레임 던져 뒤쪽(알림 만료 등)이 통째로 죽는다.
-        if (_sunRoot != null)
+        if (_sunRoot != null && !WuwaHud)   // 명조형은 통째 튐 대신 문장만 자리 잡으며 커진다(TickWuwa)
             _sunRoot.localScale = Vector3.one * (1f + _relicFlash * 0.12f);
+
+        TickWeaponPop();
     }
 
     /// <summary>활성 무기 칸 강조(칸 배경·테두리 밝기). HudPresenter가 CurrentSlotIndex로 호출.</summary>
     public void SetActiveWeapon(int index)
     {
+        // 바뀐 순간에만 칸이 한 번 튄다 — 같은 값으로 다시 불려도(매 갱신) 흔들리지 않게 한다.
+        bool changed = _activeWeaponIndex != index;
         _activeWeaponIndex = index;
+        if (changed && !ThinHud && index >= 0 && index < _weaponSlotRoot.Length)
+        {
+            _weaponPopSlot = index;
+            _weaponPop     = WeaponPopDur;
+        }
         RefreshWeaponFrames();
     }
 
-    /// <summary>유물 아이덴티티 바에 활성 유물 리소스를 연결(null이면 숨김). 라벨은 OnChanged, Fill/색은 Update 폴링.</summary>
-    public void SetRelicResource(IRelicResource res)
+    /// <summary>교체 순간의 칸 튐(1.15배 → 1.28배 → 1.15배). 시간이 멈춘 화면에서도 돌도록 unscaled.</summary>
+    private void TickWeaponPop()
     {
+        if (_weaponPop <= 0f) return;
+        _weaponPop -= Time.unscaledDeltaTime;
+        var rt = _weaponPopSlot >= 0 && _weaponPopSlot < _weaponSlotRoot.Length ? _weaponSlotRoot[_weaponPopSlot] : null;
+        if (rt != null)
+        {
+            float k = Mathf.Clamp01(_weaponPop / WeaponPopDur);
+            rt.localScale = Vector3.one * (ActiveSlotScale + 0.13f * Mathf.Sin(k * Mathf.PI));
+        }
+        if (_weaponPop <= 0f)
+        {
+            _weaponPop     = 0f;
+            _weaponPopSlot = -1;
+            RefreshWeaponFrames();
+        }
+    }
+
+    /// <summary>
+    /// 유물 아이덴티티 바에 활성 유물 리소스를 연결(null이면 숨김). 라벨은 OnChanged, Fill/색은 Update 폴링.
+    /// <paramref name="owner"/> = Q 칸의 잠김 · 「×N」이 묻는 플레이어(유물 행동의 CanUseSkill · QUsesLeft).
+    /// </summary>
+    public void SetRelicResource(IRelicResource res, PlayerController owner = null)
+    {
+        _relicOwner = res != null ? owner : null;
+        if (res == null) { SetQUses(0); SetQLockHint(0); }
         if (_relicBar == null) return;
         if (_relicResource != null && _relicChanged != null)
             _relicResource.OnChanged -= _relicChanged;
@@ -1452,6 +1818,9 @@ public sealed class CombatPanelView : MonoBehaviour
 
         // 태양형(가웨인)이고 스프라이트가 있으면 태양 위젯, 아니면 수평 바 — 종류를 몰라도 형태만 분기.
         _useSunGauge = res != null && res.Style == RelicGaugeStyle.Sun && _sunRoot != null;
+
+        // [유물 성장 v2] 조각이 어디서 켜지는지 — 해시계 세 호 · 광기 눈금 넷(설계 v2 §6-1). 리소스가 없으면 숨긴다.
+        RelicMemoryHudPresenter.Bind(this, res == null ? null : (_useSunGauge ? _sunRoot : _relicBar), res);
 
         if (res == null)
         {
@@ -1480,38 +1849,22 @@ public sealed class CombatPanelView : MonoBehaviour
     // ─────────────────────────────────────────────────────────
     // 슬롯 레이블 초기화 (Q/E/1/2/3)
     // ─────────────────────────────────────────────────────────
-    // 첫 액티브 칸은 포션(C)이 쓴다. 2·3은 액티브 아이템용이나 아직 채우는 쪽이 없어 숨긴다.
-    private static readonly string[] ActiveLabelTexts = { PotionKeyLabel, "2", "3" };
     private static readonly string[] SkillLabelTexts  = { "Q", "E" };
-
-    /// <summary>액티브 아이템 시스템이 붙기 전까지 빈 슬롯(02·03)을 숨긴다. 구현되면 false로.</summary>
-    private const bool HideUnusedActiveSlots = true;
 
     private void EnsureSlotLabels()
     {
         EnsureSkillLabel(skillQ, SkillLabelTexts[0]);
         EnsureSkillLabel(skillE, SkillLabelTexts[1]);
 
-        // 포션 슬롯(첫 칸)만 라벨링 — 나머지는 아래에서 숨긴다.
+        // 포션 칸(첫 액티브 칸) — 키는 C.
         if (activeSlots != null && activeSlots.Length > 0)
-            EnsureActiveLabel(activeSlots[0], ActiveLabelTexts[0]);
-
-        if (HideUnusedActiveSlots)
-        {
-            var a02 = FindChildRecursive(transform, "HUD_Active_02");
-            var a03 = FindChildRecursive(transform, "HUD_Active_03");
-            if (a02 != null) a02.gameObject.SetActive(false);
-            if (a03 != null) a03.gameObject.SetActive(false);
-        }
-        else
-        {
-            for (int i = 1; i < activeSlots.Length && i < ActiveLabelTexts.Length; i++)
-                EnsureActiveLabel(activeSlots[i], ActiveLabelTexts[i]);
-        }
+            EnsureActiveLabel(activeSlots[0], PotionKeyLabel);
 
         // 무기 교체 키 — 스킬·포션과 같은 규격으로 붙여 키 표기가 한 줄로 읽히게 한다.
-        EnsureWeaponLabel("Slot_0", "1");
-        EnsureWeaponLabel("Slot_1", "2");
+        // 무기 칸은 Weapon_01/02다(예전 이름 Slot_0/1은 서약 칸이라 못 찾아 키 표시가 안 떴다).
+        EnsureWeaponLabel("Weapon_01", "1");
+        EnsureWeaponLabel("Weapon_02", "2");
+        EnsureWeaponInfoLabels();
     }
 
     private void EnsureSkillLabel(SkillSlotUI slot, string text)
@@ -1519,7 +1872,7 @@ public sealed class CombatPanelView : MonoBehaviour
         if (slot == null) return;
         if (slot.keyLabel != null)
         {
-            StyleKeyLabel(slot.keyLabel, text);   // 프리팹 라벨도 공통 규격으로 정규화
+            StyleKeyLabel(slot.keyLabel, text, FrameBelow(slot.keyLabel.transform.parent));   // 프리팹 라벨도 공통 규격으로 정규화
             return;
         }
 
@@ -1530,7 +1883,7 @@ public sealed class CombatPanelView : MonoBehaviour
         var slotGo = FindChildRecursive(transform, goName);
         if (slotGo == null) return;
 
-        slot.keyLabel = CreateCornerLabel(slotGo, text);
+        slot.keyLabel = CreateKeyLabel(slotGo, text, FrameBelow(slotGo));
     }
 
     private void EnsureActiveLabel(ActiveSlotUI slot, string text)
@@ -1538,25 +1891,19 @@ public sealed class CombatPanelView : MonoBehaviour
         if (slot == null) return;
         if (slot.indexLabel != null)
         {
-            StyleKeyLabel(slot.indexLabel, text);   // 프리팹 라벨도 공통 규격으로 정규화
+            StyleKeyLabel(slot.indexLabel, text, FrameBelow(slot.indexLabel.transform.parent));   // 프리팹 라벨도 공통 규격으로 정규화
             return;
         }
 
-        // 포션 슬롯(C)은 첫 칸을 쓰므로 숫자 대신 키 문자가 들어온다 → 슬롯 이름은 인덱스로 찾는다.
-        string goName = text switch
-        {
-            "2" => "HUD_Active_02",
-            "3" => "HUD_Active_03",
-            _   => "HUD_Active_01",
-        };
-
-        var slotGo = FindChildRecursive(transform, goName);
+        // 포션 칸은 첫 액티브 칸 하나뿐이다(2·3은 09-28 걷음).
+        var slotGo = FindChildRecursive(transform, "HUD_Active_01");
         if (slotGo == null) return;
 
-        slot.indexLabel = CreateCornerLabel(slotGo, text);
+        slot.indexLabel = CreateKeyLabel(slotGo, text, FrameBelow(slotGo));
     }
 
-    /// <summary>무기 슬롯(1·2) 키 라벨 — 스킬·액티브와 같은 규격으로 붙인다.</summary>
+    /// <summary>무기 슬롯(1·2) 키 라벨 — 스킬·액티브와 같은 규격으로 붙인다.
+    /// 무기 칸 테두리는 칸 아래 가운데가 칸 끝선 그대로라(장식은 양 귀퉁이) 띄울 두께가 없다.</summary>
     private void EnsureWeaponLabel(string goName, string text)
     {
         var slotGo = FindChildRecursive(transform, goName);
@@ -1565,40 +1912,140 @@ public sealed class CombatPanelView : MonoBehaviour
         var existing = slotGo.Find($"Label_{text}");
         if (existing != null && existing.TryGetComponent<TMP_Text>(out var tmp))
         {
-            StyleKeyLabel(tmp, text);
+            StyleKeyLabel(tmp, text, 0f);
             return;
         }
-        CreateCornerLabel(slotGo, text);
+        CreateKeyLabel(slotGo, text, 0f);
     }
     // ── 키 표기 라벨 규격 (모든 슬롯 공통) ─────────────────────────
     // 슬롯마다 제각각이면 눈이 키를 못 찾는다. 위치·크기·색을 한 곳에서 강제한다.
-    // 예전엔 슬롯 rect 우하단 '안쪽'에 12pt로 얹었는데, 사각 슬롯은 바로 그 자리가 프레임의
-    // 코너 장식이라 글자가 파묻혀 안 보였다(다이아몬드 슬롯만 rect 모서리가 비어 Q가 보였던 것).
-    // 슬롯 아래 바깥의 빈 공간으로 내리고, 크기를 키우고 외곽선을 넣어 배경과 무관하게 읽히게 한다.
-    private const  float KeyLabelSize     = 17f;
-    private const  float KeyLabelBoxW     = 24f;
-    private const  float KeyLabelBoxH     = 20f;
-    private static readonly Vector2 KeyLabelAnchor = new(1f, 0f);       // 슬롯 우하단 모서리에 고정
-    private static readonly Vector2 KeyLabelPivot  = new(1f, 1f);       // 라벨은 그 아래로 늘어뜨린다
-    private static readonly Vector2 KeyLabelOffset = new(-2f, -1f);
+    // 예전엔 슬롯 rect 우하단 모서리에 붙였는데, 테두리가 rect보다 1.18배 크게 그려져
+    // 그 자리가 곧 테두리 코너 장식이었다 — 글자가 장식에 겹쳐 안 읽혔다.
+    // 모든 테두리 아트에서 비어 있는 곳은 <b>아래 변 가운데</b>다. 보이는 테두리 아래끝 바로 밑 가운데에 둔다.
+    private const  float KeyLabelSize     = 18f;
+    private const  float KeyLabelBoxW     = 32f;
+    private const  float KeyLabelBoxH     = 22f;
+    private const  float KeyLabelGap      = 2f;                          // 보이는 테두리 아래끝 ↔ 글자
+    private static readonly Vector2 KeyLabelAnchor = new(0.5f, 0f);      // 슬롯 아래 가운데
+    private static readonly Vector2 KeyLabelPivot  = new(0.5f, 1f);      // 라벨은 그 아래로 늘어뜨린다
     private static readonly Color   KeyLabelColor  = new(1f, 0.88f, 0.55f, 1f);
     private static readonly Color   KeyLabelOutline = new(0f, 0f, 0f, 0.85f);
 
-    private TMP_Text CreateCornerLabel(Transform slotRoot, string text)
+    // ── 무기 칸이 「지금 든 장비」를 말하게 한다 (HUD 의뢰서 3-4: 활성 = 금테 + 1.15배) ──
+    // 예전에는 타입 아이콘 하나뿐이라 「무명의 형상」과 「카타나」가 같은 그림이었고, 활성 칸은 알파 0.5로만
+    // 갈라져 어느 쪽을 들고 있는지 흐렸다. 이름·강화 단계를 칸에 붙이고 활성 강조를 의뢰서대로 되돌린다.
+    private const  float WeaponNameSize  = 16f;
+    private const  float WeaponNameMinSize = 12f;
+    private const  float WeaponLevelSize = 17f;
+    private const  float WeaponLabelGap  = 26f;   // 칸 위 칼·화살 장식을 넘기는 높이 — 16은 활성 칸(1.15배)의 칼 손잡이가 첫 글자에 닿았다(09-28)
+    private const  float ActiveSlotScale = 1.15f;
+    private const  float WeaponPopDur    = 0.26f;   // 교체 순간 칸이 한 번 튄다
+    private static readonly Color WeaponNameActive  = new(1f, 0.93f, 0.72f, 1f);
+    private static readonly Color WeaponNameIdle    = new(0.70f, 0.68f, 0.64f, 1f);
+    private static readonly Color WeaponFrameActive = new(1f, 0.82f, 0.42f, 1f);     // 금테
+    private static readonly Color WeaponFrameIdle   = new(0.60f, 0.60f, 0.64f, 0.55f);
+    private static readonly Color WeaponBgIdle      = new(0.72f, 0.72f, 0.76f, 0.5f);
+    private static readonly Color WeaponIconIdle    = new(0.78f, 0.78f, 0.80f, 0.85f);
+    private static readonly Color WeaponLevelInk    = new(1f, 0.84f, 0.45f, 1f);
+
+    private readonly TMP_Text[]      _weaponName     = new TMP_Text[2];
+    private readonly TMP_Text[]      _weaponLevel    = new TMP_Text[2];
+    private readonly RectTransform[] _weaponSlotRoot = new RectTransform[2];
+    private int   _weaponPopSlot = -1;
+    private float _weaponPop;
+
+    /// <summary>
+    /// 무기 칸에 <b>지금 든 장비</b>를 적는다 — 칸 위에 이름, 칸 오른쪽 위에 강화 단계(+N).
+    /// 칸 루트는 프리팹(Weapon_01/02)이 갖고, 여기서는 라벨만 달아 규격을 맞춘다(키 라벨과 같은 규약).
+    /// </summary>
+    private void EnsureWeaponInfoLabels()
+    {
+        for (int i = 0; i < _weaponName.Length; i++)
+        {
+            if (FindChildRecursive(transform, i == 0 ? "Weapon_01" : "Weapon_02") is not RectTransform root) continue;
+            _weaponSlotRoot[i] = root;
+
+            if (_weaponName[i] == null)
+            {
+                // 이름은 칸 <b>위 바깥</b> 가운데 — 키(1·2)는 칸 아래라 위·아래로 자리가 갈린다.
+                _weaponName[i] = CreateSlotText(root, $"WeaponName{i}", WeaponNameSize, TextAlignmentOptions.Bottom,
+                                                new Vector2(0.5f, 1f), new Vector2(0.5f, 0f),
+                                                new Vector2(0f, FrameBelow(root) + WeaponLabelGap),
+                                                new Vector2(root.sizeDelta.x + 30f, 22f));
+                _weaponName[i].color = WeaponNameIdle;
+                // 이름 상자는 넘쳐도 그대로 그려져(Overflow) 긴 이름이 옆 칸 이름 · 칸까지 밀고 들어갔다
+                // (10-02 사용자 「장비 근접과 원거리의 겹침」) — 상자 안에서 줄이고, 그래도 길면 말줄임.
+                _weaponName[i].enableAutoSizing = true;
+                _weaponName[i].fontSizeMax      = WeaponNameSize;
+                _weaponName[i].fontSizeMin      = WeaponNameMinSize;
+                _weaponName[i].overflowMode     = TextOverflowModes.Ellipsis;
+            }
+            if (_weaponLevel[i] == null)
+            {
+                _weaponLevel[i] = CreateSlotText(root, $"WeaponLevel{i}", WeaponLevelSize, TextAlignmentOptions.Right,
+                                                 new Vector2(1f, 1f), new Vector2(1f, 1f),
+                                                 new Vector2(-14f, -12f), new Vector2(64f, 22f));
+                _weaponLevel[i].color = WeaponLevelInk;
+                _weaponLevel[i].gameObject.SetActive(false);
+            }
+        }
+    }
+
+    /// <summary>슬롯에 붙는 작은 글자 한 장(이름·단계). 밝은 바닥 위에서도 읽히도록 키 라벨과 같은 외곽선을 준다.</summary>
+    private TMP_Text CreateSlotText(Transform parent, string name, float size, TextAlignmentOptions align,
+                                    Vector2 anchor, Vector2 pivot, Vector2 pos, Vector2 box)
+    {
+        var go = new GameObject(name, typeof(RectTransform));
+        go.transform.SetParent(parent, false);
+        var rt = (RectTransform)go.transform;
+        rt.anchorMin = rt.anchorMax = anchor;
+        rt.pivot            = pivot;
+        rt.anchoredPosition = pos;
+        rt.sizeDelta        = box;
+        rt.localScale       = Vector3.one;
+
+        var tmp = go.AddComponent<TextMeshProUGUI>();
+        AssignSafeFont(tmp);
+        if (ThinHud) AssignSafeFont(tmp); else if (slotLabelFont != null) tmp.font = slotLabelFont;
+        tmp.fontSize          = size;
+        tmp.fontStyle         = BoldUnlessThin;
+        tmp.alignment         = align;
+        tmp.enableWordWrapping = false;
+        tmp.overflowMode      = TextOverflowModes.Overflow;
+        tmp.raycastTarget     = false;
+
+        if (!tmp.TryGetComponent<UnityEngine.UI.Outline>(out var ol))
+            ol = go.AddComponent<UnityEngine.UI.Outline>();
+        ol.effectColor    = KeyLabelOutline;
+        ol.effectDistance = new Vector2(1.5f, -1.5f);
+        return tmp;
+    }
+
+    private TMP_Text CreateKeyLabel(Transform slotRoot, string text, float frameBelow)
     {
         var go = new GameObject($"Label_{text}", typeof(RectTransform));
         go.transform.SetParent(slotRoot, false);
         var tmp = go.AddComponent<TextMeshProUGUI>();
         AssignSafeFont(tmp);
-        StyleKeyLabel(tmp, text);
+        StyleKeyLabel(tmp, text, frameBelow);
         return tmp;
+    }
+
+    /// <summary>
+    /// 스킨 테두리가 슬롯 rect 밖으로 삐져나온 두께(한쪽). 테두리는 rect×<see cref="FrameOverhang"/>로
+    /// 가운데 정렬돼 그려지므로 위·아래·좌·우 모두 같다. 스킨이 없으면 0.
+    /// </summary>
+    private float FrameBelow(Transform slot)
+    {
+        if (!(HasSkillSkin || HasRelicSlotSkin) || slot is not RectTransform rt) return 0f;
+        return rt.sizeDelta.y * (FrameOverhang - 1f) * 0.5f;
     }
 
     /// <summary>
     /// 키 라벨을 공통 규격으로 강제한다. 프리팹에 이미 배선된 라벨도 이 규격으로 맞춰
     /// 슬롯 간 위치·크기가 어긋나지 않게 한다(과거: 프리팹 라벨은 텍스트만 바꿔 제각각이었음).
     /// </summary>
-    private void StyleKeyLabel(TMP_Text tmp, string text)
+    private void StyleKeyLabel(TMP_Text tmp, string text, float frameBelow)
     {
         if (tmp == null) return;
 
@@ -1606,15 +2053,15 @@ public sealed class CombatPanelView : MonoBehaviour
         rect.anchorMin        = KeyLabelAnchor;
         rect.anchorMax        = KeyLabelAnchor;
         rect.pivot            = KeyLabelPivot;
-        rect.anchoredPosition = KeyLabelOffset;
+        rect.anchoredPosition = new Vector2(0f, -(frameBelow + KeyLabelGap));
         rect.sizeDelta        = new Vector2(KeyLabelBoxW, KeyLabelBoxH);
         rect.localScale       = Vector3.one;
 
         tmp.text          = text;
         tmp.fontSize      = KeyLabelSize;
-        tmp.fontStyle     = FontStyles.Bold;
+        tmp.fontStyle     = BoldUnlessThin;
         tmp.color         = KeyLabelColor;
-        tmp.alignment     = TextAlignmentOptions.TopRight;
+        tmp.alignment     = TextAlignmentOptions.Top;
         tmp.enableWordWrapping = false;
         tmp.overflowMode  = TextOverflowModes.Overflow;
         tmp.raycastTarget = false;
@@ -1625,12 +2072,19 @@ public sealed class CombatPanelView : MonoBehaviour
         ol.effectColor    = KeyLabelOutline;
         ol.effectDistance = new Vector2(1.5f, -1.5f);
 
-        if (slotLabelFont != null) tmp.font = slotLabelFont;
+        if (ThinHud) AssignSafeFont(tmp); else if (slotLabelFont != null) tmp.font = slotLabelFont;
+        if (WuwaHud) StyleRoundKey(tmp, 4f);   // 명조형 — 늦게 생기는 키 글자(물약 C)도 원 아래 Medium 13
     }
 
     private static TMP_FontAsset _safeFontCache;
     private static TMP_FontAsset GetSafeFont()
     {
+        if (ThinHud)
+        {
+            // 톤 v2 — 나중에 생기는 HUD 글자(알림 · 버프 칸)도 Noto Medium. 아직 안 올라왔으면 아래 예전 경로.
+            var thin = UITheme.Font(UIWeight.Medium);
+            if (thin != null && thin.material != null && thin != TMP_Settings.defaultFontAsset) return thin;
+        }
         if (_safeFontCache != null && _safeFontCache.material != null)
             return _safeFontCache;
         var def = TMP_Settings.defaultFontAsset;
@@ -1641,6 +2095,12 @@ public sealed class CombatPanelView : MonoBehaviour
     }
     private static void AssignSafeFont(TMP_Text tmp)
     {
+        if (ThinHud)
+        {
+            // 톤 v2 — AddComponent가 기본 글꼴(DNF Bold)을 이미 넣어 두므로 「비었을 때만」이 아니라 늘 Noto Medium(10-08 리뷰 I3).
+            var thin = UITheme.Font(UIWeight.Medium);
+            if (thin != null && thin.material != null && thin != TMP_Settings.defaultFontAsset) { tmp.font = thin; return; }
+        }
         if (tmp.font != null && tmp.font.material != null) return;
         var safe = GetSafeFont();
         if (safe != null) tmp.font = safe;
@@ -1661,6 +2121,8 @@ public sealed class CombatPanelView : MonoBehaviour
     {
         if (_hpInitialized)
             UpdateHpAnimation();
+        if (ThinHud) TickThinFonts();
+        TickSkillBuffs(Time.deltaTime);   // 석궁 강화 남은 시간 막대(A9)
 
         // 가웨인 태양형: 라디얼 태양 위젯을 대신 구동(수평 바는 숨김).
         if (_useSunGauge && _relicResource != null)
@@ -1674,16 +2136,26 @@ public sealed class CombatPanelView : MonoBehaviour
             var c = _relicResource.BarColor;
 
             bool ready = _relicResource.IsSkillReady;
+            // 랜슬롯 광란 = 남은 시간만큼(칼끝 → 칼자루로 줄어듦) — 예전엔 1로 고정이라 남은 시간이 「광란 N.N초」 글로만 보였다(10-18 리서치 · 명조 · 로스트아크 「모드 중 게이지 = 연료」)
+            if (_relicResource is MadnessStack madness && madness.IsFrenzy)
+            {
+                fill = madness.FrenzyRemaining01;
+                // 「광란 N.N초」도 매 프레임 — 라벨은 OnChanged로만 갈렸는데 광란 중엔 시간이 흘러도 신호가 없어 진입 값(「광란 6.0초」)에 멈춰 있었다(10-18 실측).
+                // Label은 0.1초 단위가 바뀔 때만 새 글을 만들고, 같은 글이면 TMP가 다시 그리지 않는다.
+                RefreshRelicLabel();
+            }
 
             // 게이지 조건이 바뀌면 Q 슬롯 사용가능 표시도 즉시 따라간다(쿨다운과 AND).
             RefreshQFrame();
 
             if (_relicGaugeFill != null)
             {
-                // 스킨: 폭 대신 fillAmount(검 실루엣 유지) + 상태별 fill 아트 스왑(평시 보라 / 절정 빨강)
+                // 스킨: 폭 대신 fillAmount(검 실루엣 유지) + 상태별 fill 아트 스왑 — 평시 빨강(광기) / 광란 보라.
+                // 예전엔 거꾸로(평시 보라 / 절정 빨강)라 빛(BarColor = 평시 붉은 · 광란 보라)과 색 뜻이 엇갈렸다(10-18) · 광란 오라도 붉은 분노 위 검보라
                 _relicGaugeFill.fillAmount = fill;
-                var art = (ready && relicGaugeReadySprite != null) ? relicGaugeReadySprite : relicGaugeFillSprite;
+                var art = (!ready && relicGaugeReadySprite != null) ? relicGaugeReadySprite : relicGaugeFillSprite;
                 if (art != null && _relicGaugeFill.sprite != art) _relicGaugeFill.sprite = art;
+                if (_relicResource is MadnessStack lancelot) TickLancelotMotion(lancelot, fill);   // 적중 계단 · 광란 점화(10-18 · CombatPanelView.RelicMotion)
             }
             else
             {
@@ -1698,16 +2170,17 @@ public sealed class CombatPanelView : MonoBehaviour
 
             if (_relicBarGlow != null)
             {
-                float pulse     = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * (ready ? 10f : 6f));
-                float intensity = ready ? 1f : fill * fill;               // 절정=상시 강, 아니면 게이지 비례
-                float glow      = pulse * intensity * 0.9f + _relicFlash; // 진입 플래시 가산
-                _relicBarGlow.effectColor = new Color(c.r, c.g, c.b, Mathf.Clamp01(glow));
+                // 맥동 없이 고정(10-18) — 충전 중에도 약 1Hz로 계속 숨쉬어 「상시 깜빡임 금지」와 부딪혔다.
+                // 90%부터 옅게 켜고(곧 광란) · 광란은 진하게 · 진입 때만 한 번 더 밝게(플래시)
+                float intensity = ready ? 0.8f : fill >= RelicGlowFromFill ? 0.4f : 0f;
+                _relicBarGlow.effectColor = new Color(c.r, c.g, c.b, Mathf.Clamp01(intensity + _relicFlash));
             }
             // 정오 진입 시 바를 잠깐 확대(펀치) — 절정 강조
             // 분기 조건이 _relicBarFill만 보고 _relicBar는 안 봐서 여기만 무방비였다(_sunRoot와 같은 결함).
-            if (_relicBar != null)
+            if (_relicBar != null && !WuwaHud)
                 _relicBar.localScale = Vector3.one * (1f + _relicFlash * 0.10f);
         }
+        if (WuwaHud) TickWuwa();   // 명조형 — 가운데 게이지 · Q 고리 · 정오/절정 변신
 
         UpdateBuffNotice();
 
@@ -1840,7 +2313,12 @@ public sealed class CombatPanelView : MonoBehaviour
         go.transform.SetParent(_buffGrid.transform, false);
         var cell = go.AddComponent<BuffCell>();
         _buffIconResolver ??= BuffIconFor;
-        cell.Initialize(GetSafeFont(), OnBuffCellHover, buffInnerSprite, buffFrameSprite, _buffIconResolver);
+        // 톤 v2(10-11) — 납품 테(323px 흰 6px 선)를 36칸에 줄이면 0.67px로 깜빡이고, 검정 80% 안쪽이 아이콘 둘레에 5px 검은 띠로 읽혔다
+        // (선 굵기 흰 1 + 검정 5). 1px 사각 테(잉크 18%, BuffCell이 칠함) + 원형 칸과 같은 글래스 바탕으로 바꾼다.
+        if (ThinHud)
+            cell.Initialize(GetSafeFont(), OnBuffCellHover, null, UIThinShapes.Outline(ThinShape.Square, BuffCellSize, BuffCellSize), _buffIconResolver);
+        else
+            cell.Initialize(GetSafeFont(), OnBuffCellHover, buffInnerSprite, buffFrameSprite, _buffIconResolver);
         return cell;
     }
 
@@ -1940,10 +2418,10 @@ public sealed class CombatPanelView : MonoBehaviour
             _                 => "",
         };
 
-        string text = $"<b>{item.Label}</b>";
-        if (item.Stacks > 1) text += $"\n중첩 ×{item.Stacks}";
-        if (!string.IsNullOrEmpty(item.RemainText)) text += $"\n잔여 {item.RemainText}";
-        else if (item.Remaining01 >= 0f) text += $"\n충전 {Mathf.RoundToInt(Mathf.Clamp01(item.Remaining01) * 100f)}%";
+        string text = $"<b>{UIKeywordInk.Values(item.Label)}</b>";   // 효과 글 수치만 Noto 500(10-15)
+        if (item.Stacks > 1) text += Loc.F("\n중첩 ×{0}", item.Stacks);
+        if (!string.IsNullOrEmpty(item.RemainText)) text += Loc.F("\n잔여 {0}", item.RemainText);
+        else if (item.Remaining01 >= 0f) text += Loc.F("\n충전 {0}%", Mathf.RoundToInt(Mathf.Clamp01(item.Remaining01) * 100f));
         if (!string.IsNullOrEmpty(src)) text += $"\n<size=85%><color=#AAAAAA>{src}</color></size>";
 
         _buffTooltipText.text = text;
@@ -1957,13 +2435,20 @@ public sealed class CombatPanelView : MonoBehaviour
     private const float ItemNoticeFadeTime = 0.5f;
     private const int MaxItemNotices = 5;
 
+    // 10-02 「패시브 텍스트의 가시성」 — 13px 금빛 + 1px 테두리는 밝은 바닥(숲 · 대제단)에서 묻혔다.
+    // 줄마다 어두운 받침을 깔고 글자는 16px(UI 최소 기준) · 부드러운 그림자(TMPOutlineHelper 정본).
+    private const float ItemNoticeFontSize = 16f;
+    private static readonly Color   ItemNoticePlate   = new(0.03f, 0.03f, 0.06f, 0.68f);
+    private const float BuffTooltipFontSize = 15f;   // 유물 패시브 설명 툴팁(예전 13)
+    private const float BuffTooltipWidth    = 260f;  // 패시브 설명이 길다(예전 220)
+
     private Transform _itemNoticeRoot;
     private readonly List<ItemNoticeEntry> _itemNotices = new();
 
     private struct ItemNoticeEntry
     {
-        public GameObject go;
-        public TMP_Text text;
+        public GameObject  go;
+        public CanvasGroup group;   // 받침 · 글자를 함께 흐린다
         public float hideAt;   // Time.unscaledTime 기준 만료 시각(버프 알림과 동일 규칙)
     }
 
@@ -1981,27 +2466,35 @@ public sealed class CombatPanelView : MonoBehaviour
             _itemNotices.RemoveAt(0);
         }
 
+        // 줄 = 어두운 받침(글자 폭에 맞춤) + 글자. 최신 줄이 맨 아래(버프 줄 곁)에 붙고 위로 밀려 올라간다.
         var go = new GameObject($"ItemNotice_{_itemNotices.Count}", typeof(RectTransform));
         go.transform.SetParent(_itemNoticeRoot, false);
+        var plate = go.AddComponent<Image>();
+        plate.color = ItemNoticePlate;
+        plate.raycastTarget = false;
+        var row = go.AddComponent<HorizontalLayoutGroup>();
+        row.padding = new RectOffset(10, 12, 3, 4);
+        row.childControlWidth = row.childControlHeight = true;
+        row.childForceExpandWidth = row.childForceExpandHeight = false;
+        var group = go.AddComponent<CanvasGroup>();
+        group.blocksRaycasts = group.interactable = false;
 
-        var rect = go.GetComponent<RectTransform>();
-        rect.sizeDelta = new Vector2(280f, 22f);
-
-        var text = go.AddComponent<TextMeshProUGUI>();
+        var txtGo = new GameObject("Text", typeof(RectTransform));
+        txtGo.transform.SetParent(go.transform, false);
+        var text = txtGo.AddComponent<TextMeshProUGUI>();
         AssignSafeFont(text);
         text.text = message;
-        text.fontSize = 13f;
+        text.fontSize = ItemNoticeFontSize;
         text.color = new Color(1f, 0.85f, 0.4f);
         text.alignment = TextAlignmentOptions.MidlineLeft;
-
-        var outline = go.AddComponent<Outline>();
-        outline.effectColor = new Color(0f, 0f, 0f, 0.8f);
-        outline.effectDistance = new Vector2(1f, -1f);
+        text.textWrappingMode = TextWrappingModes.NoWrap;
+        text.raycastTarget = false;
+        TMPOutlineHelper.ApplySoftShadow(text);
 
         _itemNotices.Add(new ItemNoticeEntry
         {
             go = go,
-            text = text,
+            group = group,
             hideAt = Time.unscaledTime + ItemNoticeDuration + ItemNoticeFadeTime,
         });
     }
@@ -2022,11 +2515,9 @@ public sealed class CombatPanelView : MonoBehaviour
                 if (entry.go != null) Destroy(entry.go);
                 _itemNotices.RemoveAt(i);
             }
-            else if (remain < ItemNoticeFadeTime && entry.text != null)
+            else if (remain < ItemNoticeFadeTime && entry.group != null)
             {
-                var c = entry.text.color;
-                c.a = remain / ItemNoticeFadeTime;
-                entry.text.color = c;
+                entry.group.alpha = remain / ItemNoticeFadeTime;
             }
         }
     }
@@ -2046,20 +2537,22 @@ public sealed class CombatPanelView : MonoBehaviour
         var go = new GameObject("ItemNoticeRoot", typeof(RectTransform));
         go.transform.SetParent(transform, false);
 
+        // 왼쪽 기둥(무기 → 버프 · 패시브 줄 → 서약) <b>오른쪽</b>, 바닥 = 버프 줄 바닥. 실제 자리는 HudView가 매 프레임 맞춘다
+        // (예전 화면 30% 고정 = 알림이 패시브 칸 · 무기 이름 위에 겹쳤다, 10-02). 아래 값은 HudView가 없을 때의 기본 자리.
         var rect = go.GetComponent<RectTransform>();
-        rect.anchorMin = new Vector2(0f, 0.3f);
-        rect.anchorMax = new Vector2(0f, 0.3f);
-        rect.pivot = new Vector2(0f, 1f);
-        rect.anchoredPosition = new Vector2(10f, 0f);
-        rect.sizeDelta = new Vector2(290f, 200f);
+        rect.anchorMin = new Vector2(0f, 0f);
+        rect.anchorMax = new Vector2(0f, 0f);
+        rect.pivot = new Vector2(0f, 0f);
+        rect.anchoredPosition = new Vector2(430f, 337f);
+        rect.sizeDelta = new Vector2(420f, 0f);
 
         var layout = go.AddComponent<VerticalLayoutGroup>();
-        layout.spacing = 2f;
+        layout.spacing = 4f;
         layout.childAlignment = TextAnchor.LowerLeft;
-        layout.childForceExpandWidth = true;
+        layout.childForceExpandWidth = false;   // 받침은 글자 폭만큼
         layout.childForceExpandHeight = false;
         layout.childControlWidth = true;
-        layout.childControlHeight = false;
+        layout.childControlHeight = true;
 
         var fitter = go.AddComponent<ContentSizeFitter>();
         fitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
@@ -2068,7 +2561,7 @@ public sealed class CombatPanelView : MonoBehaviour
     }
 
     // ─────────────────────────────────────────────────────────
-    // R 스킬 슬롯 자동 생성 (Q=138, E=212, R=286 px 배치)
+    // R 스킬 슬롯 자동 생성 — 무기 포드 오른쪽 끝(스킨 시 E와 같은 크기)
     // ─────────────────────────────────────────────────────────
 
     private void EnsureRSlot()
@@ -2082,8 +2575,12 @@ public sealed class CombatPanelView : MonoBehaviour
         rt.anchorMin        = new Vector2(0f, 0.5f);
         rt.anchorMax        = new Vector2(0f, 0.5f);
         rt.pivot            = new Vector2(0.5f, 0.5f);
-        rt.sizeDelta        = new Vector2(100f, 100f);  // 궁극=가장 큼(시각 위계)
-        rt.anchoredPosition = new Vector2(214f, 0f);
+        // 스킨 시 E와 같은 크기 — 위계는 Q > E=R > 액티브(EnsureLayout 상수). 래거시는 예전 값.
+        float rSize = HasSkillSkin ? SkillERSize : 100f;
+        rt.sizeDelta        = new Vector2(rSize, rSize);
+        rt.anchoredPosition = HasSkillSkin
+            ? new Vector2(_weaponPod.sizeDelta.x - SkillERSize * FrameOverhang * 0.5f, 0f)
+            : new Vector2(214f, 0f);
 
         var slotBG = rGO.AddComponent<Image>();
         slotBG.color = new Color(0.08f, 0.08f, 0.14f, 0.85f);
@@ -2092,10 +2589,11 @@ public sealed class CombatPanelView : MonoBehaviour
         var iconGO = new GameObject("SkillIcon", typeof(RectTransform));
         iconGO.transform.SetParent(rGO.transform, false);
         var iconRT = iconGO.GetComponent<RectTransform>();
-        iconRT.anchorMin = Vector2.zero;
-        iconRT.anchorMax = Vector2.one;
-        iconRT.offsetMin = new Vector2(5f, 5f);
-        iconRT.offsetMax = new Vector2(-5f, -5f);
+        // Q·E 아이콘과 같은 비율(칸의 70%) — 예전엔 R만 90%라 같은 칸인데 R 그림이 더 커 보였다.
+        iconRT.anchorMin = new Vector2(0.15f, 0.15f);
+        iconRT.anchorMax = new Vector2(0.85f, 0.85f);
+        iconRT.offsetMin = Vector2.zero;
+        iconRT.offsetMax = Vector2.zero;
         _rIconImg = iconGO.AddComponent<Image>();
         _rIconImg.preserveAspect = true;
         _rIconImg.gameObject.SetActive(false);
@@ -2134,12 +2632,12 @@ public sealed class CombatPanelView : MonoBehaviour
         _rCooldownTxt = cdTxtGO.AddComponent<TextMeshProUGUI>();
         AssignSafeFont(_rCooldownTxt);
         _rCooldownTxt.fontSize  = 18f;
-        _rCooldownTxt.fontStyle = FontStyles.Bold;
+        _rCooldownTxt.fontStyle = BoldUnlessThin;
         _rCooldownTxt.alignment = TextAlignmentOptions.Center;
         _rCooldownTxt.color     = Color.white;
 
         // 키 레이블 "R"
-        CreateCornerLabel(rGO.transform, "R");
+        CreateKeyLabel(rGO.transform, "R", FrameBelow(rGO.transform));
     }
 
     // ─────────────────────────────────────────────────────────
@@ -2162,6 +2660,15 @@ public sealed class CombatPanelView : MonoBehaviour
         }
     }
 
+    // 스킨 스탯 행: [아이콘][숫자] 두 덩어리를 체력바 가운데 기준 거의 대칭으로 둔다(정본: 공격 -170 · 방어 +130 부근).
+    // 예전엔 앵커 비율(0.228~0.420 / 0.802~1.0)+좌측 정렬이라 공격 -168 · 방어 +204로 한쪽이 멀었고,
+    // 아이콘 32px는 체력바(71) 옆에서 너무 작아 "공격/방어"가 안 읽혔다.
+    private const float StatRowHeight = 44f;
+    private const float StatIconSize  = 44f;
+    private const float StatIconGap   = 8f;
+    private const float StatAtkValueX = -138f;   // 숫자 왼쪽 끝(체력바 가운데 기준) — 아이콘은 그 왼쪽
+    private const float StatDefValueX = 162f;
+
     private void EnsureStatPanel()
     {
         if (_statRoot != null) return;
@@ -2178,7 +2685,7 @@ public sealed class CombatPanelView : MonoBehaviour
         rt.anchorMin = new Vector2(0f, 1f);
         rt.anchorMax = new Vector2(1f, 1f);
         rt.pivot     = new Vector2(0.5f, 0f);
-        rt.sizeDelta = new Vector2(0f, _statSkinned ? 36f : 24f);
+        rt.sizeDelta = new Vector2(0f, _statSkinned ? StatRowHeight : 24f);
         rt.anchoredPosition = new Vector2(0f, _statSkinned ? 2f : 4f);
 
         // 반투명 배경 — 스킨 시엔 만들지 않는다(목업엔 검은 띠가 없다. 아이콘+숫자만).
@@ -2189,17 +2696,28 @@ public sealed class CombatPanelView : MonoBehaviour
             bg.raycastTarget = false;
         }
 
-        // 스킨 시엔 아이콘+숫자 블록을 바 중앙 기준 좌우 대칭(±0.29)으로 모은다(래거시=좌우 절반 분할).
-        Vector2 atkMin = _statSkinned ? new Vector2(0.228f, 0f) : new Vector2(0f,   0f);
-        Vector2 atkMax = _statSkinned ? new Vector2(0.420f, 1f) : new Vector2(0.5f, 1f);
-        Vector2 defMin = _statSkinned ? new Vector2(0.802f, 0f) : new Vector2(0.5f, 0f);
-        Vector2 defMax = _statSkinned ? new Vector2(1.000f, 1f) : new Vector2(1f,   1f);
-
-        _atkText = MakeStatText(statGO.transform, "AtkText", atkMin, atkMax,
+        // 래거시 = 좌우 절반 분할. 스킨은 아래 PinStatText가 가운데 기준 고정 위치로 다시 잡는다.
+        _atkText = MakeStatText(statGO.transform, "AtkText", new Vector2(0f,   0f), new Vector2(0.5f, 1f),
             new Color(1.0f, 0.55f, 0.25f, 1f));
 
-        _defText = MakeStatText(statGO.transform, "DefText", defMin, defMax,
+        _defText = MakeStatText(statGO.transform, "DefText", new Vector2(0.5f, 0f), new Vector2(1f,   1f),
             new Color(0.35f, 0.70f, 1.00f, 1f));
+
+        if (_statSkinned)
+        {
+            PinStatText(_atkText, StatAtkValueX);
+            PinStatText(_defText, StatDefValueX);
+        }
+    }
+
+    /// <summary>스킨 스탯 숫자를 스탯 행 가운데 기준 <paramref name="valueLeftX"/>에 왼쪽 끝을 맞춰 고정한다.</summary>
+    private static void PinStatText(TMP_Text label, float valueLeftX)
+    {
+        var rt = label.rectTransform;
+        rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 0.5f);
+        rt.pivot            = new Vector2(0f, 0.5f);
+        rt.anchoredPosition = new Vector2(valueLeftX, 0f);
+        rt.sizeDelta        = new Vector2(90f, StatRowHeight);
     }
 
     private TMP_Text MakeStatText(Transform parent, string name,
@@ -2218,7 +2736,7 @@ public sealed class CombatPanelView : MonoBehaviour
         AssignSafeFont(tmp);
         tmp.text      = "—";
         tmp.fontSize  = _statSkinned ? 22f : 15f;
-        tmp.fontStyle = FontStyles.Bold;
+        tmp.fontStyle = BoldUnlessThin;
         tmp.color     = color;
         // 스킨: 아이콘이 라벨 왼쪽에 붙으므로 [아이콘][숫자]로 읽히려면 좌측 정렬이어야 한다.
         tmp.alignment = _statSkinned ? TextAlignmentOptions.MidlineLeft : TextAlignmentOptions.Midline;
@@ -2271,7 +2789,7 @@ public sealed class CombatPanelView : MonoBehaviour
 
         _buffGrid = rootGo.GetComponent<GridLayoutGroup>();
         if (_buffGrid == null) _buffGrid = rootGo.AddComponent<GridLayoutGroup>();
-        _buffGrid.cellSize        = new Vector2(36f, 36f);   // 목업 아이콘 36px (step 41)
+        _buffGrid.cellSize        = new Vector2(BuffCellSize, BuffCellSize);   // 목업 아이콘 36px (step 41)
         _buffGrid.spacing         = new Vector2(5f, 5f);
         _buffGrid.startCorner     = GridLayoutGroup.Corner.LowerLeft;   // 하단 행부터 채우고 위로 쌓기
         _buffGrid.startAxis       = GridLayoutGroup.Axis.Horizontal;
@@ -2295,7 +2813,7 @@ public sealed class CombatPanelView : MonoBehaviour
 
         var rt = go.GetComponent<RectTransform>();
         rt.pivot     = new Vector2(0f, 1f);
-        rt.sizeDelta = new Vector2(220f, 64f);
+        rt.sizeDelta = new Vector2(BuffTooltipWidth, 64f);
 
         var bg = go.AddComponent<Image>();
         bg.color = new Color(0.05f, 0.05f, 0.08f, 0.92f);
@@ -2311,7 +2829,7 @@ public sealed class CombatPanelView : MonoBehaviour
 
         _buffTooltipText = txtGo.AddComponent<TextMeshProUGUI>();
         AssignSafeFont(_buffTooltipText);
-        _buffTooltipText.fontSize = 13f;
+        _buffTooltipText.fontSize = BuffTooltipFontSize;
         _buffTooltipText.color = Color.white;
         _buffTooltipText.alignment = TextAlignmentOptions.TopLeft;
         _buffTooltipText.textWrappingMode = TextWrappingModes.Normal;
@@ -2347,7 +2865,7 @@ public sealed class CombatPanelView : MonoBehaviour
         buffNoticeText.fontSize = 22f;
         buffNoticeText.color = Color.yellow;
         buffNoticeText.alignment = TextAlignmentOptions.Center;
-        buffNoticeText.fontStyle = FontStyles.Bold;
+        buffNoticeText.fontStyle = BoldUnlessThin;
 
         // Outline 효과
         var outline = go.AddComponent<Outline>();

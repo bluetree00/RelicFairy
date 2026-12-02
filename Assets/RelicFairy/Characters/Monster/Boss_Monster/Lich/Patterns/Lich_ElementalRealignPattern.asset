@@ -1,0 +1,43 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 954699e3c905ccd499708d797a9afea7, type: 3}
+  m_Name: Lich_ElementalRealignPattern
+  m_EditorClassIdentifier: Assembly-CSharp::RelicFairy.Monster.LichElementalRealignPatternSO
+  _vfxPrefab: {fileID: 0}
+  _vfxScale: 1
+  _vfxOffset: {x: 0, y: 0, z: 0}
+  _vfxFollowTransform: 0
+  weight: 3
+  effectPrefab: {fileID: 0}
+  playerStatusEffect: {fileID: 0}
+  patternTag: realign
+  breakOverride: -1
+  followUp: {fileID: 11400000, guid: be71dfe94531dad45995607fc2cd5173, type: 2}
+  followUpLateOnly: 0
+  hpThreshold: 0.7
+  maxUses: 2
+  patternCooldown: 30
+  castDuration: 2
+  recoveryDuration: 0.5
+  hoverHeight: 3
+  crossWidth: 0.8
+  _eruptInterval: 3
+  _eruptWarn: 1.2
+  _fireDamage: 1
+  _fireGroundSeconds: 2
+  _fireGroundDamage: 0.1
+  _iceDamage: 0.8
+  _iceSlowScale: 0.5
+  _iceSlowSeconds: 2
+  _boltDamage: 0.9
+  _darkDamage: 1
+  _darkVignette: 3

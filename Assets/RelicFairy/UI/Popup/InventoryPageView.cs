@@ -473,7 +473,7 @@ public class InventoryPageView : MonoBehaviour
 
         // 설명 (displayName)
         if (_detailDesc != null)
-            _detailDesc.text = !string.IsNullOrEmpty(item.displayName) ? item.displayName : "";
+            _detailDesc.text = !string.IsNullOrEmpty(item.displayName) ? Loc.T(item.displayName) : "";
 
         // 효과
         if (_detailEffects != null)
@@ -489,7 +489,7 @@ public class InventoryPageView : MonoBehaviour
                     string valuePart = string.IsNullOrEmpty(display.ValueText) ? "" : $"  {display.ValueText}";
                     effectText += $"  <color=#8B4513>{display.Label}</color>{valuePart}{triggerLabel}\n";
                 }
-                _detailEffects.text = effectText.TrimEnd('\n');
+                _detailEffects.text = UIKeywordInk.Values(effectText.TrimEnd('\n'), true);   // 수치만 Noto 500(10-15) — 라벨은 갈색 그대로
             }
             else
             {
@@ -502,9 +502,9 @@ public class InventoryPageView : MonoBehaviour
         {
             string extra = "";
             if (item.shapeId > 0)
-                extra += $"블록 Shape #{item.shapeId}\n";
+                extra += Loc.F("블록 Shape #{0}\n", item.shapeId);
             if (item.cooldown > 0)
-                extra += $"쿨다운 {item.cooldown:F1}초\n";
+                extra += Loc.F("쿨다운 {0:F1}초\n", item.cooldown);
             _detailExtra.text = extra.TrimEnd('\n');
             _detailExtra.gameObject.SetActive(!string.IsNullOrEmpty(extra));
         }
@@ -665,9 +665,12 @@ public class InventoryPageView : MonoBehaviour
 
         HideTooltip();
         DropItemToWorld(item);
+        // 놓인 룬은 판 모양 · 칸 · 시너지까지 걷는다(10-22 — 인벤토리에서만 빼서 판 칸 · 시너지가 묵었다). 판이 없으면 아래가 마저 뺀다.
+        if (_inventory.IsPlaced(item.instanceId))
+            UI_GridPanel.Instance?.DiscardPlacedRune(item);
         if (_inventory.IsPlaced(item.instanceId))
             _inventory.RemovePlaced(item);
-        else
+        else if (_inventory.IsStaging(item.instanceId))
             _inventory.DiscardFromStaging(item);
         // OnPlacedChanged / OnStagingChanged → Refresh 자동 호출
     }
@@ -690,14 +693,9 @@ public class InventoryPageView : MonoBehaviour
         _hoveredItem = item;
 
         // 내용 구성
-        string rarityColor = item.rarity switch
-        {
-            ItemRarity.Rare => "#00FFFF",
-            ItemRarity.Epic => "#CC66FF",
-            _ => "#FFFFFF",
-        };
+        string rarityColor = $"#{RarityColorTable.GetHex(item.rarity)}";
 
-        string text = $"<color={rarityColor}><b>{item.displayName}</b></color>\n";
+        string text = $"<color={rarityColor}><b>{Loc.T(item.displayName)}</b></color>\n";
         text += $"<size=10><color=#AAAAAA>{item.rarity} · {item.category}</color></size>\n";
 
         if (item.effects != null && item.effects.Count > 0)
@@ -706,12 +704,12 @@ public class InventoryPageView : MonoBehaviour
             foreach (var eff in item.effects)
             {
                 var display = EffectDescriptionFormatter.Describe(eff);
-                text += $"  {display.Combined}\n";
+                text += $"  {UIKeywordInk.Values(display.Combined)}\n";   // 수치만 Noto 500(10-15 · 어두운 툴팁)
             }
         }
 
         if (item.shapeId > 0)
-            text += $"\n<size=10><color=#88AAFF>블록 Shape #{item.shapeId}</color></size>";
+            text += Loc.F("\n<size=10><color=#88AAFF>블록 Shape #{0}</color></size>", item.shapeId);
 
         text += "\n<size=9><color=#666666>우클릭: 메뉴</color></size>";
 

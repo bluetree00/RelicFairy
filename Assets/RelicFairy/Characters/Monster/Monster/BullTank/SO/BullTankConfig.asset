@@ -1,0 +1,79 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f29c57877bc8651428487ef82e2b25f5, type: 3}
+  m_Name: BullTankConfig
+  m_EditorClassIdentifier: Assembly-CSharp::MonsterConfigSO
+  monsterName: Yoked Bull
+  grade: 2
+  playerLayer:
+    serializedVersion: 2
+    m_Bits: 64
+  visualHeightMeters: 2.32
+  stat:
+    maxHp: 1300
+    defense: 4
+    attackPower: 95
+    moveSpeed: 3.8
+    attackRange: 4
+    attackRadius: 1.8
+    attackRate: 0.9
+    attackDelay: 0.4
+    knockbackForce: 4
+    attackShape: {fileID: 0}
+    hitVfxPrefab: {fileID: 0}
+    hitVfxScale: 1
+    hitVfxOffset: {x: 0, y: 0, z: 0}
+  detection:
+    detectionRange: 12
+    chaseGiveUpRange: 60
+  patrol:
+    patrolType: 2
+    patrolRange: 5
+    patrolSpeed: 2.2
+    waypointWaitTime: 0.8
+  combat:
+    damageApplyDelay: 0.4
+    maxHitsPerAttack: 0
+    targetLayer:
+      serializedVersion: 2
+      m_Bits: 64
+  animation:
+    animatorControllerAddress: 
+    idleStateName: Idle
+    patrolStateName: Walk
+    chaseStateName: Run
+    attackReadyStateName: Idle
+    attackStateName: Attack01
+    getHitStateName: Hit
+    dieStateName: Death
+    attackTrigger: 
+    getHitTrigger: 
+    dieTrigger: 
+    detectTrigger: 
+    speedParam: 
+    speedDampTime: 0.1
+    crossFadeDuration: 0.15
+  drop:
+    coinMin: 13
+    coinMax: 17
+    coinValue: 10
+  death:
+    despawnDelay: 0.5
+    dissolveDuration: 0.8
+    deathVfxKey: MonsterDeathBurst
+    deathVfxScale: 1.69
+    deathVfxHeight: 0.96
+    deathVfxUnscaled: 1
+    killHitStopScale: 0.04
+    killHitStopDuration: 0.09
+  specialStates: []
+  stateOverrides: []

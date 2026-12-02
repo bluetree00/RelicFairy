@@ -15,7 +15,7 @@ MonoBehaviour:
   steps:
   - stepIndex: 0
     order: 0
-    baseDamage: 2
+    baseDamage: 3.125
     knockbackMultiplier: 1
     selfMovement: {x: 0, y: 0, z: 0}
     effect:
@@ -23,13 +23,13 @@ MonoBehaviour:
       socket: 0
       space: 0
       positionOffset: {x: 0, y: 1, z: 0.5}
-      rotationEuler: {x: 0, y: 0, z: 30}
-      scaleMultiplier: 0.7
+      rotationEuler: {x: 0, y: 0, z: 20}
+      scaleMultiplier: 1
       lifeTimeMultiplier: 1
       behavior: {fileID: 0}
     collider:
       mode: 0
-      damage: 2
+      damage: 3.125
       trailRadiusOverride: 0
       colliderPrefabKey: 
       positionOffset: {x: 0, y: 0, z: 0}
@@ -45,7 +45,7 @@ MonoBehaviour:
     rotateToMouse: 0
   - stepIndex: 1
     order: 0
-    baseDamage: 2
+    baseDamage: 3.125
     knockbackMultiplier: 1
     selfMovement: {x: 0, y: 0, z: 0}
     effect:
@@ -53,13 +53,13 @@ MonoBehaviour:
       socket: 0
       space: 0
       positionOffset: {x: 0, y: 1, z: 0.5}
-      rotationEuler: {x: 0, y: 0, z: 180}
-      scaleMultiplier: 0.7
+      rotationEuler: {x: 0, y: 0, z: -160}
+      scaleMultiplier: 1
       lifeTimeMultiplier: 1
       behavior: {fileID: 0}
     collider:
       mode: 0
-      damage: 2
+      damage: 3.125
       trailRadiusOverride: 0
       colliderPrefabKey: 
       positionOffset: {x: 0, y: 0, z: 0}
@@ -75,21 +75,21 @@ MonoBehaviour:
     rotateToMouse: 0
   - stepIndex: 2
     order: 0
-    baseDamage: 2
-    knockbackMultiplier: 1
+    baseDamage: 3.125
+    knockbackMultiplier: 0
     selfMovement: {x: 0, y: 0, z: 0}
     effect:
       payloadKey: NamelessSlash
       socket: 0
       space: 0
       positionOffset: {x: 0, y: 1, z: 0.5}
-      rotationEuler: {x: 0, y: 0, z: 180}
-      scaleMultiplier: 0.7
+      rotationEuler: {x: 0, y: 0, z: -52}
+      scaleMultiplier: 1
       lifeTimeMultiplier: 1
       behavior: {fileID: 0}
     collider:
       mode: 0
-      damage: 2
+      damage: 3.125
       trailRadiusOverride: 0
       colliderPrefabKey: 
       positionOffset: {x: 0, y: 0, z: 0}
@@ -105,7 +105,7 @@ MonoBehaviour:
     rotateToMouse: 0
   - stepIndex: 3
     order: 0
-    baseDamage: 2
+    baseDamage: 3.125
     knockbackMultiplier: 1
     selfMovement: {x: 0, y: 0, z: 0}
     effect:
@@ -113,19 +113,19 @@ MonoBehaviour:
       socket: 0
       space: 0
       positionOffset: {x: 0, y: 1, z: 0.5}
-      rotationEuler: {x: 0, y: 0, z: 0}
+      rotationEuler: {x: 0, y: 0, z: -146}
       scaleMultiplier: 1
       lifeTimeMultiplier: 1
       behavior: {fileID: 0}
     collider:
       mode: 0
-      damage: 2
+      damage: 3.125
       trailRadiusOverride: 0
       colliderPrefabKey: 
       positionOffset: {x: 0, y: 0, z: 0}
       rotationEuler: {x: 0, y: 0, z: 0}
       sizeMultiplier: 1
-      hitInterval: 0
+      hitInterval: 1
       duration: 0.4
       shape: 1
       behavior: {fileID: 0}

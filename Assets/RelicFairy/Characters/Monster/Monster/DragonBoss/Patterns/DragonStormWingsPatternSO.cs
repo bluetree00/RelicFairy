@@ -1,11 +1,10 @@
 using UnityEngine;
-using UnityEngine.Rendering;
 
 namespace RelicFairy.Monster
 {
 /// <summary>
-/// Boss pattern: hover in place → rectangle warning fills (border first, then color) →
-/// wing-strike animation + spawn WindBlast in zone → landing.
+/// Boss pattern: hover in place → 평행 두 줄 예고(플레이어 양옆 · 가운데 안전 길 · 10-22 E3 D4) →
+/// wing-strike animation + spawn WindBlast in each lane → (연계) 공중 물기 첫 입이 가운데 길을 노린다(D2).
 /// </summary>
 [CreateAssetMenu(fileName = "DragonStormWingsPattern",
     menuName = "RelicFairy/Boss/Dragon/StormWingsPattern")]
@@ -20,14 +19,17 @@ public class DragonStormWingsPatternSO : BossPatternSO
 
     [Header("경고 장판")]
     [SerializeField] private float  _warningDuration     = 2f;
+    [Tooltip("한 줄 폭 (m) — 두 줄이 가운데 안전 길 양옆에 선다(10-22 E3 D4)")]
     [SerializeField] private float  _warningWidth        = 8f;
+    [Tooltip("두 줄 사이 안전 길 폭 (m) — 예고 순간 플레이어 자리가 한가운데")]
+    [SerializeField] private float  _laneGap             = 3f;
     [SerializeField] private float  _warningLength       = 14f;
-    [SerializeField] private float  _borderLineWidth     = 0.15f;
     [SerializeField] private Color  _warningColor        = new Color(0.65f, 0.3f, 1.0f, 0.45f);
 
     [Header("공격")]
     [SerializeField] private float  _attackAnimDuration  = 1.8f;
     [SerializeField] private int    _attackDamage        = 25;
+    [SerializeField] private float  _damageMultiplier    = 1.5f;
     [SerializeField] private GameObject _windBlastPrefab;
     [Tooltip("날개치기 발동 시 재생할 사운드")]
     [SerializeField] private AudioClip _wingStrikeSfx;
@@ -54,11 +56,12 @@ public class DragonStormWingsPatternSO : BossPatternSO
     public string LandingStateName   => _landingStateName;
     public float  WarningDuration    => _warningDuration;
     public float  WarningWidth       => _warningWidth;
+    public float  LaneGap            => Mathf.Max(0.5f, _laneGap);
     public float  WarningLength      => _warningLength;
-    public float  BorderLineWidth    => _borderLineWidth;
     public Color  WarningColor       => _warningColor;
     public float  AttackAnimDuration => _attackAnimDuration;
     public int    AttackDamage       => _attackDamage;
+    public float  DamageMultiplier   => _damageMultiplier;
     public GameObject WindBlastPrefab => _windBlastPrefab;
     public AudioClip  WingStrikeSfx   => _wingStrikeSfx;
     public float  WingStrikeSfxDelay => _wingStrikeSfxDelay;
@@ -92,24 +95,29 @@ internal sealed class DragonStormWingsState : FullLockState<DragonStormWingsPatt
 {
     private enum Phase { Takeoff, Hover, Warning, Attack, EndPose, Landing, Done }
 
+    private const float WindBlastAt = 0.4f;   // 날개치기 클립에서 돌풍(판정)이 나가는 비율
+    private const int   LaneCount           = 2;    // 평행 두 줄(10-22 E3 D4)
+    private const float SafeLaneKeepSeconds = 4f;   // 가운데 안전 길을 이어지는 공중 물기가 노릴 수 있는 시간(연계 · D2)
+
     private Phase   _phase;
     private float   _timer;
     private Vector3 _hoverPos;
     private int     _takeoffHash;
     private int     _landingHash;
 
-    // 경고 장판
-    private GameObject _fillGo;
-    private GameObject _borderGo;
-    private Material   _fillMat;
-    private Material   _borderMat;
+    // 경고 장판 — 평행 두 줄(10-22 E3 D4)
+    private readonly GameObject[] _guides      = new GameObject[LaneCount];
+    private readonly Vector3[]    _laneCenters = new Vector3[LaneCount];
+    private readonly float[]      _laneLengths = new float[LaneCount];
     private Vector3    _warnCenter;
+    private Vector3    _safeOrigin;   // 가운데 안전 길 시작점(보스 발밑) — 이어지는 공중 물기가 노린다(D2)
     private Quaternion _warnRotation;
     private Vector3    _toPlayer;
-    private float      _targetAlpha;
-    private float      _effectiveLength;
     private bool       _windBlastSpawned;
     private bool       _wingStrikeSfxPlayed;
+
+    /// <summary>예고 채움 시간 = 예고 + 날개를 쳐 돌풍이 나가기까지 — 다 차는 순간이 판정(10-08 점검: 다 찬 뒤 0.72초에 맞았다).</summary>
+    private float FillSeconds => Data.WarningDuration + Data.AttackAnimDuration * WindBlastAt;
 
     internal DragonStormWingsState(DragonStormWingsPatternSO data) : base(data) { }
 
@@ -136,11 +144,6 @@ internal sealed class DragonStormWingsState : FullLockState<DragonStormWingsPatt
 
         PlayAnim(ctx, Data.HoverStateName);
 
-        // [DESIGN GUIDE] LeapCooldown 은 DragonBossBlackboard 소속이어야 합니다.
-        // 베이스 타입(BossAttackBlackboard) 캐스팅 대신 DragonBossBlackboard 로 캐스팅하세요.
-        // 예: if (ctx.Blackboard is DragonBossBlackboard dragonBB) dragonBB.LeapCooldown = ...
-        var bb = (ctx.Monster as IBoss)?.Blackboard;
-        if (bb != null) bb.LeapCooldown = Data.Cooldown;
     }
 
     public override void Update(MonsterContext ctx)
@@ -159,7 +162,11 @@ internal sealed class DragonStormWingsState : FullLockState<DragonStormWingsPatt
     }
 
     public override void Exit(MonsterContext ctx)
-        => DestroyWarning();
+    {
+        if ((ctx.Monster as IBoss)?.Blackboard is DragonBossBlackboard exitBb)
+            exitBb.LeapCooldown = Data.Cooldown;
+        DestroyWarning();
+    }
 
     // ── Takeoff ───────────────────────────────────────────────────────────────
 
@@ -205,9 +212,7 @@ internal sealed class DragonStormWingsState : FullLockState<DragonStormWingsPatt
 
     private void CreateWarning(MonsterContext ctx)
     {
-        Color elementBase = DragonBossVisualHelper.GetElementColor(Data.Element);
-        Color c = new Color(elementBase.r, elementBase.g, elementBase.b, Data.WarningColor.a);
-        _targetAlpha = c.a;
+        Color c = DragonAbyssFx.WithAlpha(PatternGuideHelper.AttackFill, Data.WarningColor.a);   // (10-23 가이드 색 통일) 속성 색은 돌풍 이펙트만 — 에셋 색은 알파만
 
         // 바닥 기준 위치 — 지형 z-fighting 방지용 0.3f 오프셋
         float groundY = DragonPatternFloorUtils.GetFloorY(ctx.Transform.position, ctx.Runtime.SpawnPosition.y) + 0.3f;
@@ -230,50 +235,24 @@ internal sealed class DragonStormWingsState : FullLockState<DragonStormWingsPatt
 
         // 경고장판이 항상 바닥 끝까지 닿도록 fallback을 룸 최대 크기로 보정
         float maxLength = Mathf.Max(Data.WarningLength, DragonPatternFloorUtils.GetRoomMaxExtent());
-        _effectiveLength = DragonPatternFloorUtils.DistanceToFloorEdge(bossFloor, _toPlayer, maxLength);
+        float midLength = DragonPatternFloorUtils.DistanceToFloorEdge(bossFloor, _toPlayer, maxLength);
 
-        _warnCenter   = bossFloor + _toPlayer * (_effectiveLength * 0.5f);
+        _warnCenter   = bossFloor + _toPlayer * (midLength * 0.5f);   // 날갯짓 소리 자리 — 가운데 길 한가운데
         _warnRotation = Quaternion.LookRotation(_toPlayer, Vector3.up);
+        _safeOrigin   = bossFloor;
 
-        // ── 채움 Plane (PrimitiveType.Plane = 기본 +Y 방향, 바닥에 눕힘, alpha 0→target) ──
-        _fillGo = GameObject.CreatePrimitive(PrimitiveType.Plane);
-        _fillGo.name = "StormWingsFill";
-        Object.Destroy(_fillGo.GetComponent<MeshCollider>());
-        var mr = _fillGo.GetComponent<MeshRenderer>();
-        mr.shadowCastingMode = ShadowCastingMode.Off;
-        mr.receiveShadows    = false;
-
-        _fillMat = CreateTransparentMat(new Color(c.r, c.g, c.b, 0f));
-        mr.material = _fillMat;
-
-        // Plane 기본 normal = +Y. LookRotation(_toPlayer, Vector3.up) → 방향만 회전, 면은 유지
-        // Plane 기본 크기 = 10×10 → WarningWidth/10, WarningLength/10 으로 스케일
-        _fillGo.transform.position   = _warnCenter;
-        _fillGo.transform.rotation   = Quaternion.LookRotation(_toPlayer, Vector3.up);
-        _fillGo.transform.localScale = new Vector3(Data.WarningWidth / 10f, 1f, _effectiveLength / 10f);
-
-        // ── 테두리 LineRenderer (즉시 완전 불투명) ────────────────────
-        _borderGo = new GameObject("StormWingsBorder");
-        var lr    = _borderGo.AddComponent<LineRenderer>();
-        _borderMat = CreateTransparentMat(new Color(c.r, c.g, c.b, 1f));
-        lr.material          = _borderMat;
-        lr.useWorldSpace     = true;
-        lr.loop              = true;
-        lr.positionCount     = 4;
-        lr.startWidth        = Data.BorderLineWidth;
-        lr.endWidth          = Data.BorderLineWidth;
-        lr.shadowCastingMode = ShadowCastingMode.Off;
-        lr.receiveShadows    = false;
-
-        Vector3 right  = Vector3.Cross(Vector3.up, _toPlayer).normalized * (Data.WarningWidth * 0.5f);
-        Vector3 fwdVec = _toPlayer * _effectiveLength;
-        lr.SetPositions(new[]
+        // 보스 → 플레이어 줄 양옆에 평행 두 줄(가운데 LaneGap은 안전 길) · 줄마다 바닥 끝까지 · 폭 WarningWidth — 속성 색으로 차오른다(10-22 E3 D4)
+        Vector3 side   = Vector3.Cross(Vector3.up, _toPlayer);
+        float   offset = (Data.LaneGap + Data.WarningWidth) * 0.5f;
+        for (int i = 0; i < LaneCount; i++)
         {
-            bossFloor - right,
-            bossFloor + right,
-            bossFloor + right + fwdVec,
-            bossFloor - right + fwdVec,
-        });
+            Vector3 origin = bossFloor + side * (i == 0 ? -offset : offset);
+            float   length = Mathf.Max(1f, DragonPatternFloorUtils.DistanceToFloorEdge(origin, _toPlayer, maxLength));
+            _laneLengths[i] = length;
+            _laneCenters[i] = origin + _toPlayer * (length * 0.5f);
+            _guides[i] = PatternGuideHelper.Prepare(
+                PatternGuideHelper.Beam(origin, _toPlayer, length, Data.WarningWidth, c), c);
+        }
     }
 
     private void UpdateWarning(MonsterContext ctx)
@@ -286,16 +265,13 @@ internal sealed class DragonStormWingsState : FullLockState<DragonStormWingsPatt
             Managers.Sound?.PlayEffectAt(Data.WingStrikeSfx, _warnCenter);
         }
 
-        // fill alpha 0 → target
-        float t = Mathf.Clamp01(_timer / Data.WarningDuration);
-        if (_fillMat != null)
-        {
-            Color col = _fillMat.color;
-            col.a = Mathf.Lerp(0f, _targetAlpha, t);
-            _fillMat.color = col;
-        }
+        SetGuideProgress(_timer / FillSeconds);
 
         if (_timer < Data.WarningDuration) return;
+
+        for (int i = 0; i < LaneCount; i++)
+            PatternGuideHelper.Arm(_guides[i]);   // 날개를 치는 동안 판정 색으로 — 채움은 돌풍이 나가는 순간까지 이어지고, 나가면 치운다
+        SetGuideProgress(_timer / FillSeconds);
 
         _phase = Phase.Attack;
         _timer = 0f;
@@ -308,7 +284,8 @@ internal sealed class DragonStormWingsState : FullLockState<DragonStormWingsPatt
     {
         ctx.Transform.position = _hoverPos;
 
-        if (!_windBlastSpawned && _timer >= Data.AttackAnimDuration * 0.4f)
+        SetGuideProgress((Data.WarningDuration + _timer) / FillSeconds);   // 돌풍이 나간 뒤엔 가이드가 없어 아무 일도 안 한다
+        if (!_windBlastSpawned && _timer >= Data.AttackAnimDuration * WindBlastAt)
         {
             _windBlastSpawned = true;
             SpawnWindBlast(ctx);
@@ -352,18 +329,34 @@ internal sealed class DragonStormWingsState : FullLockState<DragonStormWingsPatt
 
     private void SpawnWindBlast(MonsterContext ctx)
     {
-        // 경고 장판 중심(지면 기준)에서 발동
-        Vector3 wingOrigin = _warnCenter;
-        Quaternion blastRot = Quaternion.LookRotation(_toPlayer, Vector3.up);
-
-        if (Data.WindBlastPrefab == null) return;
-
-        var go = BossEffectPool.SpawnOneShot(Data.WindBlastPrefab, wingOrigin, blastRot, fallbackLifetime: 3f);
-        go.transform.localScale = new Vector3(Data.WarningWidth, Data.WarningWidth * 0.5f, _effectiveLength);
-
-        // 속성 색상 적용
+        // 줄마다 돌풍 — 판정 = 예고 두 줄 그대로(가운데 안전 길엔 없다) · 한 번만 맞는다(10-22 E3 D4)
         Color elementBase = DragonBossVisualHelper.GetElementColor(Data.Element);
         Color tint = new Color(elementBase.r, elementBase.g, elementBase.b, 1f);
+        bool  hit  = false;
+        for (int i = 0; i < LaneCount; i++)
+        {
+            SpawnLaneBlast(_laneCenters[i], _laneLengths[i], tint);
+            if (!hit) hit = TryHitLane(ctx, _laneCenters[i], _laneLengths[i]);
+        }
+
+        // 이어지는 공중 물기(연계)가 노릴 가운데 안전 길 — 날개를 피해 머문 줄(10-22 E3 D2)
+        var bb = GetDragonBB(ctx);
+        if (bb == null) return;
+        bb.SafeLaneOrigin = _safeOrigin;
+        bb.SafeLaneDir    = _toPlayer;
+        bb.SafeLaneUntil  = Time.time + SafeLaneKeepSeconds;
+    }
+
+    /// <summary>한 줄 돌풍 이펙트 — 줄 한가운데(지면 기준)에서 줄 길이만큼 · 속성 색.</summary>
+    private void SpawnLaneBlast(Vector3 center, float length, Color tint)
+    {
+        if (Data.WindBlastPrefab == null) return;
+
+        var go = BossEffectPool.SpawnOneShot(Data.WindBlastPrefab, center, _warnRotation, fallbackLifetime: 3f);
+        if (go == null) return;
+        go.transform.localScale = new Vector3(Data.WarningWidth, Data.WarningWidth * 0.5f, length);
+
+        // 속성 색상 적용
         foreach (var ps in go.GetComponentsInChildren<ParticleSystem>(true))
         {
             var main = ps.main;
@@ -378,43 +371,44 @@ internal sealed class DragonStormWingsState : FullLockState<DragonStormWingsPatt
                 if (mat.HasProperty("_TintColor")) mat.SetColor("_TintColor", tint);
             }
         }
+    }
 
-        Vector3 hitCenter = _warnCenter;
-        hitCenter.y = DragonPatternFloorUtils.GetFloorY(_warnCenter, ctx.Runtime.SpawnPosition.y) + 1f;
+    /// <summary>한 줄 판정 — 예고 직사각(폭 WarningWidth · 길이 length) 안의 플레이어. 맞혔으면 true.</summary>
+    private bool TryHitLane(MonsterContext ctx, Vector3 center, float length)
+    {
+        Vector3 hitCenter = center;
+        hitCenter.y = DragonPatternFloorUtils.GetFloorY(center, ctx.Runtime.SpawnPosition.y) + 1f;
         var hits = Physics.OverlapBox(
             hitCenter,
-            new Vector3(Data.WarningWidth * 0.5f, 1.5f, _effectiveLength * 0.5f),
+            new Vector3(Data.WarningWidth * 0.5f, 1.5f, length * 0.5f),
             _warnRotation);
         foreach (var col in hits)
         {
             var player = col.GetComponent<PlayerController>()
                       ?? col.GetComponentInParent<PlayerController>();
             if (player == null) continue;
-            player.TakeDamage(Data.AttackDamage);
+            player.TakeDamage(Mathf.RoundToInt(ctx.Config.stat.attackPower * Data.DamageMultiplier), ctx.Monster.gameObject);   // 공격자 = 화룡(10-08 점검)
             Data.StatusEffect?.Apply(player);
-            break;
+            return true;
         }
+        return false;
     }
 
     // ── 경고 장판 정리 ────────────────────────────────────────────────────────
 
     private void DestroyWarning()
     {
-        if (_fillGo   != null) { Object.Destroy(_fillGo);    _fillGo   = null; }
-        if (_borderGo != null) { Object.Destroy(_borderGo);  _borderGo = null; }
-        if (_fillMat  != null) { Object.Destroy(_fillMat);   _fillMat  = null; }
-        if (_borderMat!= null) { Object.Destroy(_borderMat); _borderMat= null; }
+        for (int i = 0; i < LaneCount; i++)
+            PatternGuideHelper.SafeDestroy(ref _guides[i]);
+    }
+
+    private void SetGuideProgress(float t)
+    {
+        for (int i = 0; i < LaneCount; i++)
+            PatternGuideHelper.SetProgress(_guides[i], t);
     }
 
     // ── Helpers ───────────────────────────────────────────────────────────────
-
-    private static Material CreateTransparentMat(Color color)
-    {
-        var shader = Shader.Find("Sprites/Default");
-        if (shader == null) shader = Shader.Find("Universal Render Pipeline/Particles/Unlit");
-        var mat = new Material(shader) { color = color };
-        return mat;
-    }
 
     private static void PlayAnim(MonsterContext ctx, string stateName)
     {

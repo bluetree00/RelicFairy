@@ -1,0 +1,31 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b168336a2e4d4584d8dce5b2dc924b11, type: 3}
+  m_Name: CovenantSkin
+  m_EditorClassIdentifier:
+  panelBg: {fileID: 21300000, guid: 9c96448e2edf3494481afe6d7c9d388a, type: 3}
+  resultScroll: {fileID: 21300000, guid: 4a6fca4e5143a9442a648bfe4265cb76, type: 3}
+  headerCause: {fileID: 21300000, guid: ab9fad7149c220f4e8eca7ed721507e4, type: 3}
+  headerResult: {fileID: 21300000, guid: ab2df4c9dab763444b1bbb5073020542, type: 3}
+  headerEffect: {fileID: 21300000, guid: 81eaad7f58e79fd45ab5688a6768b3fa, type: 3}
+  cardIdle: {fileID: 21300000, guid: 83f4965088a50e44b85e09bd4f9dc073, type: 3}
+  cardSelected: {fileID: 21300000, guid: 54e39fd17e371064098981100dd10b12, type: 3}
+  forgeBanner: {fileID: 21300000, guid: 70c505380ff9a1344b9aac506cedeee2, type: 3}
+  forgeBannerAlt: {fileID: 21300000, guid: 7b5d1ad5e941d38489caf8c3dc5be2ff, type: 3}
+  gradeBar:
+  - {fileID: 21300000, guid: a8e40da4fed5973429d3ac34ae526dc3, type: 3}
+  - {fileID: 21300000, guid: d0ad440556eff034393ac665acf96287, type: 3}
+  - {fileID: 21300000, guid: c96ba09e71858dd40b737fc322c832c8, type: 3}
+  gradeCorner:
+  - {fileID: 21300000, guid: 93a0a8469e5867c48acb0dc2b879ef46, type: 3}
+  - {fileID: 21300000, guid: 9a1c8a82c88707444813259e2fdb78b9, type: 3}
+  - {fileID: 21300000, guid: c4359123da77e1640b189c0d5238dc24, type: 3}

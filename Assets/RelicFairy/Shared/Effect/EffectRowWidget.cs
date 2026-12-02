@@ -39,15 +39,18 @@ public sealed class EffectRowWidget : MonoBehaviour
 
         var hlg = go.AddComponent<HorizontalLayoutGroup>();
         hlg.spacing = style.spacing;
-        hlg.childAlignment = TextAnchor.MiddleLeft;
+        // 여러 줄로 접히는 행은 위 정렬 — 가운데 정렬이면 색 점이 문단 세로 가운데(둘째 줄)에 붙었다(09-28 UI 전수).
+        hlg.childAlignment = style.wrap ? TextAnchor.UpperLeft : TextAnchor.MiddleLeft;
         hlg.childControlWidth = true;
         hlg.childControlHeight = true;
         hlg.childForceExpandWidth = false;
         hlg.childForceExpandHeight = false;
 
         var le = go.AddComponent<LayoutElement>();
-        le.preferredHeight = style.rowHeight;
         le.minHeight = style.rowHeight;
+        // wrap이면 높이를 고정하지 않는다 — 두 줄로 접힌 라벨만큼 행이 자라야 한다(고정하면 둘째 줄이 상자 밖으로 나간다).
+        // 부모 LayoutGroup이 childControlHeight=true여야 이 값이 산다. wrap이 아니면 예전과 같이 고정 높이.
+        if (!style.wrap) le.preferredHeight = style.rowHeight;
 
         // ── 아이콘 ──
         var iconGO = new GameObject("Icon", typeof(RectTransform), typeof(Image));
@@ -76,24 +79,36 @@ public sealed class EffectRowWidget : MonoBehaviour
     }
 
     /// <summary>생성 + 바인드 원샷.</summary>
-    public static EffectRowWidget Create(Transform parent, in EffectRowStyle style, in EffectDisplay display)
+    public static EffectRowWidget Create(Transform parent, in EffectRowStyle style, in EffectDisplay display,
+                                         string effectType = null)
     {
         var w = Create(parent, style);
-        w.Bind(display);
+        w.Bind(display, effectType);
         return w;
     }
 
     /// <summary>슬롯에서 바로 생성 + 바인드.</summary>
     public static EffectRowWidget Create(Transform parent, in EffectRowStyle style, ItemEffectSlot slot)
-        => Create(parent, style, EffectDescriptionFormatter.Describe(slot));
+        => Create(parent, style, EffectDescriptionFormatter.Describe(slot), slot.effectType);
 
-    /// <summary>표시 데이터 적용.</summary>
-    public void Bind(in EffectDisplay display)
+    /// <summary>
+    /// 표시 데이터 적용. <paramref name="effectType"/>은 <b>지금은 쓰지 않는다</b>(아래 주석 참고) —
+    /// 호출부 시그니처를 깨지 않으려고 남겨 둔 자리다.
+    /// </summary>
+    public void Bind(in EffectDisplay display, string effectType = null)
     {
         if (_icon != null)
         {
-            var sprite = EffectIconRegistry.GetSprite(display.IconKey);
+            // ⚠️ 효과 줄에 <b>룬 보석 문양</b>을 쓰지 않는다(2026-09-14).
+            //    "공격력 +6%" 앞에 룬 모양이 붙으니 그 룬이 무슨 아이템인지와 효과가 무엇인지가 뒤섞였다.
+            //    효과는 <b>글로 읽는 것</b>이고, 아이콘은 <b>의미가 있을 때만</b> 붙인다.
+            //    계열 아이콘 세트(공격=검·방어=방패 …)가 실제로 들어와 있을 때만 그리고,
+            //    없으면 색 점 플레이스홀더 대신 <b>아이콘 자체를 숨겨</b> 글자만 남긴다.
+            var sprite = EffectIconRegistry.HasIconSet
+                       ? EffectIconRegistry.GetSprite(display.IconKey)
+                       : null;
             _icon.sprite  = sprite;
+            _icon.color   = EffectIconRegistry.TintFor(display.IconKey);   // 흰 글리프에 계열색(10-02)
             _icon.enabled = sprite != null;
             _icon.gameObject.SetActive(sprite != null);
         }
@@ -102,12 +117,14 @@ public sealed class EffectRowWidget : MonoBehaviour
         {
             string core = _style.showTrigger ? display.Combined : display.LabelWithValue;
             string prefix = _style.usePrefixArrows ? (display.IsRisk ? "▼ " : "▲ ") : "";
-            _label.text  = prefix + core;
+            // 수치만 Noto 500(10-15 설명 글 강조) — 위험 줄은 붉은 글 그대로
+            _label.text  = prefix + (_style.inkValues && !display.IsRisk ? UIKeywordInk.Values(core) : core);
+            if (_style.wrap) _label.text = UIGlossary.Append(_label.text);   // 11-02 Q22 「강타」 풀이(줄이 자라는 칸에만)
             _label.color = display.IsRisk ? _style.riskColor : _style.normalColor;
         }
     }
 
-    public void Bind(ItemEffectSlot slot) => Bind(EffectDescriptionFormatter.Describe(slot));
+    public void Bind(ItemEffectSlot slot) => Bind(EffectDescriptionFormatter.Describe(slot), slot.effectType);
 }
 
 /// <summary>효과 행 위젯의 표시 스타일. <see cref="EffectRowStyle.Default"/>에서 시작해 필요한 값만 수정.</summary>
@@ -121,6 +138,7 @@ public struct EffectRowStyle
     public bool  usePrefixArrows;   // ▲/▼ 접두(아이템 목록용)
     public bool  showTrigger;       // (트리거) 표기 포함
     public bool  wrap;
+    public bool  inkValues;         // 수치만 Noto 500 + 조용한 잉크(10-15 · 어두운 판)
     public Color normalColor;
     public Color riskColor;
 

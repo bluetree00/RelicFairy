@@ -1,3 +1,4 @@
+using RelicFairy.UI;
 using UnityEngine;
 
 namespace RelicFairy.Monster
@@ -11,6 +12,8 @@ namespace RelicFairy.Monster
     menuName = "RelicFairy/Boss/Dragon/SummonPattern")]
 public class DragonSummonPatternSO : BossPatternSO
 {
+    internal const string SummonAnnounce = "화룡이 새끼 용을 부른다 — 모두 잡을 때까지 공격이 막힌다";   // 한 줄에 들게(10-29 사진: 두 줄로 접혔다)
+
     [Header("소환 조건")]
     [SerializeField] private DragonSummonPhase _summonPhase = DragonSummonPhase.At70;
 
@@ -21,7 +24,8 @@ public class DragonSummonPatternSO : BossPatternSO
 
     [Header("알 소환")]
     [SerializeField] private GameObject _eggPrefab;
-    [SerializeField] private float _triangleRadius  = 5f;
+    [SerializeField] private int   _minSpawnCount   = 3;
+    [SerializeField] private int   _maxSpawnCount   = 5;
     [SerializeField] private float _eggDropHeight   = 8f;
     [SerializeField] private float _eggDropDuration = 1.5f;
     [SerializeField] private float _eggCrackDelay   = 0.8f;
@@ -34,7 +38,7 @@ public class DragonSummonPatternSO : BossPatternSO
     [SerializeField] private float _miniBreathRange     = 8f;
     [SerializeField] private float _miniBreathCooldown  = 3f;
     [SerializeField] private int   _miniBreathDamage    = 15;
-    [SerializeField] private float _miniBreathSpeed     = 12f;
+    [SerializeField] private float _miniBreathSpeed     = 12f;   // 탄 이펙트 뿌리 입자에 속도가 없을 때만 쓴다(번개 15 · 불 12 m/s는 입자 속도) — 얼음 구슬(10-08)은 예전 얼음 탄과 같은 20
 
     [Header("속성 브레스 프리팹")]
     [Tooltip("얼음 속성 (Projectile 6 blue fire)")]
@@ -73,7 +77,8 @@ public class DragonSummonPatternSO : BossPatternSO
     public string TakeoffStateName              => _takeoffStateName;
     public string LandingStateName              => _landingStateName;
     public GameObject EggPrefab                 => _eggPrefab;
-    public float  TriangleRadius                => _triangleRadius;
+    public int    MinSpawnCount                 => _minSpawnCount;
+    public int    MaxSpawnCount                 => _maxSpawnCount;
     public float  EggDropHeight                 => _eggDropHeight;
     public float  EggDropDuration               => _eggDropDuration;
     public float  EggCrackDelay                 => _eggCrackDelay;
@@ -143,9 +148,10 @@ public class DragonSummonPatternSO : BossPatternSO
     public override bool CanExecute(BossPatternContext ctx)
     {
         if (ctx.Blackboard is not DragonBossBlackboard bb) return false;
-        float hp = ctx.Ctx.Config?.stat.maxHp > 0
-            ? (float)ctx.Ctx.Runtime.CurrentHp / ctx.Ctx.Config.stat.maxHp
-            : 1f;
+        // 2페이지(전환 포함)엔 새끼 용 소환이 없다(09-28 설계 §4)
+        if (ctx.Ctx.Monster is DragonBossMonster dragon && dragon.IsAbyssPage) return false;
+        // 보스가 보고하는 비율 — 악몽기엔 1페이지 기준(1 → 0)이라 70/40/10 경계가 1페이지 안에 든다
+        float hp = ctx.Boss?.HpRatio ?? 1f;
         return _summonPhase switch
         {
             DragonSummonPhase.At70 => hp <= 0.7f && !bb.HasSummonedAt70,
@@ -166,12 +172,11 @@ internal sealed class DragonSummonState : FullLockState<DragonSummonPatternSO>
 {
     private enum Phase { Takeoff, Hover, WaitMinions, Landing, Done }
 
-    private const int TotalMinions = 3;
-
     private Phase   _phase;
     private float   _timer;
     private int     _takeoffHash;
     private Vector3 _hoverPos;
+    private int     _totalMinions;
     private int     _minionsSpawned;
     private int     _minionsAlive;
     private bool    _resuming;
@@ -182,6 +187,7 @@ internal sealed class DragonSummonState : FullLockState<DragonSummonPatternSO>
     internal void Reset()
     {
         _phase                    = Phase.Done;
+        _totalMinions             = 0;
         _minionsSpawned           = 0;
         _minionsAlive             = 0;
         _resuming                 = false;
@@ -208,11 +214,14 @@ internal sealed class DragonSummonState : FullLockState<DragonSummonPatternSO>
         if (bb != null)
         {
             Data.SetSummonFlag(bb, true);
-            bb.SetSummonGated(true);
+            // 무적은 발동이 보인 뒤에 — 이륙이 끝나 알을 떨굴 때 켠다(이미 공중이면 바로) · 하던 패턴 · 이동 중에 켜지면 버그처럼 보였다(10-29 사용자 — 무적은 패턴 발동이 보인 뒤에)
+            if (alreadyAirborne) bb.SetSummonGated(true);
             bb.IsAirborne = true;
         }
 
         if (ctx.Agent != null) ctx.Agent.enabled = false;
+
+        UI_BossBark.Show(DragonSummonPatternSO.SummonAnnounce, BossBarkType.PatternAnnounce);
 
         // 소환 시작 시 카메라를 플레이어 시점으로 복귀 (탑다운 등 다른 시점이었을 경우)
         GameCameraController.Instance?.DeactivateDragonTopDownView();
@@ -278,6 +287,7 @@ internal sealed class DragonSummonState : FullLockState<DragonSummonPatternSO>
         _hoverPos = ctx.Transform.position;
         _phase    = Phase.Hover;
         _timer    = 0f;
+        GetDragonBB(ctx)?.SetSummonGated(true);   // 이륙 끝 = 무적 시작(보스 체력 바 막힘 덮개가 이때 켜진다)
         // 이륙 완료 = 카메라 밖 공중 위치 → 속성 색상으로 바디 틴트 전환
         DragonBossVisualHelper.ApplyBodyTint(ctx.Transform, Data.GetNextPhaseBodyTint());
         SpawnEggs(ctx);
@@ -290,10 +300,12 @@ internal sealed class DragonSummonState : FullLockState<DragonSummonPatternSO>
         ctx.Transform.position = _hoverPos;
         FacePlayer(ctx);
 
-        if (_minionsSpawned >= TotalMinions)
+        if (_minionsSpawned >= _totalMinions && _totalMinions > 0)
         {
             _phase = Phase.WaitMinions;
-            _timer = Data.AirPatternInterval; // 진입 즉시 BreathSweep 발동
+            // 첫 휩쓸기는 AirPatternInterval 뒤 — 그 안에 새끼 용을 다 잡으면 휩쓸기 없이 바로 착지한다.
+            // 예전엔 진입 즉시 휩쓸기를 걸어 새끼 용을 몇 초 만에 잡아도 휩쓸기(≈25초)가 끝나야 내려왔다 — 소환마다 무적 28~45초(10-01 감사)
+            _timer = 0f;
         }
     }
 
@@ -305,7 +317,7 @@ internal sealed class DragonSummonState : FullLockState<DragonSummonPatternSO>
         FacePlayer(ctx);
 
         // 미니 드래곤이 모두 죽기 전까지는 절대로 착지하지 않음
-        bool allDead = _minionsSpawned >= TotalMinions && _minionsAlive <= 0;
+        bool allDead = _minionsSpawned >= _totalMinions && _totalMinions > 0 && _minionsAlive <= 0;
         if (allDead)
         {
             StartLanding(ctx);
@@ -321,8 +333,9 @@ internal sealed class DragonSummonState : FullLockState<DragonSummonPatternSO>
     /// <summary>BreathSweep(메테오 통합)으로 핸드오프하고, 종료 후 WaitMinions로 복귀하도록 예약한다.</summary>
     private void TriggerAirPattern(MonsterContext ctx)
     {
-        // BreathSweep에 메테오가 통합되었으므로 항상 BreathSweep만 사용
+        // BreathSweep에 메테오가 통합되었으므로 항상 BreathSweep만 사용 — 봉인기엔 휩쓸기가 사슬에 막혀(해방기 전용) 화염구 비로(10-03 S2)
         BossPatternSO pattern = Data.BreathSweepPattern;
+        if (pattern == null || pattern.EraLocked) pattern = Data.FireballRainPattern;
         if (pattern == null) return;
 
         var runtimeState = pattern.GetRuntimeState();
@@ -357,22 +370,41 @@ internal sealed class DragonSummonState : FullLockState<DragonSummonPatternSO>
 
     private void SpawnEggs(MonsterContext ctx)
     {
+        _totalMinions = Random.Range(Data.MinSpawnCount, Data.MaxSpawnCount + 1);
+
         if (Data.EggPrefab == null)
         {
-            _minionsSpawned = TotalMinions;
+            _minionsSpawned = _totalMinions;
             return;
         }
 
         var (eggColor, miniColor, breathPrefab) = Data.GetElementAssets();
-        Vector3 center = ctx.Runtime.PlayerTarget != null
-            ? ctx.Runtime.PlayerTarget.position
-            : ctx.Transform.position;
+        // 10-23 B4 사용자 「새끼 용이 위협적이지 않다」 — 체력 150 · 피해 15 고정이라 Ch2 중간 화력(보스 앞 단일 DPS ≈580)에 0.26초 · 한 방이 최대 HP의 1.6%였다.
+        // 위협(Rare) 몬스터와 같은 챕터 · 깊이 · 시기 배율을 곱한다(런 밖 테스트는 Ch2 · 지금 시기) — 에셋 값은 기준치(체력 90 → 봉인기 630 · 피해 45 → 59).
+        var   run      = AppBootstrapper.Instance?.CurrentRun;
+        var   ch2      = ChapterBalance.Of(ChapterId.Chapter2);
+        float hpScale  = run != null ? run.CurrentDifficultyScaleFor(MonsterGrade.Rare) : ch2.HpFor(MonsterGrade.Rare) * EraBalance.Current.HpScale;
+        float atkScale = run != null ? run.CurrentAttackScaleFor(MonsterGrade.Rare)     : ch2.AttackFor(MonsterGrade.Rare) * EraBalance.Current.StatScale;
+        int   miniHp   = Mathf.Max(1, Mathf.RoundToInt(Data.MiniHp * hpScale));
+        int   miniDmg  = Mathf.Max(1, Mathf.RoundToInt(Data.MiniBreathDamage * atkScale));
+        Debug.Log($"[DragonSummon] 새끼 용 {_totalMinions}마리 — 체력 {miniHp} · 브레스 {miniDmg} · 재사용 {Data.MiniBreathCooldown}초");
 
-        for (int i = 0; i < TotalMinions; i++)
+        for (int i = 0; i < _totalMinions; i++)
         {
-            float   angle    = i * 120f * Mathf.Deg2Rad;
-            Vector3 offset   = new Vector3(Mathf.Sin(angle), 0f, Mathf.Cos(angle)) * Data.TriangleRadius;
-            Vector3 ground   = center + offset;
+            int cx = Random.Range(2, DragonBossRoomContext.Width  - 2);
+            int cz = Random.Range(2, DragonBossRoomContext.Height - 2);
+            Vector3 landBase = DragonBossRoomContext.CellToWorld(cx, cz, 0f);
+            Vector3 ground;
+            // 바닥만 — 마스크가 없으면 호버 중인 화룡 캡슐(지면 +15 m) 위에 알이 앉아 새끼 용을 못 잡고 소환 게이트가 영영 안 풀렸다(10-01 감사)
+            if (Physics.Raycast(new Vector3(landBase.x, landBase.y + 50f, landBase.z), Vector3.down, out RaycastHit hit, 100f,
+                                DragonPatternFloorUtils.GroundMask, QueryTriggerInteraction.Ignore))
+                ground = hit.point + Vector3.up * 0.05f;
+            else
+            {
+                ground   = landBase;
+                ground.y = ctx.Runtime.SpawnPosition.y + 0.05f;
+            }
+
             Vector3 spawnPos = ground + Vector3.up * Data.EggDropHeight;
 
             var go  = Object.Instantiate(Data.EggPrefab, spawnPos, Quaternion.identity);
@@ -385,11 +417,11 @@ internal sealed class DragonSummonState : FullLockState<DragonSummonPatternSO>
                 eggColor:           eggColor,
                 miniDragonPrefab:   Data.MiniDragonPrefab,
                 miniScale:          Data.MiniScale,
-                miniHp:             Data.MiniHp,
+                miniHp:             miniHp,
                 miniSpeed:          Data.MiniSpeed,
                 miniBreathRange:    Data.MiniBreathRange,
                 miniBreathCooldown: Data.MiniBreathCooldown,
-                miniBreathDamage:   Data.MiniBreathDamage,
+                miniBreathDamage:   miniDmg,
                 miniBreathSpeed:    Data.MiniBreathSpeed,
                 miniBreathPrefab:   breathPrefab,
                 miniColor:          miniColor,
@@ -412,6 +444,7 @@ internal sealed class DragonSummonState : FullLockState<DragonSummonPatternSO>
 
     private void StartLanding(MonsterContext ctx)
     {
+        GetDragonBB(ctx)?.SetSummonGated(false);   // 새끼 용을 다 잡은 순간 풀린다 — 착지(1~2초)까지 기다리지 않는다(10-29)
         _phase = Phase.Landing;
         _timer = 0f;
         PlayAnim(ctx, Data.LandingStateName);
@@ -472,8 +505,8 @@ internal sealed class DragonSummonState : FullLockState<DragonSummonPatternSO>
         Vector3 dir = ctx.Runtime.PlayerTarget.position - ctx.Transform.position;
         dir.y = 0f;
         if (dir.sqrMagnitude > 0.01f)
-            ctx.Transform.rotation = Quaternion.Slerp(
-                ctx.Transform.rotation, Quaternion.LookRotation(dir), 8f * Time.deltaTime);
+            ctx.Transform.rotation = Quaternion.RotateTowards(ctx.Transform.rotation,   // 초당 180° 상한(10-18 실측 소환 169°/프레임 — 알 생성 긴 프레임)
+                Quaternion.Slerp(ctx.Transform.rotation, Quaternion.LookRotation(dir), 8f * Time.deltaTime), 180f * Time.deltaTime);
     }
 
     private static void RestoreAgent(MonsterContext ctx)

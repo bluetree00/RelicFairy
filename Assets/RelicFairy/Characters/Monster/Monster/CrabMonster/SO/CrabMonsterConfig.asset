@@ -17,6 +17,7 @@ MonoBehaviour:
   playerLayer:
     serializedVersion: 2
     m_Bits: 64
+  visualHeightMeters: 1.12
   stat:
     maxHp: 10
     defense: 6
@@ -28,6 +29,9 @@ MonoBehaviour:
     attackDelay: 0.5
     knockbackForce: 6
     attackShape: {fileID: 0}
+    hitVfxPrefab: {fileID: 0}
+    hitVfxScale: 1
+    hitVfxOffset: {x: 0, y: 0, z: 0}
   detection:
     detectionRange: 6
     chaseGiveUpRange: 10
@@ -38,6 +42,7 @@ MonoBehaviour:
     waypointWaitTime: 1.5
   combat:
     damageApplyDelay: 0.5
+    maxHitsPerAttack: 0
     targetLayer:
       serializedVersion: 2
       m_Bits: 64
@@ -47,6 +52,9 @@ MonoBehaviour:
     patrolStateName: WalkFWD
     chaseStateName: Run
     attackReadyStateName: IdleBattle
+    attackStateName: Attack
+    getHitStateName: GetHit
+    dieStateName: Die
     attackTrigger: Attack01
     getHitTrigger: GetHit
     dieTrigger: Die
@@ -54,23 +62,19 @@ MonoBehaviour:
     speedParam: 
     speedDampTime: 0.1
     crossFadeDuration: 0.15
-  elemental:
-    accumulationThreshold: 100
-    lightning:
-      resistance: 1
-      overrideState: {fileID: 0}
-    water:
-      resistance: 1
-      overrideState: {fileID: 0}
-    fire:
-      resistance: 1
-      overrideState: {fileID: 0}
-    grass:
-      resistance: 1
-      overrideState: {fileID: 0}
-    earth:
-      resistance: 1
-      overrideState: {fileID: 0}
+  drop:
+    coinMin: 5
+    coinMax: 8
+    coinValue: 1
+  death:
+    despawnDelay: 0.5
+    dissolveDuration: 0.35
+    deathVfxKey: MonsterDeathBurst
+    deathVfxScale: 0.99
+    deathVfxHeight: 0.56
+    deathVfxUnscaled: 1
+    killHitStopScale: 0.04
+    killHitStopDuration: 0.09
   specialStates: []
   stateOverrides:
   - {fileID: 11400000, guid: f0a92db5415d4e089862fdab5b7bfb01, type: 2}

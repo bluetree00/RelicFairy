@@ -13,8 +13,11 @@ MonoBehaviour:
   m_Name: Bow_QSkill
   m_EditorClassIdentifier: Assembly-CSharp::SkillSO
   skillName: "\uAD81\uC218\uC758 \uC9D1\uC911"
-  description: "1\uCD08\uAC04 \uCC28\uC9D5 \uD6C4 \uAC15\uD55C \uD654\uC0B4\uC744
-    \uBC1C\uC0AC\uD569\uB2C8\uB2E4."
-  icon: {fileID: 21300000, guid: 636c3f677cdf64846962ea5687092f14, type: 3}
+  description: "누르고 있는 동안 힘을 모으고 떼면 강한 화살을 쏜다. 1초 다 모으면 저절로 쏜다(일찍 떼면 약하게)."
+  icon: {fileID: 21300000, guid: 1150639ef42a7224180b0bf92a96e5ec, type: 3}
+  iconTier2: {fileID: 21300000, guid: 054b694676c8b6947815f2c0ffebb35c, type: 3}
+  iconTier3: {fileID: 21300000, guid: 4a931a1945e03e54292f646f5fe85c8e, type: 3}
+  _tier2Change: "2발 · 발당 50+공격력×1.5"
+  _tier3Change: "1발 · 100+공격력×3 · 착탄 폭발 2m(30%)"
   cooldown: 10
   behavior: {fileID: 11400000, guid: c0563d45c9e64794b3dbb0732ee3d9b2, type: 2}

@@ -60,8 +60,14 @@ public class FGBreathPatternSO : BossPatternSO
 
     // ── 이동 ──────────────────────────────────────────────
     [Header("Breath — Rotation")]
-    [Tooltip("플레이어 추적 회전 속도 (°/s)")]
+    [Tooltip("경고 중 플레이어 추적 회전 속도 (°/s)")]
     public float rotationSpeed = 60f;
+
+    [Tooltip("경고 끝 이 시간(초) 동안은 조준을 고정한다 — 가이드가 판정 색으로 바뀐 뒤 옆으로 비키면 피한다(09-28 「레이저가 플레이어 위치로 바로 쏴서 못 피한다」)")]
+    public float aimLockTime = 0.4f;
+
+    [Tooltip("뿜는 동안 플레이어를 따라 도는 속도 (°/s) — 달리기로 둘레를 돌면 벗어날 수 있게 느리게")]
+    public float breathTrackSpeed = 22f;
 
     // ── 데미지 ────────────────────────────────────────────
     [Header("Breath — Damage")]
@@ -73,11 +79,11 @@ public class FGBreathPatternSO : BossPatternSO
 
     // ── 비주얼 ────────────────────────────────────────────
     [Header("Breath — Visual")]
-    [Tooltip("직사각형 경고 장판 프리팹 (RectWarning 컴포넌트 포함). null이면 표시 안 함.")]
-    public GameObject warningPrefab;
-
     [Tooltip("브레스 이펙트 프리팹 (EarthBeam 등). 보스 왼손 위치에 배치. null이면 재생 안 함.")]
     public GameObject breathVfxPrefab;
+
+    [Tooltip("브레스 VFX 기준 사거리(m). startSpeed=1일 때 파티클이 도달하는 거리. 에디터에서 실측 후 조정.")]
+    public float vfxReferenceLength = 8f;
 
     // ── 사운드 ────────────────────────────────────────────
     [Header("Breath — Sound")]
@@ -117,12 +123,13 @@ public class FGBreathState : FullLockState<FGBreathPatternSO>
     private enum Phase { Warning, BreathStart, Breathing, BreathEnd }
 
     private Phase       _phase;
+    private bool        _aimLocked;
     private float       _timer;
     private float       _damageTimer;
     private float       _currentRange;
     private GameObject  _warningGO;
-    private RectWarning _rectWarning;
     private GameObject  _breathVfxGO;
+    private Transform   _beamBody;
     private AudioSource _beamAudioSource;
     private Bounds      _arenaBounds;
 
@@ -134,6 +141,7 @@ public class FGBreathState : FullLockState<FGBreathPatternSO>
 
     public override void Enter(MonsterContext ctx)
     {
+        _aimLocked = false;
         _phase        = Phase.Warning;
         _timer        = 0f;
         _damageTimer  = 0f;
@@ -161,15 +169,23 @@ public class FGBreathState : FullLockState<FGBreathPatternSO>
         {
             // ── Warning : 경고장판 서서히 표시, 보스가 플레이어 방향 추적 ──
             case Phase.Warning:
-                RotateTowardPlayer(ctx);
-                UpdateWarningTransform(ctx);
+                if (_timer < Data.warningDuration - Data.aimLockTime)
+                {
+                    RotateTowardPlayer(ctx, Data.rotationSpeed);
+                    UpdateWarningTransform(ctx);
+                }
+                else if (!_aimLocked)
+                {
+                    _aimLocked = true;
+                    PatternGuideHelper.Arm(_warningGO);   // 조준 고정 — 이제 줄이 안 움직인다(피할 때)
+                }
 
-                if (_rectWarning != null && Data.warningDuration > 0f)
-                    _rectWarning.SetFillProgress(_timer / Data.warningDuration);
+                if (Data.warningDuration > 0f)
+                    PatternGuideHelper.SetProgress(_warningGO, _timer / Data.warningDuration);
 
                 if (_timer >= Data.warningDuration)
                 {
-                    DespawnWarning();
+                    PatternGuideHelper.Arm(_warningGO);   // 뿜기 시작까지 판정 색으로 — 브레스가 나오면 이펙트가 대신한다
                     _timer = 0f;
                     _phase = Phase.BreathStart;
                     PlayAnim(ctx, AnimBreathStart, 0.1f);
@@ -183,6 +199,7 @@ public class FGBreathState : FullLockState<FGBreathPatternSO>
                     _timer       = 0f;
                     _damageTimer = 0f;
                     _phase       = Phase.Breathing;
+                    // 가이드는 지우지 않는다 — 뿜는 동안 판정 줄을 보스와 함께 돌려 보여 준다(10-01: 이펙트만으로는 줄 폭 · 끝이 안 읽혔다)
                     SpawnBreathVfx(ctx);
                     PlayAnim(ctx, AnimBreathLoop, 0.05f);
                 }
@@ -202,8 +219,12 @@ public class FGBreathState : FullLockState<FGBreathPatternSO>
                 }
 
                 UpdateCurrentRange(ctx);
-                RotateTowardPlayer(ctx);
+                // 뿜기 시작 0.45초는 굳힌 방향 그대로 — 뿜자마자 다시 따라 돌아 첫 틱이 예고 밖이었다(10-13 검증)
+                if (_timer >= PatternGuideHelper.MinLead * SpeedMult(ctx))
+                    RotateTowardPlayer(ctx, Data.breathTrackSpeed);
+                UpdateWarningTransform(ctx);   // 판정 줄이 보스를 따라 돈다
                 UpdateBreathVfxTransform(ctx);
+                SyncBreathEffectScale();
 
                 _damageTimer += dt;
                 if (_damageTimer >= Data.damageTick)
@@ -216,6 +237,7 @@ public class FGBreathState : FullLockState<FGBreathPatternSO>
                 {
                     _timer = 0f;
                     _phase = Phase.BreathEnd;
+                    DespawnWarning();
                     StopBreathVfx();
                     PlayAnim(ctx, AnimBreathEnd, 0.1f);
                 }
@@ -269,7 +291,7 @@ public class FGBreathState : FullLockState<FGBreathPatternSO>
         if (forward.sqrMagnitude < 0.0001f) return Data.range;
         forward.Normalize();
 
-        float result = Data.range;
+        float result = float.MaxValue;
         if (Mathf.Abs(forward.x) > 0.0001f)
         {
             float bx = forward.x > 0f ? _arenaBounds.max.x : _arenaBounds.min.x;
@@ -282,7 +304,7 @@ public class FGBreathState : FullLockState<FGBreathPatternSO>
             float t  = (bz - origin.z) / forward.z;
             if (t > 0f) result = Mathf.Min(result, t);
         }
-        return result;
+        return result < float.MaxValue ? result : Data.range;
     }
 
     // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -298,7 +320,7 @@ public class FGBreathState : FullLockState<FGBreathPatternSO>
             ctx.Transform.rotation = Quaternion.LookRotation(dir);
     }
 
-    private void RotateTowardPlayer(MonsterContext ctx)
+    private void RotateTowardPlayer(MonsterContext ctx, float degPerSec)
     {
         if (ctx.Runtime.PlayerTarget == null) return;
         Vector3 dir = ctx.Runtime.PlayerTarget.position - ctx.Transform.position;
@@ -307,7 +329,7 @@ public class FGBreathState : FullLockState<FGBreathPatternSO>
 
         Quaternion target = Quaternion.LookRotation(dir);
         ctx.Transform.rotation = Quaternion.RotateTowards(
-            ctx.Transform.rotation, target, Data.rotationSpeed * Time.deltaTime);
+            ctx.Transform.rotation, target, degPerSec * Time.deltaTime);
     }
 
     // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -330,13 +352,16 @@ public class FGBreathState : FullLockState<FGBreathPatternSO>
         if (player == null) return;
 
         int dmg = Mathf.Max(1, (int)(ctx.Config.stat.attackPower * Data.damageMultiplier));
-        player.TakeDamage(dmg);
+        player.TakeDamage(dmg, ctx.Monster.gameObject, false, HitWeight.Light);   // 브레스 틱 — 약
 
         if (Data.knockbackMultiplier > 0f)
         {
-            Vector3 knock = new Vector3(
-                ctx.Transform.forward.x, 0.1f, ctx.Transform.forward.z).normalized;
-            player.ApplyKnockback(knock * ctx.Config.stat.knockbackForce * Data.knockbackMultiplier);
+            // 빔 옆(플레이어가 있는 쪽)으로 밀고 이동은 잠그지 않는다 — 틱마다 0.3초씩 잠그고 빔 방향으로 밀어
+            // 한 번 맞으면 걸어서 못 빠져나왔다(10-08 점검: 최대 11틱)
+            Vector3 right = Vector3.Cross(Vector3.up, ctx.Transform.forward);
+            float   side  = Vector3.Dot(toPlayer, right) >= 0f ? 1f : -1f;
+            Vector3 knock = (right * side + Vector3.up * 0.1f).normalized;
+            player.ApplyKnockback(knock * ctx.Config.stat.knockbackForce * Data.knockbackMultiplier, 0f);
         }
     }
 
@@ -346,35 +371,17 @@ public class FGBreathState : FullLockState<FGBreathPatternSO>
 
     private void SpawnWarning(MonsterContext ctx)
     {
-        if (Data.warningPrefab == null) return;
-
-        Vector3 pos = ctx.Transform.position;
-        pos.y += 0.02f;
-
-        _warningGO = Managers.ObjectPooler.SpawnFromPrefab(Data.warningPrefab, ObjectPoolerManager.PoolType.Effect, pos, ctx.Transform.rotation);
-        // 피벗이 근거리 끝 → scale Z = 사정거리(맵 경계까지), X = 폭
-        _warningGO.transform.localScale = new Vector3(Data.width, 1f, GetFullRange(ctx));
-
-        _rectWarning = _warningGO.GetComponent<RectWarning>();
-        _rectWarning?.SetFillProgress(0f);
+        // 보스 발밑에서 앞으로 사정거리(맵 경계까지) · 폭 width — 예전 직사각형 장판과 같은 자리
+        _warningGO = PatternGuideHelper.Prepare(
+            PatternGuideHelper.Beam(ctx.Transform.position, ctx.Transform.forward, GetFullRange(ctx), Data.width, PatternGuideHelper.Telegraph),
+            ForestGuardianMonster.GuideFlow);
     }
 
-    /// <summary>Warning 중 보스 회전에 따라 경고 장판 위치·회전 갱신.</summary>
+    /// <summary>Warning 중 보스 회전에 따라 가이드 위치·회전 갱신.</summary>
     private void UpdateWarningTransform(MonsterContext ctx)
-    {
-        if (_warningGO == null) return;
-        Vector3 pos = ctx.Transform.position;
-        pos.y += 0.02f;
-        _warningGO.transform.SetPositionAndRotation(pos, ctx.Transform.rotation);
-    }
+        => PatternGuideHelper.PlaceBeam(_warningGO, ctx.Transform.position, ctx.Transform.forward, GetFullRange(ctx), Data.width);
 
-    private void DespawnWarning()
-    {
-        if (_warningGO == null) return;
-        Managers.ObjectPooler.Despawn(_warningGO);
-        _warningGO   = null;
-        _rectWarning = null;
-    }
+    private void DespawnWarning() => PatternGuideHelper.SafeDestroy(ref _warningGO);
 
     // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
     // 브레스 VFX
@@ -385,6 +392,7 @@ public class FGBreathState : FullLockState<FGBreathPatternSO>
         if (Data.breathVfxPrefab != null)
         {
             _breathVfxGO = Managers.ObjectPooler.SpawnFromPrefab(Data.breathVfxPrefab, ObjectPoolerManager.PoolType.Effect, ctx.Transform.position, Quaternion.identity);
+            _beamBody = _breathVfxGO.transform.Find("BeamBody/BeamBody");
             UpdateBreathVfxTransform(ctx);
 
             // Phase 2에서 파티클 VFX를 애니메이션 속도와 동기화 후 Play
@@ -421,19 +429,22 @@ public class FGBreathState : FullLockState<FGBreathPatternSO>
         _breathVfxGO.transform.SetPositionAndRotation(
             origin,
             Quaternion.LookRotation(ctx.Transform.forward));
+    }
 
-        // BeamBody Z 스케일을 현재 사거리(_currentRange)에 맞춰 매 프레임 갱신
-        var beamBody = _breathVfxGO.transform.Find("BeamBody");
-        if (beamBody != null)
-        {
-            Vector3 s = beamBody.localScale;
-            s.z = _currentRange > 0f ? _currentRange : Data.range;
-            beamBody.localScale = s;
-        }
+    private void SyncBreathEffectScale()
+    {
+        if (_beamBody == null) return;
+        float reference = Mathf.Max(0.01f, Data.vfxReferenceLength);
+        float scaleZ    = Mathf.Max(0.01f, _currentRange / reference);
+        Vector3 s = _beamBody.localScale;
+        s.z = scaleZ;
+        _beamBody.localScale = s;
     }
 
     private void StopBreathVfx()
     {
+        _beamBody = null;
+
         if (_breathVfxGO != null)
         {
             float maxLifetime = 0f;

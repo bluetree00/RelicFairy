@@ -441,6 +441,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 7227992635940433738}
+  - component: {fileID: 8865535000748469090}
   m_Layer: 0
   m_Name: '@GameRun'
   m_TagString: Untagged
@@ -469,6 +470,27 @@ Transform:
   - {fileID: 1930501685974639428}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &8865535000748469090
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4315083412335307189}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: faf3bd5213470904da7da66a1bf6f718, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::EnemyCompassHud
+  bossIcons:
+  - bossId: forestguardian
+    icon: {fileID: 2800000, guid: e55767e818bf1784db57c83a1c3bd877, type: 3}
+  - bossId: dragon
+    icon: {fileID: 2800000, guid: 5b823f4ce67e7e144aa871eeb98ade5d, type: 3}
+  - bossId: deathknight
+    icon: {fileID: 2800000, guid: c03a3158e4070f147957e1670453bc79, type: 3}
+  - bossId: lich
+    icon: {fileID: 2800000, guid: 436a47fac59ff3841ba73ee91093fae7, type: 3}
 --- !u!1 &5356698647556854139
 GameObject:
   m_ObjectHideFlags: 0
@@ -950,6 +972,7 @@ MonoBehaviour:
   playerPrefabKey: 
   startBodyKey: PlayerCharacter
   debugDefaultWeaponKey: T3_Katana
+  debugDefaultWeaponSlot1Key: 
   debugDefaultRelic: {fileID: 11400000, guid: 0296196c76b8a14448eba2486d733d86, type: 2}
   directCombatMapPrefabKey: 
   playerSpawnPoint: {fileID: 7189097491912087768}
@@ -961,14 +984,11 @@ MonoBehaviour:
   startRoomMapKey: 
   startWithZoneLayout: 1
   runFlowController: {fileID: 0}
+  debugBossThresholdOverride: 0
   startRoomDialogueSO: {fileID: 0}
   characterPickupPrefabs:
   - {fileID: 1566606819545522146, guid: 68ccc7cc0f9498246b459a83571e3c1b, type: 3}
-  weaponPickupPrefabs:
-  - {fileID: 6690277064601983092, guid: ebcb55c7fe8fe1e4db6c3312e7953481, type: 3}
-  - {fileID: 3282498442510412308, guid: 70db2f5a193e2c44288aeeaa9562b402, type: 3}
-  - {fileID: 4475404787651935498, guid: b235161e39eab2a4ebe0e5e154be0da0, type: 3}
-  - {fileID: 211444737294688988, guid: b301e4af27f588b4294ba3ce4a5c5628, type: 3}
+  weaponPickupPrefabs: []
   startGatePrefab: {fileID: 3370721773177374504, guid: 6fbc55cf5fb2d504382e9cc2bb096150,
     type: 3}
   blockPalette: {fileID: 0}
@@ -983,6 +1003,8 @@ MonoBehaviour:
   blockBaseY: -0.1
   wallLayers: 12
   procDoorCorridorLength: 12
+  roomBoundaryEdgePrefab: {fileID: 5724855086228971068, guid: 209bc0cf0262e924fa1311bfbfc618e2,
+    type: 3}
   shopSlotCount: 3
   blockShopStallPrefab: {fileID: 5608813811190350905, guid: d3719a5f59ab7214eb3382b0d7490ca8,
     type: 3}
@@ -995,30 +1017,43 @@ MonoBehaviour:
   shopPriceTable: {fileID: 11400000, guid: 2949d10f21086224384d054a24e55ace, type: 2}
   luckRollTable: {fileID: 11400000, guid: 4d1eb6308887f1c4faa5035e4e3cb010, type: 2}
   shopNpcAddressableKey: Shop/ShopNpc
+  crucibleNpcAddressableKey: Crucible/CrucibleNpc
+  refineryNpcAddressableKey: Refinery/RefineryNpc
   crucibleDecorPrefabs:
-  - {fileID: 1031028762, guid: abc00000000008081074528185519464, type: 3}
-  - {fileID: 1031121775, guid: abc00000000016458457109440764598, type: 3}
+  - {fileID: 1031154280, guid: fc06ea7817163aa478270910e7a62c9b, type: 3}
+  - {fileID: 1031133249, guid: abc00000000015643687227068478607, type: 3}
+  - {fileID: 1031125255, guid: abc00000000016046054027493975012, type: 3}
   - {fileID: 1031121807, guid: abc00000000015621552751496305851, type: 3}
-  - {fileID: 1031120874, guid: abc00000000016499392018549566722, type: 3}
-  - {fileID: 1031121422, guid: abc00000000014108594664492169955, type: 3}
-  - {fileID: 1031125914, guid: abc00000000007992870104272310159, type: 3}
+  - {fileID: 1031121775, guid: abc00000000016458457109440764598, type: 3}
+  - {fileID: 1031125255, guid: abc00000000016046054027493975012, type: 3}
   refineryDecorPrefabs:
   - {fileID: 1031120808, guid: abc00000000006235341517758020108, type: 3}
-  - {fileID: 1031119978, guid: abc00000000012857661513297908409, type: 3}
-  - {fileID: 1111877795530166, guid: 3f122a074538fc646b8821db82fbbbb8, type: 3}
-  - {fileID: 1109459705200030, guid: 70b62e0f3bbfee4409228673d6c15926, type: 3}
-  - {fileID: 1266006545755398, guid: aafb963400638ab46a33e9fe42afa648, type: 3}
-  - {fileID: 1031126677, guid: abc00000000003765560827245543622, type: 3}
-  - {fileID: 1031121356, guid: abc00000000008136434539379879985, type: 3}
+  - {fileID: 1031125168, guid: abc00000000011903491689814018322, type: 3}
+  - {fileID: 1031125168, guid: abc00000000011903491689814018322, type: 3}
+  - {fileID: 1031215750, guid: 4b1a09bb9e920a3498e52069771c6c7d, type: 3}
+  - {fileID: 1031215750, guid: 4b1a09bb9e920a3498e52069771c6c7d, type: 3}
+  - {fileID: 1031193159, guid: abc00000000004296640841299297431, type: 3}
+  - {fileID: 1031193159, guid: abc00000000004296640841299297431, type: 3}
   shopDecorPrefabs:
-  - {fileID: 1031122377, guid: abc00000000007302310710973540387, type: 3}
-  - {fileID: 1031120874, guid: abc00000000016499392018549566722, type: 3}
-  - {fileID: 1031124202, guid: abc00000000002172541701657370729, type: 3}
+  - {fileID: 1031125255, guid: 17230a1d362ad054b861b359a92c85cb, type: 3}
+  - {fileID: 1031133249, guid: abc00000000015643687227068478607, type: 3}
+  - {fileID: 1031122861, guid: abc00000000002614720658100183122, type: 3}
+  - {fileID: 1031125335, guid: abc00000000017571627186857291174, type: 3}
+  - {fileID: 1031121807, guid: abc00000000015621552751496305851, type: 3}
+  - {fileID: 1031125315, guid: abc00000000006124188255983471373, type: 3}
+  - {fileID: 1031125255, guid: abc00000000016046054027493975012, type: 3}
+  restFirePrefab: {fileID: 1031154280, guid: 054b71434243e0f429eba442fc6f2298, type: 3}
+  restDecorPrefabs:
+  - {fileID: 1031046526, guid: 210c7b28c46ae724ba24b0d309e59ff8, type: 3}
+  - {fileID: 1031125255, guid: abc00000000016046054027493975012, type: 3}
+  - {fileID: 1031133249, guid: abc00000000015643687227068478607, type: 3}
+  - {fileID: 1031125315, guid: abc00000000006124188255983471373, type: 3}
   - {fileID: 1031121775, guid: abc00000000016458457109440764598, type: 3}
-  - {fileID: 1031121356, guid: abc00000000008136434539379879985, type: 3}
+  chapterSpringPrefab: {fileID: 1031144379, guid: f32cf65469cd7c3419ce2e9f6ff0ab44,
+    type: 3}
   shopWeaponSlotFallback: 1
-  shopRerollEnabled: 0
-  shopRerollCost: 50
+  shopRerollEnabled: 1
+  shopRerollCost: 10
   clearEndEffectPrefab: {fileID: 8117584988822686635, guid: a61117abe58ca5e4984969cb5c8e33b6,
     type: 3}
   clearEndEffect2Prefab: {fileID: 3606566459220164321, guid: 1f4f93d25102e9f49884560a79fc4185,
@@ -1030,12 +1065,18 @@ MonoBehaviour:
   - {fileID: 11400000, guid: d8b74005d32ef8841bffc0aa06a52452, type: 2}
   decorationCatalogs:
   - {fileID: 11400000, guid: a0e4b1bdd0e55524e81ee90adceeda4f, type: 2}
-  - {fileID: 11400000, guid: 8da2fca1ba714d8c974c330efda6c05c, type: 2}
   - {fileID: 11400000, guid: b910ecc1c1bbcbd4c8299187517c2489, type: 2}
   - {fileID: 11400000, guid: 7909de08ad09e004a944a43f51512e65, type: 2}
   - {fileID: 11400000, guid: 4b4f07306239f16488bca7a61cb44a78, type: 2}
-  covenantDataTable: {fileID: 0}
+  - {fileID: 11400000, guid: 8da2fca1ba714d8c974c330efda6c05c, type: 2}
   essenceTracker: {fileID: 0}
+  exileFallClip: {fileID: 7400002, guid: b7a64e0ef3758e147bf2495200625a65, type: 3}
+  exileDownClip: {fileID: 7400002, guid: c6221b0c83382414d9141f17453924ea, type: 3}
+  exileGetUpClip: {fileID: 7400002, guid: a49f0878d8be29845b72eafaf0f28296, type: 3}
+  exileRoars:
+  - {fileID: 8300000, guid: 3a39861fff5dbef4bbb1fd94e286c037, type: 3}
+  - {fileID: 8300000, guid: 1d70c1c40e448d54a8efaab06e24ca83, type: 3}
+  - {fileID: 8300000, guid: 7f0d41ccc31864540a18d071e7651837, type: 3}
 --- !u!1 &7934002030709558994
 GameObject:
   m_ObjectHideFlags: 0
@@ -1342,6 +1383,7 @@ MonoBehaviour:
   startRoomTourHeight: 6
   startRoomTourArc: 90
   startRoomPlayerBlendDuration: 1.2
+  startRoomHandoffTimeout: 8
   startRoomTourFrameDuration: 0.5
   startRoomTourFrameAspect: 2.39
   startRoomTourDimAlpha: 0.2
@@ -1376,6 +1418,9 @@ MonoBehaviour:
   dkPlayerOrbitTop: {x: 5, y: 2}
   dkPlayerOrbitMiddle: {x: 5, y: 2}
   dkPlayerOrbitBottom: {x: 5, y: 4.7}
+  processionalOrbitTop: {x: 5, y: 12}
+  processionalOrbitMiddle: {x: 2.5, y: 13}
+  processionalOrbitBottom: {x: 0.8, y: 12}
   topDownHeight: 35
   topDownAscendDuration: 1.2
 --- !u!114 &2049533231868588447
@@ -1422,9 +1467,12 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CameraOcclusionFader
   occlusionMask:
     serializedVersion: 2
-    m_Bits: 256
+    m_Bits: 257
   castRadius: 0.3
+  nearDistance: 8
+  nearRadius: 2.5
   hiddenAlpha: 0.15
+  nearHiddenAlpha: 0.06
   fadeSpeed: 8
 --- !u!1 &8306153510566958176
 GameObject:

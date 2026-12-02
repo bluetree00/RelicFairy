@@ -82,10 +82,24 @@ public abstract class GroundFieldBase : MonoBehaviour
         _auraHandle = 0;
     }
 
+    private static int s_groundMask = -1;
+
+    // 공중 위치(공중 몬스터 피격 등)에 장판이 떠있지 않도록 Ground 레이어 기준으로 Y를 스냅한다.
+    private static Vector3 SnapToFloor(Vector3 pos)
+    {
+        if (s_groundMask < 0)
+            s_groundMask = 1 << LayerMask.NameToLayer("Ground");
+
+        var origin = new Vector3(pos.x, pos.y + 50f, pos.z);
+        return Physics.Raycast(origin, Vector3.down, out RaycastHit hit, 100f, s_groundMask)
+            ? new Vector3(pos.x, hit.point.y, pos.z)
+            : pos;
+    }
+
     /// <summary>장판 생성 초기화. 고정 위치(추적 없음).</summary>
     public virtual void Initialize(Vector3 position, float radius, float lifetime, GameObject instigator)
     {
-        transform.position = position;
+        transform.position = SnapToFloor(position);
         _radius       = Mathf.Max(0.1f, radius);
         _lifetime     = Mathf.Max(0f, lifetime);
         _instigator   = instigator;
@@ -106,6 +120,20 @@ public abstract class GroundFieldBase : MonoBehaviour
 
     /// <summary>플레이어 등 대상을 추적하는 장판으로 전환(빛 4단계 빛장판).</summary>
     public void SetFollow(Transform target) => _followTarget = target;
+
+    /// <summary>남은 수명을 늘린다(유물 성장 v2 들불 — 불안개 지속 2배).</summary>
+    public void ExtendLife(float seconds)
+    {
+        if (seconds <= 0f) return;
+        _lifetime += seconds;
+        // 오라는 붙일 때의 수명으로 꺼진다 — 같은 키로 다시 걸면 남은 수명까지 늘어난다(재부여 = top-up).
+        // 안 그러면 늘어난 절반이 보이지 않는 장판이었다(10-12 B6).
+        if (_auraHandle != 0 && FieldElement.HasValue)
+            _auraHandle = ElementVfxPlayer.AttachAura(FieldElement.Value, transform, Remaining, _radius);
+    }
+
+    /// <summary>남은 수명(초).</summary>
+    public float Remaining => Mathf.Max(0f, _lifetime - _age);
 
     protected virtual void Update()
     {

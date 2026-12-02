@@ -55,6 +55,7 @@ ExportedObj/
 *.csproj
 *.unityproj
 *.sln
+*.slnx
 *.suo
 *.tmp
 *.user
@@ -86,6 +87,15 @@ Thumbs.db
 *.log
 *.bak
 *.orig
+
+# 본체가 무시되는 파일의 .meta 는 함께 무시한다.
+# .meta 만 올라가면 다른 작업자 Unity 에서 대상 없는 고아 meta 경고가 뜬다.
+*.bak.meta
+*.orig.meta
+*.unitypackage.meta
+
+# 에디터 작업 중 남기는 스크린샷/캡처 산출물
+/Captures/
 
 # ----------------------------
 # Crash reports
@@ -138,3 +148,14 @@ crashlytics-build.properties
 
 # 외부 에셋 원본 보관소 (로컬 유지, git 추적 제외) — 사용분은 RelicFairy/_Imported로 이동됨
 Assets/_ThirdParty/
+
+# UI 프리팹 베이크 백업 (로컬 유지, git 추적 제외)
+# UIPrefabBaker가 덮어쓰기 전 타임스탬프 사본을 쌓는 생성물이라 베이크할 때마다 늘어난다.
+# 소스가 아니므로 공유 브랜치에 올리지 않는다 — 되돌리기는 git 히스토리로 한다.
+Assets/RelicFairy/UI/_PrefabBackup/
+Assets/RelicFairy/UI/_PrefabBackup.meta
+
+# 셸 리다이렉트 사고물 — Windows엔 /dev/null이 없어 `> dev/null`이 실제 폴더를 만든다
+/dev/
+# 파이썬 캐시
+__pycache__/

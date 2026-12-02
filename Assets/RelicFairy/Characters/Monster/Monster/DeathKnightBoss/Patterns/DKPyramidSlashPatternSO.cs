@@ -100,14 +100,17 @@ public class DKPyramidSlashState : FullLockState<DKPyramidSlashPatternSO>
     private List<RingEntry> _ringList;
     private int             _ringIdx;
     private float           _hitPhaseEnd;
+    private float           _armAt = -1f;   // 지금 깔린 세트의 첫 링 시각 — 판정 0.25초 전 붉게
 
     private Vector2Int   _bossCell;
     private DKSwordColor _swordColor;
+    private bool         _introLethal;   // 인트로 — 피해도 끝난다(11-02 Q4)
 
     public DKPyramidSlashState(DKPyramidSlashPatternSO data) : base(data) { }
 
     public override void Enter(MonsterContext ctx)
     {
+        (ctx.Monster as DeathKnightBossMonster)?.AnnounceBigSkill(DeathKnightBossMonster.BigSkill.Pyramid);   // 기술 이름 + 처음이면 멀린 요령(10-11)
         _phase           = Phase.Tiles;
         _timer           = 0f;
         _tiles           = new List<DKTileInfo>();
@@ -117,6 +120,8 @@ public class DKPyramidSlashState : FullLockState<DKPyramidSlashPatternSO>
         _shown1 = _shown2 = _shown3 = _cleared = false;
         _ringList        = null;
         _ringIdx         = 0;
+        _armAt           = -1f;
+        _introLethal     = IntroBootstrapper.Instance != null;
 
         var anchor = (ctx.Monster as DeathKnightBossMonster)?.PyramidStrikeAnchor;
         _bossCell   = DKBossRoomContext.WorldToCell(anchor != null ? anchor.position : ctx.Transform.position);
@@ -135,6 +140,7 @@ public class DKPyramidSlashState : FullLockState<DKPyramidSlashPatternSO>
     public override void Update(MonsterContext ctx)
     {
         _timer += Time.deltaTime * AnimSpeed(ctx);
+        DKPage2Zone.SettleAfterSwing(ctx, AnimName);   // 휘두른 끝 자세로 서 있지 않게 — 남은 라운드는 기본 자세로
 
         if (_phase == Phase.Tiles) UpdateTilePhase(ctx);
         else if (_phase == Phase.Hits) UpdateHitPhase(ctx);
@@ -153,6 +159,7 @@ public class DKPyramidSlashState : FullLockState<DKPyramidSlashPatternSO>
             DKGridPatternHelper.DestroyTiles(_tiles);
             _tiles = SpawnRingTiles(Pattern1(), maxRing);
             _edges = DKGridPatternHelper.SpawnBoundaryEdges(_tiles, Data.edgePrefab);
+            (ctx.Monster as DeathKnightBossMonster)?.CueSwordFloor();   // 첫 배치에만 — 검 색 ↔ 바닥 신호(10-03 개선 2-2)
         }
         if (!_shown2 && _timer >= Data.hitTime2)
         {
@@ -170,11 +177,11 @@ public class DKPyramidSlashState : FullLockState<DKPyramidSlashPatternSO>
             _tiles = SpawnRingTiles(Pattern1(), maxRing);
             _edges = DKGridPatternHelper.SpawnBoundaryEdges(_tiles, Data.edgePrefab);
         }
+        if (_shown3) DKGridPatternHelper.ArmBefore(_timer, Data.hitTime3 + Data.holdDuration, _tiles, _swordColor);   // 판정 0.25초 전 위험 칸을 붉게(10-11) — 첫 세트(패턴 1) 칸
         if (_shown3 && !_cleared && _timer >= Data.hitTime3 + Data.holdDuration)
         {
             _cleared = true;
-            DKGridPatternHelper.DestroyEdges(_edges);
-            DKGridPatternHelper.DestroyTiles(_tiles);
+            // 첫 세트(패턴 1) 칸은 그 세트 마지막 링까지 둔다 — 예고 = 판정(10-13 검증: 칸을 걷은 뒤 세 세트가 바닥 표시 없이 터졌다)
             _timer  = 0f;
             BuildRingList();
             _phase  = Phase.Hits;
@@ -216,6 +223,7 @@ public class DKPyramidSlashState : FullLockState<DKPyramidSlashPatternSO>
 
     private void UpdateHitPhase(MonsterContext ctx)
     {
+        if (_armAt >= 0f) DKGridPatternHelper.ArmBefore(_timer, _armAt, _tiles, _swordColor);   // 다음 세트 첫 링 0.25초 전 붉게
         while (_ringIdx < _ringList.Count && _timer >= _ringList[_ringIdx].fireTime)
         {
             var e = _ringList[_ringIdx];
@@ -227,11 +235,28 @@ public class DKPyramidSlashState : FullLockState<DKPyramidSlashPatternSO>
                 Data.impactVfxPrefab, _bossCell, e.ring, _swordColor);
             DKGridPatternHelper.TriggerRingDamage(
                 ctx, _bossCell, e.ring, Data.damageMultiplier, Data.knockbackMultiplier);
+            if (_introLethal) IntroFinish(ctx, e.ring, force: false);
             // §3 타격감 — 세트 첫 링에서만 히트스톱
             if (_ringIdx % 3 == 0)
                 BossImpactFeedback.TriggerHitStop(0.1f);
             BossImpactFeedback.TriggerCameraShake(0.12f, 0.28f);
             _ringIdx++;
+            // 세트가 끝났다 — 다음 세트 칸을 깐다(다음 첫 링까지 ringStep + hitGap 앞섬). 다 끝나면 걷는다
+            bool lastOfSet = _ringIdx >= _ringList.Count || _ringList[_ringIdx].setIndex != e.setIndex;
+            if (lastOfSet)
+            {
+                if (_introLethal && e.setIndex == 0) IntroFinish(ctx, e.ring, force: true);   // 첫 세트가 서 있는 링을 비켜 갔다 — 그 자리에 한 번 더
+                DKGridPatternHelper.DestroyEdges(_edges);
+                DKGridPatternHelper.DestroyTiles(_tiles);
+                _armAt = -1f;
+                if (_ringIdx < _ringList.Count)
+                {
+                    var next = _ringList[_ringIdx];
+                    _tiles = SpawnRingTiles(next.isPattern2 ? Pattern2() : Pattern1(), Data.ringCount - 1);
+                    _edges = DKGridPatternHelper.SpawnBoundaryEdges(_tiles, Data.edgePrefab);
+                    _armAt = next.fireTime;
+                }
+            }
         }
 
         if (_ringIdx >= _ringList.Count && _timer >= _hitPhaseEnd)
@@ -239,6 +264,30 @@ public class DKPyramidSlashState : FullLockState<DKPyramidSlashPatternSO>
             _phase = Phase.Done;
             ctx.Monster.ChangeState<AttackReadyState>();
         }
+    }
+
+    /// <summary>
+    /// 인트로 마무리 — 피해도 끝난다(11-02 사용자 「인트로 보스 공격을 다 피하면 영원히 안 끝난다 — 패턴에 맞고 바로 죽게」).
+    /// 서 있는 링이 터지면 구르기 · 저스트 회피 · 무적과 무관하게 쓰러뜨리고, 첫 세트가 그 링을 비켜 갔으면(<paramref name="force"/>)
+    /// 세트 끝에 그 자리 링을 한 번 더 터뜨린다. 쓰러짐은 평소 사망 경로(NotifyHpDepleted → 인트로 사망 처리)를 탄다. 본편은 그대로.
+    /// </summary>
+    private void IntroFinish(MonsterContext ctx, int ring, bool force)
+    {
+        var target = ctx?.Runtime?.PlayerTarget;
+        if (target == null || !target.TryGetComponent(out PlayerController player) || player.RuntimeStats.Hp <= 0) return;
+        Vector2Int pc  = DKBossRoomContext.WorldToCell(target.position);
+        int playerRing = Mathf.Max(Mathf.Abs(pc.x - _bossCell.x), Mathf.Abs(pc.y - _bossCell.y));
+        if (!force && playerRing != ring) return;
+        if (force)
+        {
+            int r = Mathf.Clamp(playerRing, 0, Data.ringCount - 1);
+            DKGridPatternHelper.SpawnRingPerimeterVfx(Data.impactVfxPrefab, _bossCell, r, _swordColor);
+            DKGridPatternHelper.TriggerRingDamage(ctx, _bossCell, r, Data.damageMultiplier, Data.knockbackMultiplier);
+            BossImpactFeedback.TriggerCameraShake(0.12f, 0.28f);
+            if (player.RuntimeStats.Hp <= 0) return;
+        }
+        player.RuntimeStats.SetHp(0);
+        player.NotifyHpDepleted();
     }
 
     // ── 색상 규칙 ────────────────────────────────────────────
@@ -285,7 +334,7 @@ public class DKPyramidSlashState : FullLockState<DKPyramidSlashPatternSO>
                 ? Data.whiteTilePrefab : Data.blackTilePrefab;
             if (prefab == null) continue;
 
-            Vector3    pos = DKBossRoomContext.CellToWorld(cell.x, cell.y, 0.05f);
+            Vector3    pos = DKBossRoomContext.TileToWorld(cell.x, cell.y, 0.05f);   // 칸마다 실제 바닥 위(11-11)
             GameObject go  = BossEffectPool.Spawn(prefab, pos, Quaternion.Euler(-90f, 0f, 0f));
             if (go == null) continue;
             go.transform.localScale = Vector3.one * DKBossRoomContext.CellSize;
@@ -300,7 +349,7 @@ public class DKPyramidSlashState : FullLockState<DKPyramidSlashPatternSO>
     {
         if (_barrierVfx != null)
         {
-            BossEffectPool.Release(_barrierVfx);
+            UnityEngine.Object.Destroy(_barrierVfx);
             _barrierVfx = null;
         }
         ReleaseBarrier();
@@ -374,7 +423,8 @@ public class DKPyramidSlashState : FullLockState<DKPyramidSlashPatternSO>
             DKBossRoomContext.WorldCenter.y,
             (minWorld.z + maxWorld.z) * 0.5f);
 
-        _barrierVfx = BossEffectPool.Spawn(
+        // 풀에서 꺼내지 않는다 — 자식 끄기 · 재생 속도 · 반투명을 바꾸므로 같은 태극 이펙트를 쓰는 다른 패턴에 남았다(10-11 이펙트 톤 점검)
+        _barrierVfx = UnityEngine.Object.Instantiate(
             Data.barrierPrefab,
             center + Vector3.up * Data.barrierVfxYOffset,
             Quaternion.identity);
@@ -481,7 +531,10 @@ public class DKPyramidSlashState : FullLockState<DKPyramidSlashPatternSO>
         Vector3 lookDir = ctx.Transform.position - player.transform.position;
         lookDir.y = 0f;
         if (lookDir.sqrMagnitude > 0.001f)
-            player.transform.rotation = Quaternion.LookRotation(lookDir);
+            // transform.rotation 직접 대입이 아니라 RequestFacing으로 넘긴다 — 회전의 주인은
+            // PlayerController.ApplyFacing 하나다. 직접 쓰면 다음 물리 스텝에 그쪽이 다시 덮어써서
+            // 강제 회전이 한 프레임 만에 풀린다.
+            player.RequestFacing(Quaternion.LookRotation(lookDir));
     }
 
     private Vector2Int FindPlayerSnapCell(MonsterContext ctx, int maxRing)

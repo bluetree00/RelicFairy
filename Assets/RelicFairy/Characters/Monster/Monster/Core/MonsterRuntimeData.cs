@@ -52,6 +52,8 @@ public class MonsterRuntimeData
     // ── 위장 감지 ──────────────────────────────────────────
     /// <summary>위장 상태에서 플레이어에게 공격당한 적 있는지. 미믹 등 공격 감지형 몬스터에서 사용.</summary>
     public bool HasBeenAttacked;
+    /// <summary>플레이어에게 마지막으로 맞은 시각(Time.time) — 이 뒤 잠깐은 감지 · 포기 거리와 상관없이 쫓는다(10-25).</summary>
+    public float LastHitByPlayerAt = -999f;
     /// <summary>잠복 대기 중인지.</summary>
     public bool IsDormant;
     /// <summary>스폰 위치로 귀환 중인지. 잠복/귀환 모두 비전투 모드.</summary>
@@ -66,8 +68,15 @@ public class MonsterRuntimeData
     // ── 특수 상태 배율 ─────────────────────────────────────
     /// <summary>이동 속도 배율. 광폭화 등 영구 버프에 사용. 기본값 1.</summary>
     public float SpeedMultiplier  = 1f;
-    /// <summary>공격력 배율. 광폭화 등 영구 버프에 사용. 기본값 1.</summary>
-    public float AttackMultiplier = 1f;
+    /// <summary>공격력 배율. 광폭화 등 영구 버프에 사용. 기본값 1. 읽으면 시기 특성 「지휘」 오라(<see cref="TraitAttackMul"/>)까지 곱해진 값.</summary>
+    public float AttackMultiplier
+    {
+        get => _attackMultiplier * TraitAttackMul;
+        set => _attackMultiplier = value;
+    }
+    private float _attackMultiplier = 1f;
+    /// <summary>시기 특성 「지휘」 오라 배율(10-02) — 광폭화가 <see cref="AttackMultiplier"/>를 덮어써도 따로 곱해진다. 기본값 1.</summary>
+    public float TraitAttackMul = 1f;
     /// <summary>받는 데미지 배율. 방어 상태 등에서 임시 감소에 사용. 기본값 1.</summary>
     public float DamageMultiplier = 1f;
 }

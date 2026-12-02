@@ -33,6 +33,8 @@ namespace RelicFairy.Monster
             public float      defenseIgnore;
             public Action     onExpire;
             public Action     onTick;        // 틱마다(피해 직후) 발화 — 풀 독피해 회복 등.
+            public int        stacks = 1;    // 중첩형(독 · 10-14 A3) — 틱 피해 = 중첩당 × 중첩 수
+            public DamageSource? source;     // 건 쪽의 피해 출처 — 서약이 건 출혈 틱 = 「서약」(10-22 결과창 서약 0%)
         }
 
         private readonly Dictionary<string, CcSlot>     _cc        = new();
@@ -45,7 +47,7 @@ namespace RelicFairy.Monster
         private readonly List<string> _expireScratch = new();
         private readonly List<Action> _fireScratch   = new();
 
-        // [가이드라인 비주얼] 마커 위치용 소유 몬스터(통지 전용 — 상태 로직엔 미사용).
+        // 소유 몬스터 — 가이드라인 마커 위치 · 보스 무력화 축소(10-15)에 쓴다.
         private MonsterBase _owner;
         public void AttachOwner(MonsterBase owner) => _owner = owner;
         private Transform OwnerTf => _owner != null ? _owner.transform : null;
@@ -56,9 +58,13 @@ namespace RelicFairy.Monster
 
         // ── CC (스턴/빙결/석화) ────────────────────────────
         /// <summary>무력화 부여. 같은 id는 더 긴 만료 시각 유지. onExpire는 정상 만료 시 1회 발화.</summary>
+        /// <summary>보스 무력화 시간 배율 — 기절 · 빙결이 보스 패턴을 통째로 멈추므로 넉백처럼 최소화한다(10-15 사용자 「넉백 같은 건 보스에서 최소화」).</summary>
+        public const float BossCcScale = 0.3f;
+
         public void ApplyCc(string id, float duration, Action onExpire = null)
         {
             if (string.IsNullOrEmpty(id) || duration <= 0f) return;
+            if (_owner != null && _owner.Grade == MonsterGrade.Boss) duration *= BossCcScale;
             if (!_cc.TryGetValue(id, out var c)) { c = new CcSlot(); _cc[id] = c; }
             c.until = Mathf.Max(c.until, Time.time + duration);
             c.total = Mathf.Max(0.01f, c.until - Time.time);   // 게이지 기준(부여 직후 = 100%)
@@ -94,6 +100,24 @@ namespace RelicFairy.Monster
         public int GetSlowStacks(string id)
             => _slow.TryGetValue(id, out var s) && Time.time < s.until ? s.stacks : 0;
 
+        /// <summary>
+        /// 슬로우 중첩을 <b>전부 걷어내고 걷은 수를 반환</b>한다(서약 「정지」가 감전을 먹는 경로).
+        /// 부분 소모를 두지 않는 이유: 중첩은 정수라 "40%만 먹기"가 반올림에 따라 0이 되거나 1이 되어
+        /// 같은 발동이 판마다 다른 값을 낸다. 통화를 먹는 쪽은 "얼마나 쌓였는가"를 전부 받아 간다.
+        ///
+        /// <see cref="ConsumeDot"/>과 같은 이유로 딕셔너리에서 지우지 않는다 — 이 호출은 광역 피해·처치를
+        /// 물고 들어올 수 있고, 그때 <see cref="Tick"/>은 _slow를 순회 중이다. 빈 슬롯은 다음 Tick이 치운다.
+        /// </summary>
+        public int ConsumeSlow(string id)
+        {
+            if (string.IsNullOrEmpty(id) || !_slow.TryGetValue(id, out var s) || Time.time >= s.until) return 0;
+
+            int taken = s.stacks;
+            s.stacks = 0;
+            s.until  = 0f;
+            return taken;
+        }
+
         // ── 적별 내부 쿨다운(재빙결 방지 등) ───────────────
         public void SetCooldown(string id, float duration)
         {
@@ -121,10 +145,62 @@ namespace RelicFairy.Monster
             d.defenseIgnore  = defenseIgnore;
             d.onExpire       = onExpire;
             d.onTick         = onTick;
+            d.stacks         = 1;
+            d.source         = DamageSourceScope.Current;
             d.remainingTicks = Mathf.Max(d.remainingTicks, tickCount);   // top-up(보존 타이머)
             d.totalTicks     = Mathf.Max(d.totalTicks, d.remainingTicks); // 게이지 기준
             GuidelineVisual.StatusApplied(OwnerTf, id, tickInterval * d.remainingTicks);
         }
+
+        /// <summary>
+        /// 중첩형 지속피해(독 · 10-14 빌드 시너지 A3) — 걸 때마다 중첩 +1(최대 <paramref name="maxStacks"/>) · 틱 피해 = 중첩당 × 중첩 수 · 잔여 틱은 다시 채운다.
+        /// 중첩당 값은 지금 걸린 것과 새로 건 것 중 센 쪽(11-05) — 끝난 독(isNew)이면 새 값 그대로.
+        /// 연타 무기가 빨리 쌓아 키우는 축이다(PoE · Dead Cells의 독). 진행 중 타이머는 보존한다(연타 preempt 방지 — ApplyDot과 같은 규칙).
+        /// </summary>
+        public void ApplyStackingDot(string id, float damagePerStack, float tickInterval, int tickCount, int maxStacks, GameObject instigator)
+        {
+            if (string.IsNullOrEmpty(id) || damagePerStack <= 0f || tickInterval <= 0f || tickCount <= 0) return;
+            bool isNew = !_dot.TryGetValue(id, out var d) || d.remainingTicks <= 0;
+            if (d == null) { d = new DotSlot(); _dot[id] = d; }
+            if (isNew) { d.timer = tickInterval; d.stacks = 0; d.totalTicks = 0; }
+            // 11-05 중첩당 피해는 걸린 독 중 센 쪽 — 예전엔 마지막에 건 값으로 덮여, 약한 룬(응축된 숲 2%)을 더 끼면 센 독(4%)이 반으로 깎였다
+            float perStack   = d.stacks > 0 ? Mathf.Max(damagePerStack, d.damagePerTick / d.stacks) : damagePerStack;
+            d.stacks         = Mathf.Clamp(d.stacks + 1, 1, Mathf.Max(1, maxStacks));
+            d.damagePerTick  = perStack * d.stacks;
+            d.interval       = tickInterval;
+            d.instigator     = instigator;
+            d.defenseIgnore  = 1f;
+            d.onExpire       = null;
+            d.onTick         = null;
+            d.remainingTicks = tickCount;
+            d.totalTicks     = tickCount;
+            d.source         = DamageSourceScope.Current;
+            GuidelineVisual.StatusApplied(OwnerTf, id, tickInterval * tickCount);
+        }
+
+        /// <summary>
+        /// 가장 센 1개 지속피해(화상 · 10-14 A3) — 새로 걸리는 틱 피해가 지금보다 세면 갈아 끼우고(잔여 틱 처음부터), 약하면 무시한다.
+        /// 「그 타격 피해의 비율」로 세기가 정해져 큰 한 방이 화상을 키운다(PoE의 점화 규칙).
+        /// </summary>
+        public void ApplyStrongestDot(string id, float damagePerTick, float tickInterval, int tickCount, GameObject instigator)
+        {
+            if (string.IsNullOrEmpty(id) || damagePerTick <= 0f || tickInterval <= 0f || tickCount <= 0) return;
+            if (_dot.TryGetValue(id, out var cur) && cur.remainingTicks > 0 && cur.damagePerTick > damagePerTick) return;
+            if (cur == null) { cur = new DotSlot(); _dot[id] = cur; cur.timer = tickInterval; }
+            cur.damagePerTick  = damagePerTick;
+            cur.interval       = tickInterval;
+            cur.instigator     = instigator;
+            cur.defenseIgnore  = 1f;
+            cur.onExpire       = null;
+            cur.onTick         = null;
+            cur.stacks         = 1;
+            cur.remainingTicks = tickCount;
+            cur.totalTicks     = tickCount;
+            GuidelineVisual.StatusApplied(OwnerTf, id, tickInterval * tickCount);
+        }
+
+        /// <summary>지금 중첩 수(없으면 0).</summary>
+        public int GetDotStacks(string id) => _dot.TryGetValue(id, out var d) && d.remainingTicks > 0 ? d.stacks : 0;
 
         /// <summary>적 공격 디버프(공격속도 배율 감소 → 공격력 근사). magnitude=0.2 → 공격속도 -20%. 같은 id 갱신.</summary>
         public void ApplyAttackSlow(string id, float magnitudePct, float duration)
@@ -142,6 +218,34 @@ namespace RelicFairy.Monster
         /// <summary>남은 DoT 총 피해(작열 폭발 합산용).</summary>
         public float GetRemainingDotDamage(string id)
             => _dot.TryGetValue(id, out var d) ? d.damagePerTick * d.remainingTicks : 0f;
+
+        /// <summary>현재 틱당 피해(없으면 0). 중첩형 재부여가 "얼마에 얹을지" 알아야 해서 노출한다.</summary>
+        public float GetDotDamagePerTick(string id)
+            => _dot.TryGetValue(id, out var d) && d.remainingTicks > 0 ? d.damagePerTick : 0f;
+
+        /// <summary>
+        /// DoT의 잔여 틱을 fraction만큼 <b>차감하고 소모된 피해 가치를 반환</b>한다. 피해는 넣지 않는다 —
+        /// 소모한 가치를 무엇으로 바꿀지(폭발·보호막·쿨감)는 부르는 쪽이 정한다.
+        ///
+        /// 두 가지를 일부러 하지 않는다:
+        ///  • 딕셔너리에서 제거하지 않는다 — DoT 틱 피해가 적을 죽이면 그 처치가 서약을 물고
+        ///    이 함수까지 돌아올 수 있다. 그 시점 <see cref="Tick"/>은 _dot을 순회 중이라
+        ///    여기서 지우면 순회가 통째로 터진다. 잔여 0인 슬롯은 다음 Tick이 정리한다.
+        ///  • onExpire를 발화시키지 않는다(전부 소모돼도) — 소모는 '정상 만료'가 아니다.
+        ///    만료 연쇄(점화 만료 → 작열 폭발)까지 딸려오면 소모 전용 효과가 상태를 되살린다.
+        /// </summary>
+        public float ConsumeDot(string id, float fraction)
+        {
+            if (string.IsNullOrEmpty(id) || !_dot.TryGetValue(id, out var d) || d.remainingTicks <= 0) return 0f;
+
+            fraction = Mathf.Clamp01(fraction);
+            if (fraction <= 0f) return 0f;
+
+            int consumed = Mathf.Clamp(Mathf.CeilToInt(d.remainingTicks * fraction), 1, d.remainingTicks);
+            d.remainingTicks -= consumed;
+            if (d.remainingTicks <= 0) d.onExpire = null;
+            return d.damagePerTick * consumed;
+        }
 
         // ── 표시(UI) ───────────────────────────────────────
         /// <summary>
@@ -182,7 +286,7 @@ namespace RelicFairy.Monster
                 var d = kv.Value;
                 if (d.remainingTicks <= 0) continue;
                 float left = d.remainingTicks * d.interval;
-                into.Add(MakeItem(kv.Key, 1, (float)d.remainingTicks / Mathf.Max(1, d.totalTicks), left));
+                into.Add(MakeItem(kv.Key, Mathf.Max(1, d.stacks), (float)d.remainingTicks / Mathf.Max(1, d.totalTicks), left));
             }
         }
 
@@ -193,7 +297,7 @@ namespace RelicFairy.Monster
                 EffectDescriptionFormatter.LabelForStatus(statusId),
                 Mathf.Max(1, stacks),
                 Mathf.Clamp01(remaining01),
-                remainSec >= 0f ? $"{remainSec:0.0}초" : string.Empty,
+                remainSec >= 0f ? Loc.F("{0}초", remainSec.ToString("0.0")) : string.Empty,   // 화면 언어(11-02 Q11)
                 BuffSource.Status,
                 isDebuff: true);
 
@@ -244,7 +348,11 @@ namespace RelicFairy.Monster
                     {
                         // 상태 id로 속성을 해석해 데미지 텍스트에 속성색을 입힌다(점화=불, 독=풀 …).
                         RuneElement? el = RuneElementMap.FromStatusId(kv.Key, out var e) ? e : (RuneElement?)null;
-                        owner.TakeSynergyDamage(d.damagePerTick, d.instigator, d.defenseIgnore, false, DamageKind.Dot, el);
+                        if (d.source == DamageSource.Covenant)
+                            using (DamageSourceScope.Enter(DamageSource.Covenant))
+                                owner.TakeSynergyDamage(d.damagePerTick, d.instigator, d.defenseIgnore, false, DamageKind.Dot, el);
+                        else
+                            owner.TakeSynergyDamage(d.damagePerTick, d.instigator, d.defenseIgnore, false, DamageKind.Dot, el);
                         d.onTick?.Invoke();
                         d.remainingTicks--;
                         d.timer += d.interval;

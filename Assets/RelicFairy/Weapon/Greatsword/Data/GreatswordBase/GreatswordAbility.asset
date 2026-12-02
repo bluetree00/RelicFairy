@@ -16,22 +16,23 @@ MonoBehaviour:
   - stepIndex: 0
     order: 0
     baseDamage: 3
+    damageScale: 1.25
     knockbackMultiplier: 1.2
-    selfMovement: {x: 0, y: 0, z: 0.8}
+    selfMovement: {x: 0, y: 0, z: 0}
     effect:
       payloadKey: BasicSlashBlue
       socket: 0
       space: 0
       positionOffset: {x: 0, y: 1, z: 0.2}
-      rotationEuler: {x: 180, y: 180, z: 45}
-      scaleMultiplier: 0.8
+      rotationEuler: {x: 0, y: 0, z: 62}
+      scaleMultiplier: 1.15
       lifeTimeMultiplier: 1
       behavior: {fileID: 0}
     collider:
       mode: 0
       damage: 0
       trailRadiusOverride: 0
-      colliderPrefabKey:
+      colliderPrefabKey: 
       positionOffset: {x: 0, y: 0, z: 0}
       rotationEuler: {x: 0, y: 0, z: 0}
       sizeMultiplier: 1
@@ -39,29 +40,30 @@ MonoBehaviour:
       duration: 0.5
       shape: 1
       behavior: {fileID: 0}
-    hitEffectKey: SwordHitImpact
-    hitEffectScale: 0.67
+    hitEffectKey: GreatswordHitImpact
+    hitEffectScale: 2.6
     oneShot: 0
     rotateToMouse: 1
   - stepIndex: 1
     order: 0
     baseDamage: 4
+    damageScale: 1.25
     knockbackMultiplier: 1.3
-    selfMovement: {x: 0, y: 0, z: 0.6}
+    selfMovement: {x: 0, y: 0, z: 0}
     effect:
       payloadKey: BasicSlashBlue
       socket: 0
       space: 0
       positionOffset: {x: -0.2, y: 1, z: 0.2}
-      rotationEuler: {x: 0, y: 0, z: 45}
-      scaleMultiplier: 0.8
+      rotationEuler: {x: 0, y: 0, z: -132}
+      scaleMultiplier: 1.15
       lifeTimeMultiplier: 1
       behavior: {fileID: 0}
     collider:
       mode: 0
       damage: 0
       trailRadiusOverride: 0
-      colliderPrefabKey:
+      colliderPrefabKey: 
       positionOffset: {x: 0, y: 0, z: 0}
       rotationEuler: {x: 0, y: 0, z: 0}
       sizeMultiplier: 1
@@ -69,29 +71,30 @@ MonoBehaviour:
       duration: 0.5
       shape: 1
       behavior: {fileID: 0}
-    hitEffectKey: SwordHitImpact
-    hitEffectScale: 0.67
+    hitEffectKey: GreatswordHitImpact
+    hitEffectScale: 2.6
     oneShot: 0
     rotateToMouse: 1
   - stepIndex: 2
     order: 0
     baseDamage: 5
+    damageScale: 1.4
     knockbackMultiplier: 1.8
-    selfMovement: {x: 0, y: 0, z: 1.2}
+    selfMovement: {x: 0, y: 0, z: 0}
     effect:
       payloadKey: BasicSlashBlue
       socket: 0
       space: 0
       positionOffset: {x: 0.2, y: 1, z: 0.2}
-      rotationEuler: {x: 180, y: 180, z: -60}
-      scaleMultiplier: 1.0
+      rotationEuler: {x: 0, y: 0, z: 0}
+      scaleMultiplier: 1.4
       lifeTimeMultiplier: 1
       behavior: {fileID: 0}
     collider:
       mode: 0
       damage: 0
       trailRadiusOverride: 0
-      colliderPrefabKey:
+      colliderPrefabKey: 
       positionOffset: {x: 0, y: 0, z: 0}
       rotationEuler: {x: 0, y: 0, z: 0}
       sizeMultiplier: 1
@@ -99,7 +102,7 @@ MonoBehaviour:
       duration: 0.5
       shape: 1
       behavior: {fileID: 0}
-    hitEffectKey: SwordHitImpact
-    hitEffectScale: 0.84
+    hitEffectKey: GreatswordHitImpact
+    hitEffectScale: 3.2
     oneShot: 0
     rotateToMouse: 1

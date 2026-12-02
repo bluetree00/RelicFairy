@@ -14,14 +14,16 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::MainWeaponSO
   weaponDisplayKey: T1_Katana_Display
   weaponPrefabKey: T1_Katana_Weapon
-  displayName: 클라렌트
+  displayName: "\uCE7C\uB9AC\uBC88"
+  tagline: 
+  uiThemeColor: {r: 0, g: 0, b: 0, a: 0}
   iconKey: T1_KatanaIcon
-  icon: {fileID: 21300000, guid: 2e8414774381f0444805c23b0d8bf7a8, type: 3}
+  icon: {fileID: 21300000, guid: 0e044a2741f01a341b3bd7e1706ff79c, type: 3}
   tier: 1
   rarity: 0
   baseAttack: 30
   baseDefense: 3
-  attackSpeed: 2
+  attackSpeed: 1.5
   attackRange: 0.8
   areaOfEffect: 0.5
   critChance: 25
@@ -33,6 +35,8 @@ MonoBehaviour:
   trailVfxPrefab: {fileID: 8286214244176697238, guid: 95b1fba5e99ab424991443bc1cc982d0,
     type: 3}
   weaponType: 4
+  evolution: {fileID: 0}
+  form: {fileID: 11400000, guid: 1332e34f68ef0424d85127e3573151f9, type: 2}
   skillQ: {fileID: 11400000, guid: 63acff9af2f34504ab816b94c6d63ebe, type: 2}
   skillE: {fileID: 11400000, guid: f544d79b23e278242b1698613421ec83, type: 2}
   holdThreshold: 1.2

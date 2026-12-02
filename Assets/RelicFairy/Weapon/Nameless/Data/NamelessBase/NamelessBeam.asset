@@ -1,0 +1,40 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 670dbf108a043074dbf30fe9555a432f, type: 3}
+  m_Name: NamelessBeam
+  m_EditorClassIdentifier: Assembly-CSharp::FanArrowBehaviorSO
+  arrowCount: 1
+  spreadAngle: 0
+  arrowKey: Basic_Arrow_01
+  baseDamagePerArrow: 230
+  fireDelay: 0.35
+  forwardOffset: 1
+  upOffset: 1
+  flyLevel: 1
+  pierceMaxCount: 99
+  pierceFromTier: 1
+  tier2SizeMult: 1.3
+  explodeRadius: 2
+  explodeDamageRatio: 0.5
+  explodeEffectKey: NamelessBeamHit
+  explodeEffectScale: 0.19
+  projectileEffectKey: NamelessBeam
+  projectileEffectScale: 0.52
+  projectileHitRadius: 1.5
+  tier2ExtraMuzzleKey: NamelessBeamMuzzle
+  tier2ExtraMuzzleScale: 1.3
+  tier3ExtraHitKey: NamelessBeamHit
+  tier3ExtraHitScale: 0.22
+  muzzleEffectKey: NamelessBeamMuzzle
+  muzzleEffectScale: 1
+  endDelay: 0.3
+  animationOverride: 

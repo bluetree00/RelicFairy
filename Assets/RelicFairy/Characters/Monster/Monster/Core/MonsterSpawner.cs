@@ -39,6 +39,25 @@ public enum GradeMatchMode
 /// </summary>
 public class MonsterSpawner : MonoBehaviour
 {
+    /// <summary>동시 생존 상한(<see cref="MonsterBudget"/>)에 걸렸을 때 자리를 다시 확인하는 주기(초).</summary>
+    private const float BudgetPollInterval = 0.25f;
+    private const float MinionAppearSeconds  = 0.5f;   // 소환 졸개 · 중간 보스 등장 디졸브(10-12 중간 보스 — 작은 소환물 0.4~0.6 · 큰 것 0.8)
+    private const float MidBossAppearSeconds = 0.8f;
+
+    // ── 스폰 지점 여유 검사 ────────────────────────────────
+    // NavMesh는 장식(나무·기둥·석상)을 <b>담고 있지 않다</b> —
+    // DecorationHandler가 모든 장식에 NavMeshModifier.ignoreFromBuild=true를 붙이고,
+    // 게다가 장식은 PostBuild(=NavMesh 베이크 이후)에 생성된다.
+    // 그래서 NavMesh.SamplePosition은 장식 한가운데도 "유효한 바닥"이라고 답한다
+    // → 몬스터가 장애물 위/속에 박힌 채 소환된다. 물리로 한 번 더 거른다.
+    /// <summary>스폰 여유 반경(m). 몬스터 몸 반경 근사.</summary>
+    private const float SpawnClearRadius = 0.5f;
+    /// <summary>검사 구의 중심 높이(m). 바닥 블록 윗면(≈0.1)보다 위라 바닥에 걸리지 않는다.</summary>
+    private const float SpawnClearHeight = 0.9f;
+    /// <summary>막힘으로 볼 레이어 — Default(0, 장식) + Wall(8). Ground(3)·Player(6)·Monster(7)는 제외.
+    /// (MapBuilder 규약: 벽=8, 바닥=3 / DecorationHandler가 만드는 장식=0)</summary>
+    private const int SpawnBlockMask = (1 << 0) | (1 << 8);
+
     [Header("스폰 테이블")]
     [Tooltip("소환할 몬스터 목록 SO. 'Create > RelicFairy > Monster > Spawn Table'로 생성.")]
     [SerializeField] private MonsterSpawnTableSO spawnTable;
@@ -136,12 +155,50 @@ public class MonsterSpawner : MonoBehaviour
     /// 방 클리어 카운터가 Σ로 합산해 킬 목표 수를 계산할 때 사용.</summary>
     public int MaxTotalSpawns => maxTotalSpawns;
 
-    /// <summary>이 스포너가 현재 살려두고 있는 몬스터 수. MonsterBudget이 전역 동시 상한을 계산할 때 합산한다.</summary>
-    public int AliveCount => _spawnedMonsters.Count;
+    /// <summary>
+    /// 이 스포너가 현재 <b>살려 두고 있는</b> 몬스터 수 — 죽은 몸(IsDead · 사망 연출과 풀 반환 대기 약 3초)과 풀에 돌아간 것은 세지 않는다.
+    /// 예전엔 목록 길이를 그대로 써서 시체가 동시 상한 칸을 차지했고, 스폰을 끝낸 스포너는 목록을 더 비우지 않아
+    /// 반환된 몹까지 산 것으로 남았다(10-01 방 시간표 — Ch3 정예 스폰 12.6초 중 10.3초가 상한 막힘).
+    /// </summary>
+    public int AliveCount
+    {
+        get
+        {
+            int n = 0;
+            for (int i = 0; i < _spawnedMonsters.Count; i++)
+                if (IsAlive(_spawnedMonsters[i])) n++;
+            return n;
+        }
+    }
+
+    /// <summary>살아 있는 몬스터를 set에 담는다 — 풀에서 다른 스포너가 다시 꺼낸 몹이 옛 목록에 남아 있어도 두 번 세지 않게.</summary>
+    public void CollectAlive(HashSet<MonsterBase> into)
+    {
+        for (int i = 0; i < _spawnedMonsters.Count; i++)
+            if (IsAlive(_spawnedMonsters[i])) into.Add(_spawnedMonsters[i]);
+    }
+
+    private static bool IsAlive(MonsterBase m) => m != null && m.gameObject.activeInHierarchy && !m.IsDead;
 
     /// <summary>웨이브 모드 여부(단일 웨이브). 그룹이 하나라도 있으면 1, 없으면 0(자동 루프 모드).
     /// _waveEntries의 모든 그룹을 하나의 웨이브로 합쳐 연속 스폰한다.</summary>
     public int WaveCount => (_waveEntries != null && _waveEntries.Length > 0) ? 1 : 0;
+
+    /// <summary>이번 방에서 스폰할 <b>총 마릿수 계획</b>. 웨이브 모드는 전 웨이브 합, 레거시는 maxTotalSpawns.
+    /// (웨이브 모드에선 maxTotalSpawns가 설정되지 않아 MaxTotalSpawns가 0이다.)</summary>
+    public int PlannedTotalSpawns
+    {
+        get
+        {
+            if (_waveEntries == null || _waveEntries.Length == 0) return maxTotalSpawns;
+            int n = 0;
+            for (int i = 0; i < _waveEntries.Length; i++) n += _waveEntries[i].spawnCount;
+            return n;
+        }
+    }
+
+    /// <summary>이번 방의 웨이브 수 계획(레거시 모드는 1).</summary>
+    public int PlannedWaveCount => (_waveEntries != null && _waveEntries.Length > 0) ? _waveEntries.Length : 1;
 
     /// <summary>몬스터가 실제로 스폰된 직후 발행. (풀에서 꺼낸 MonsterBase 인스턴스 전달)
     /// RoomClearController가 몬스터 OnDied를 체이닝하는 데 사용.</summary>
@@ -241,6 +298,9 @@ public class MonsterSpawner : MonoBehaviour
         }
         catch (System.OperationCanceledException) { return; }
 
+        // 스폰 여유 검사용 물리 쿼리 대비 — autoSyncTransforms=0이라 1회 동기화가 필요하다.
+        Physics.SyncTransforms();
+
         while (true)
         {
             try
@@ -276,55 +336,124 @@ public class MonsterSpawner : MonoBehaviour
         _spawnedMonsters.RemoveAll(m => m == null || !m.gameObject.activeInHierarchy);
     }
 
+    /// <summary>
+    /// 동시 생존 상한(<see cref="MonsterBudget"/>)에 자리가 날 때까지 대기한다. 취소되면 false.
+    ///
+    /// 매 확인마다 <see cref="PurgeReturnedMonsters"/>를 먼저 부르는 것이 핵심이다 —
+    /// <see cref="AliveCount"/>가 곧 예산 사용량인데, 정리가 없으면 죽은 몹이 계속 산 것으로 잡혀
+    /// 상한에 한 번 걸리면 <b>영원히 스폰이 재개되지 않는다</b>.
+    /// (기존엔 정리 호출이 레거시 <c>SpawnLoop</c> 안에만 있어 웨이브 경로에서는 돌지 않았다.)
+    /// </summary>
+    private async UniTask<bool> WaitForSpawnBudgetAsync(CancellationToken ct)
+    {
+        PurgeReturnedMonsters();
+        if (MonsterBudget.CanSpawn) return true;
+
+        while (!ct.IsCancellationRequested)
+        {
+            try
+            {
+                await UniTask.Delay(System.TimeSpan.FromSeconds(BudgetPollInterval), cancellationToken: ct);
+            }
+            catch (System.OperationCanceledException) { return false; }
+
+            PurgeReturnedMonsters();
+            if (MonsterBudget.CanSpawn) return true;
+        }
+        return false;
+    }
+
     /// <summary>단일 웨이브 스폰. _waveEntries의 모든 그룹(등급 상한 × 마릿수)을 하나의 웨이브로 합쳐
     /// 한 마리씩 랜덤 간격으로 연속 스폰한다. waveIndex는 항상 0(단일 웨이브)이며 무시된다.
     /// 그룹별 maxGrade를 유지하며 ct가 취소되면 즉시 중단. 실제 스폰된 수를 반환.</summary>
-    public async UniTask<int> SpawnWaveAsync(int waveIndex, CancellationToken ct)
+    public UniTask<int> SpawnWaveAsync(int waveIndex, CancellationToken ct)
     {
         if (_waveEntries == null || _waveEntries.Length == 0)
         {
             Debug.LogWarning($"[MonsterSpawner:{name}] SpawnWaveAsync: 웨이브 그룹이 비어 있음", this);
-            return 0;
+            return UniTask.FromResult(0);
         }
+        return SpawnGroupsAsync(_waveEntries, ct);
+    }
+
+    /// <summary>
+    /// 시기 두 번째 파도(<see cref="RoomWaveController"/> · <see cref="EraBalance.RollExtraWave"/>) — 정예 · 일반을 정확히 그 등급으로
+    /// 이 스포너 둘레에 세운다. 방 토큰 묶음과 무관해 단일 묶음(레거시) 스포너도 받는다. 실제 스폰 수를 반환.
+    /// </summary>
+    public async UniTask<int> SpawnExtraAsync(int elites, int commons, CancellationToken ct)
+    {
+        var groups = new List<WaveEntry>(2);
+        if (elites  > 0) groups.Add(new WaveEntry { spawnCount = elites,  maxGrade = MonsterGrade.Elite });
+        if (commons > 0) groups.Add(new WaveEntry { spawnCount = commons, maxGrade = MonsterGrade.Common });
+        if (groups.Count == 0) return 0;
+
+        var prevMode = gradeMode;
+        gradeMode = GradeMatchMode.Exact;
+        try { return await SpawnGroupsAsync(groups.ToArray(), ct, keepEliteCount: true); }
+        finally { gradeMode = prevMode; }
+    }
+
+    /// <param name="keepEliteCount">정예 묶음은 수량 배율을 받지 않는다 — 두 번째 파도의 정예 수(1 · 악몽 정예 방 2)는 설계 그대로.</param>
+    private async UniTask<int> SpawnGroupsAsync(WaveEntry[] groups, CancellationToken ct, bool keepEliteCount = false)
+    {
+        // 스폰 여유 검사(IsSpawnSpotClear)가 쓰는 물리 쿼리를 위해 트랜스폼을 1회 동기화한다.
+        // 프로젝트 설정이 autoSyncTransforms=0이라, PostBuild에서 갓 생성된 장식 콜라이더가
+        // 동기화 전에는 쿼리에 안 잡힌다(장식은 움직이지 않으므로 웨이브당 1회면 충분).
+        Physics.SyncTransforms();
 
         // 이 웨이브 동안 targetGrade를 그룹별로 일시 교체 — TrySpawnOneAsync의 PassesGradeFilter에 반영됨.
         // SpawnWaveAsync는 같은 인스턴스에 대해 순차 실행되므로 동시성 문제 없음.
+        // ⚠️ 복원은 반드시 finally에서 한다. 예전엔 이탈 지점마다 손으로 되돌렸는데, 그중 어디도 잡지 못하는
+        //    예외(TrySpawnOneAsync 내부 취소 등)가 한 번 터지면 교체된 등급이 그대로 눌러앉아
+        //    다음 방·다음 웨이브의 스폰 등급 필터까지 오염됐다.
         var prevGrade = targetGrade;
-
-        // 챕터 수량 배율(ChapterDataSO.monsterCountScale) — 높은 챕터일수록 웨이브 마릿수 증가.
-        float countScale = AppBootstrapper.Instance?.CurrentRun?.CurrentMonsterCountScale ?? 1f;
-
-        // 총 스폰 대상 수 — 마지막 한 마리 뒤에는 대기하지 않도록 카운트다운에 사용.
-        int remaining = 0;
-        foreach (var g in _waveEntries) remaining += ScaleCount(g.spawnCount, countScale);
-
-        int spawned = 0;
-        for (int g = 0; g < _waveEntries.Length; g++)
+        try
         {
-            targetGrade = _waveEntries[g].maxGrade; // 이 그룹의 등급 상한(AtMost)
-            int count   = ScaleCount(_waveEntries[g].spawnCount, countScale);
+            // 챕터 수량 배율(ChapterDataSO.monsterCountScale) — 높은 챕터일수록 웨이브 마릿수 증가.
+            float countScale = AppBootstrapper.Instance?.CurrentRun?.CurrentMonsterCountScale ?? 1f;
 
-            for (int i = 0; i < count; i++)
+            // 총 스폰 대상 수 — 마지막 한 마리 뒤에는 대기하지 않도록 카운트다운에 사용.
+            // 묶음별 마릿수는 한 번만 굴린다 — 확률 반올림이라 두 번 굴리면 남은 수 세기와 실제 스폰이 어긋난다.
+            var counts = new int[groups.Length];
+            int remaining = 0;
+            for (int gi = 0; gi < groups.Length; gi++)
+                remaining += counts[gi] = keepEliteCount && groups[gi].maxGrade == MonsterGrade.Elite
+                    ? groups[gi].spawnCount
+                    : ScaleCount(groups[gi].spawnCount, countScale);
+
+            int spawned = 0;
+            for (int g = 0; g < groups.Length; g++)
             {
-                if (ct.IsCancellationRequested) { targetGrade = prevGrade; return spawned; }
+                targetGrade = groups[g].maxGrade; // 이 그룹의 등급 상한(AtMost)
+                int count   = counts[g];
 
-                if (await TrySpawnOneAsync()) spawned++;
-                remaining--;
-
-                // 마지막 한 마리 뒤에는 대기 생략 — 스폰 완료를 지체시키지 않음.
-                if (remaining <= 0) continue;
-
-                float delay = UnityEngine.Random.Range(_waveSpawnDelayMin, _waveSpawnDelayMax);
-                try
+                for (int i = 0; i < count; i++)
                 {
-                    await UniTask.Delay(System.TimeSpan.FromSeconds(delay), cancellationToken: ct);
-                }
-                catch (System.OperationCanceledException) { targetGrade = prevGrade; return spawned; }
-            }
-        }
+                    if (ct.IsCancellationRequested) return spawned;
 
-        targetGrade = prevGrade; // 복원
-        return spawned;
+                    // 방 전체 동시 상한(MonsterBudget)을 여기서도 지킨다.
+                    // 예전엔 이 경로에 검사가 없어, 절차생성 방(전부 웨이브 모드)에서는 상한이 사실상 죽어 있었다
+                    // — 정예방 32마리가 한꺼번에 살아 있었다. 자리가 날 때까지 기다렸다가 이어서 소환한다.
+                    if (!await WaitForSpawnBudgetAsync(ct)) return spawned;
+
+                    if (await TrySpawnOneAsync()) spawned++;
+                    remaining--;
+
+                    // 마지막 한 마리 뒤에는 대기 생략 — 스폰 완료를 지체시키지 않음.
+                    if (remaining <= 0) continue;
+
+                    float delay = UnityEngine.Random.Range(_waveSpawnDelayMin, _waveSpawnDelayMax);
+                    try
+                    {
+                        await UniTask.Delay(System.TimeSpan.FromSeconds(delay), cancellationToken: ct);
+                    }
+                    catch (System.OperationCanceledException) { return spawned; }
+                }
+            }
+
+            return spawned;
+        }
+        finally { targetGrade = prevGrade; }
     }
 
     /// <summary>
@@ -349,9 +478,11 @@ public class MonsterSpawner : MonoBehaviour
         }
     }
 
+    private static readonly System.Func<SpawnEntry, float> s_eraRoleWeight = e => MonsterRoleTable.EraWeight(e, StoryProgress.Era);
+
     private async UniTask<bool> TrySpawnOneAsync()
     {
-        SpawnEntry entry = spawnTable.PickRandom(PassesAllFilters);
+        SpawnEntry entry = spawnTable.PickRandom(PassesAllFilters, s_eraRoleWeight);   // F3 — 해방기 · 악몽은 원거리 · 돌진을 더 섞는다
         if (entry == null)
         {
             if (!_filterMissWarned)
@@ -416,6 +547,31 @@ public class MonsterSpawner : MonoBehaviour
         _spawnedMonsters.Add(monster);
         _totalSpawned++;
 
+        // 정예 접두어(10-11 정예 접두어 · 봉인기부터) + 시기 특성(해방기 · 악몽 모드만 · 보스는 없음). 통지 전에 붙여 방 컨트롤러가 처음부터 특성 붙은 몸을 본다.
+        // 방 단위 기록(MonsterRoomLedger)으로 센다 — 예전엔 스포너마다 따로 세어 「방당 종류 2」가 스포너당이었다.
+        var era    = StoryProgress.Era;
+        var prefix = MonsterTraitTable.RollPrefix(entry.grade, era, CurrentChapterNumber(),
+                                                  GameRunBootstrapper.Instance?.Run?.CurrentRoomKind == RoomPlanKind.Elite);
+        bool avengerInRoom = prefix == MonsterTraitKind.Avenger || MonsterRoomLedger.HasPrefix(MonsterTraitKind.Avenger);
+        var traits = MonsterTraitTable.Roll(entry.grade, era, MonsterRoomLedger.Traits,
+                                            prefix.HasValue ? MonsterTraitTable.Of(prefix.Value).category : (MonsterTraitCategory?)null,
+                                            noCommander: avengerInRoom, maxCount: 2,   // 한 몸 최대 3(접두어 1 + 시기 특성 2 — 10-29 H: 악몽 늘 · 해방기 30%)
+                                            chapter: CurrentChapterNumber());   // 봉인기 무작위 정예화 확률(10-21)
+        if (prefix.HasValue)
+        {
+            traits.Insert(0, prefix.Value);
+            MonsterRoomLedger.AddPrefix(prefix.Value);
+            if (era != StoryEra.Sealed && MonsterRoomLedger.PrefixCount == 1) MonsterTraits.NoticeRoomPrefix(monster, prefix.Value);   // F3 — 이 방 정예 한 줄
+#if UNITY_EDITOR   // 등장마다 로그는 에디터 실측에서만(10-29 풀링 점검 #6 — 빌드에선 스택 기록 비용)
+            Debug.Log($"[ElitePrefix] {monster.name} ← {prefix.Value} · {era} · Ch{CurrentChapterNumber()} · {GameRunBootstrapper.Instance?.Run?.CurrentRoomKind} · 방 접두어 {MonsterRoomLedger.PrefixCount}");
+#endif
+        }
+        if (traits.Count > 0)
+        {
+            var splitFrom = entry;
+            MonsterTraits.Attach(monster, traits, pos => SpawnSplitChildAsync(splitFrom, pos), SpawnSummonedMinionAsync);
+        }
+
         // 외부 수명주기 구독자(RoomWaveController 등)에게 통지 — OnDied 체이닝 기회 제공
         OnMonsterSpawned?.Invoke(monster);
 
@@ -432,6 +588,112 @@ public class MonsterSpawner : MonoBehaviour
                 edgeColor: spawnOutlineColor);
         }
         return true;
+    }
+
+    /// <summary>
+    /// 분열 분신 하나 — 같은 몬스터를 그 자리에 세우고 작게 만든다. 스폰 통지를 거쳐 방 생존 수에 들어간다(분신까지 잡아야 방이 끝난다).
+    /// 그 사이 방이 끝나 스포너가 사라졌으면 바로 풀로 돌려보낸다.
+    /// </summary>
+    /// <summary>
+    /// 「소환하는」 정예의 졸개 하나 — 이 방 풀 그룹의 잡몹(Common) 중에서. 방 생존 수에 들어가고(통지), 특성은 없다(10-11 정예 접두어).
+    /// 소환사가 졸개를 「졸개」로 표시(골드 없음 · 소환사와 함께 쓰러짐)한다.
+    /// </summary>
+    private async UniTask<MonsterBase> SpawnSummonedMinionAsync(Vector3 pos)
+    {
+        if (!MonsterBudget.CanSpawn) return null;
+        SpawnEntry entry = spawnTable.PickRandom(e => e.grade == MonsterGrade.Common && PassesPoolGroupFilter(e)
+                                                      && !_disabledKeys.Contains(e.addressableKey));
+        if (entry == null) return null;
+        MonsterBase child;
+        try
+        {
+            child = await Managers.ObjectPooler.SpawnAsync<MonsterBase>(
+                entry.addressableKey, ObjectPoolerManager.PoolType.Monster, pos, Quaternion.identity);
+        }
+        catch (System.OperationCanceledException) { return null; }
+        catch (System.Exception ex)
+        {
+            Debug.LogWarning($"[MonsterSpawner] 소환 졸개 스폰 실패 '{entry.addressableKey}': {ex.Message}", this);
+            return null;
+        }
+        if (child == null) return null;
+        if (this == null)
+        {
+            Managers.ObjectPooler?.Despawn(child.gameObject);
+            return null;
+        }
+        _spawnedMonsters.Add(child);
+        OnMonsterSpawned?.Invoke(child);
+        PlaySpawnEffectAsync(pos).Forget();
+        DissolveEffect.PlayAppear(child.gameObject, MinionAppearSeconds, activationToken: child.ActivationToken, edgeColor: spawnOutlineColor);   // 툭 생기지 않게(10-12 중간 보스 디졸브 원칙)
+        return child;
+    }
+
+    /// <summary>
+    /// 중간 엘리트 보스 한 마리 — 방 토큰(83 · 정예 보스 방)이 방 가운데에 가장 가까운 스포너에서 한 번 부른다(10-12 중간 보스).
+    /// 주소 = <c>{kind}/{kind}_Ch{챕터}</c>(예: BullTank/BullTank_Ch2 — 설정은 프리팹이 들고 있다). 스폰 테이블 · 수량 배율 · 무작위 뽑기와 무관해 늘 1마리.
+    /// 방 생존 수에 들어가고(통지), 특성 · 접두어는 없다. 디졸브로 나타난다. 실패 · 취소면 null.
+    /// </summary>
+    public async UniTask<MonsterBase> SpawnMidBossAsync(string kind, CancellationToken ct)
+    {
+        if (string.IsNullOrEmpty(kind)) return null;
+        if (!await WaitForSpawnBudgetAsync(ct)) return null;
+        string key = $"{kind}/{kind}_Ch{Mathf.Clamp(CurrentChapterNumber(), 1, 4)}";
+        Vector3 pos = TryGetSpawnPosition(out var p) ? p : transform.position;
+        MonsterBase boss;
+        try
+        {
+            boss = await Managers.ObjectPooler.SpawnAsync<MonsterBase>(key, ObjectPoolerManager.PoolType.Monster, pos, Quaternion.identity);
+        }
+        catch (System.OperationCanceledException) { return null; }
+        catch (System.Exception ex)
+        {
+            Debug.LogWarning($"[MonsterSpawner] 중간 보스 스폰 실패 '{key}': {ex.Message}", this);
+            return null;
+        }
+        if (boss == null) return null;
+        if (this == null || ct.IsCancellationRequested)
+        {
+            Managers.ObjectPooler?.Despawn(boss.gameObject);
+            return null;
+        }
+        _spawnedMonsters.Add(boss);
+        OnMonsterSpawned?.Invoke(boss);
+        DissolveEffect.PlayAppear(boss.gameObject, MidBossAppearSeconds, activationToken: boss.ActivationToken, edgeColor: spawnOutlineColor);
+        Debug.Log($"[MonsterSpawner] 중간 보스 '{key}' @ {pos}", this);
+        return boss;
+    }
+
+    private static int CurrentChapterNumber()
+    {
+        var run = AppBootstrapper.Instance?.CurrentRun;
+        return run != null ? (int)run.CurrentChapter : 1;
+    }
+
+    private async UniTask SpawnSplitChildAsync(SpawnEntry entry, Vector3 pos)
+    {
+        MonsterBase child;
+        try
+        {
+            child = await Managers.ObjectPooler.SpawnAsync<MonsterBase>(
+                entry.addressableKey, ObjectPoolerManager.PoolType.Monster, pos, Quaternion.identity);
+        }
+        catch (System.OperationCanceledException) { return; }
+        catch (System.Exception ex)
+        {
+            Debug.LogWarning($"[MonsterSpawner] 분열 분신 스폰 실패 '{entry.addressableKey}': {ex.Message}", this);
+            return;
+        }
+        if (child == null) return;
+        if (this == null)
+        {
+            Managers.ObjectPooler?.Despawn(child.gameObject);
+            return;
+        }
+        _spawnedMonsters.Add(child);
+        MonsterTraits.MakeSplitChild(child);
+        DissolveEffect.PlayAppear(child.gameObject, MinionAppearSeconds, activationToken: child.ActivationToken, edgeColor: spawnOutlineColor);   // 분열 분신도 툭 생기지 않게(10-12 디졸브 ②)
+        OnMonsterSpawned?.Invoke(child);
     }
 
     // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -528,7 +790,7 @@ public class MonsterSpawner : MonoBehaviour
             if (NavMesh.SamplePosition(candidate, out NavMeshHit hit, navMeshSampleDistance, NavMesh.AllAreas))
             {
                 // NavMesh 스냅이 문틈으로 복도에 붙는 경우 차단 — 경계 안일 때만 채택
-                if (!_hasFieldBounds || ContainsXZ(_fieldBounds, hit.position))
+                if ((!_hasFieldBounds || ContainsXZ(_fieldBounds, hit.position)) && IsSpawnSpotClear(hit.position))
                 {
                     result = hit.position;
                     return true;
@@ -536,17 +798,51 @@ public class MonsterSpawner : MonoBehaviour
             }
         }
 
-        // 폴백: 스포너 자기 위치(방 안 보장)로 스냅 — 스폰 누락 방지
-        if (NavMesh.SamplePosition(transform.position, out NavMeshHit selfHit, navMeshSampleDistance, NavMesh.AllAreas))
+        // 폴백 ① 스포너 자기 위치(방 안 보장)
+        if (NavMesh.SamplePosition(transform.position, out NavMeshHit selfHit, navMeshSampleDistance, NavMesh.AllAreas)
+            && IsSpawnSpotClear(selfHit.position))
         {
             result = selfHit.position;
             return true;
         }
 
-        Debug.LogWarning("[MonsterSpawner] 유효한 NavMesh 소환 위치를 찾지 못했습니다.", this);
+        // 폴백 ② 스포너 둘레를 한 바퀴 훑어 빈 곳을 찾는다.
+        //     스포너 셀이 통째로 장식(멀티셀 나무 등) 밑에 깔린 경우가 있어 자기 위치만으로는 못 빠져나온다.
+        for (int ring = 1; ring <= 3; ring++)
+        {
+            float r = spawnRadius * (ring / 3f);
+            for (int a = 0; a < 8; a++)
+            {
+                float rad = a * Mathf.PI * 0.25f;
+                Vector3 p = transform.position + new Vector3(Mathf.Cos(rad) * r, 0f, Mathf.Sin(rad) * r);
+                if (_hasFieldBounds) p = ClampXZ(p, _fieldBounds);
+                if (NavMesh.SamplePosition(p, out NavMeshHit ringHit, navMeshSampleDistance, NavMesh.AllAreas)
+                    && (!_hasFieldBounds || ContainsXZ(_fieldBounds, ringHit.position))
+                    && IsSpawnSpotClear(ringHit.position))
+                {
+                    result = ringHit.position;
+                    return true;
+                }
+            }
+        }
+
+        Debug.LogWarning("[MonsterSpawner] 장애물에 막히지 않은 소환 위치를 찾지 못했습니다 — " +
+                         "스포너 주변이 장식으로 덮여 있는지 확인하세요.", this);
         result = Vector3.zero;
         return false;
     }
+
+    /// <summary>
+    /// 그 자리에 몬스터가 들어갈 실물 여유가 있는가.
+    ///
+    /// NavMesh만 믿으면 안 된다 — 장식은 <see cref="Unity.AI.Navigation.NavMeshModifier"/>
+    /// <c>ignoreFromBuild=true</c>로 베이크에서 빠지고, 생성 시점도 NavMesh 베이크 이후(PostBuild)라
+    /// <c>NavMesh.SamplePosition</c>이 나무·기둥 한가운데를 멀쩡한 바닥으로 답한다.
+    /// 그래서 물리로 한 번 더 거른다.
+    /// </summary>
+    private static bool IsSpawnSpotClear(Vector3 pos)
+        => !Physics.CheckSphere(pos + Vector3.up * SpawnClearHeight, SpawnClearRadius,
+                                SpawnBlockMask, QueryTriggerInteraction.Ignore);
 
     /// <summary>X·Z만 경계 안으로 클램프(Y는 유지).</summary>
     private static Vector3 ClampXZ(Vector3 p, Bounds b)
@@ -556,9 +852,18 @@ public class MonsterSpawner : MonoBehaviour
     private static bool ContainsXZ(Bounds b, Vector3 p)
         => p.x >= b.min.x && p.x <= b.max.x && p.z >= b.min.z && p.z <= b.max.z;
 
-    /// <summary>챕터 수량 배율을 적용한 스폰 마릿수. baseCount>0이면 최소 1 보장(반올림).</summary>
+    /// <summary>
+    /// 수량 배율을 적용한 스폰 마릿수 — <b>확률 반올림</b>(기댓값 = baseCount × scale). baseCount>0이면 최소 1.
+    /// 예전 반올림은 1~2마리 묶음(일반방 대부분)에서 ×1.1 · ×1.2가 늘 0이 됐다(10-02 점검) — 2 × 1.1 = 2.2면 20%로 3마리.
+    /// </summary>
     private static int ScaleCount(int baseCount, float scale)
-        => baseCount <= 0 ? 0 : Mathf.Max(1, Mathf.RoundToInt(baseCount * scale));
+    {
+        if (baseCount <= 0) return 0;
+        float want = baseCount * scale;
+        int n = Mathf.FloorToInt(want);
+        if (Random.value < want - n) n++;
+        return Mathf.Max(1, n);
+    }
 
     // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
     // 에디터 Gizmo

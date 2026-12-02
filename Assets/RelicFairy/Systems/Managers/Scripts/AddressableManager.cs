@@ -28,7 +28,7 @@ public class LoadedAsset
 public sealed class AddressableManager
 {
     private bool _initialized;
-    private UniTask? _initTask;
+    private UniTaskCompletionSource _initSource;
 
     /// <summary>
     /// ✅ Asset Handle 캐시 (key|type)
@@ -62,16 +62,28 @@ public sealed class AddressableManager
     {
         if (_initialized) return;
 
-        if (_initTask.HasValue)
+        if (_initSource != null)
         {
-            await _initTask.Value;
+            await _initSource.Task;
             return;
         }
 
-        _initTask = InitializeInternalAsync();
-        await _initTask.Value;
+        // 초기화가 끝나기 전에 여럿이 기다린다(부트 AppBootstrapper.Start · 같은 프레임 LobbyBgmController.Start).
+        // async UniTask는 대기자를 하나만 받아(Preserve도 끝나기 전엔 같다) 빌드(카탈로그 읽기에 몇 프레임)에선
+        // 두 번째 대기가 예외로 부트를 멈춰 씬이 안 떴다(10-09) — 대기자 여럿을 받는 완료 소스로 묶는다.
+        _initSource = new UniTaskCompletionSource();
+        try
+        {
+            await InitializeInternalAsync();
+        }
+        catch (Exception e)
+        {
+            _initSource.TrySetException(e);
+            throw;
+        }
 
         _initialized = true;
+        _initSource.TrySetResult();
         Debug.Log("[AddressableManager] Initialized");
     }
 
@@ -133,6 +145,58 @@ public sealed class AddressableManager
         UpdateDebugList();
         return handle.Result;
     }
+
+    /// <summary>
+    /// ✅ 라벨로 <b>여러 개</b>를 한 번에 로드. 목록을 손으로 유지하는 에셋(예: 퀘스트 DB)을 없애는 데 쓴다.
+    ///
+    /// 손 목록은 항목을 추가하고 재연결을 빼먹으면 조용히 비어 버린다 — 실제로 업적 21개 중 3개만
+    /// 등록돼 화면이 비었던 사고가 그것이다. 라벨은 에셋에 붙어 다니므로 그 단계 자체가 사라진다.
+    ///
+    /// 라벨이 없거나 실패해도 예외를 던지지 않고 빈 목록을 돌려준다(부팅을 멈추지 않는다).
+    /// </summary>
+    public async UniTask<IList<T>> LoadAssetsByLabelAsync<T>(string label) where T : UnityEngine.Object
+    {
+        var empty = (IList<T>)Array.Empty<T>();
+        if (string.IsNullOrEmpty(label)) return empty;
+
+        await EnsureInitializedAsync();
+
+        try
+        {
+            var locHandle = Addressables.LoadResourceLocationsAsync(label, typeof(T));
+            await locHandle.ToUniTask();
+
+            bool none = locHandle.Status != AsyncOperationStatus.Succeeded
+                     || locHandle.Result == null || locHandle.Result.Count == 0;
+            Addressables.Release(locHandle);
+            if (none)
+            {
+                Debug.LogWarning($"[AddressableManager] 라벨 '{label}'에 걸린 {typeof(T).Name} 에셋이 없습니다.");
+                return empty;
+            }
+
+            var handle = Addressables.LoadAssetsAsync<T>(label, null);
+            await handle.ToUniTask();
+
+            if (handle.Status != AsyncOperationStatus.Succeeded || handle.Result == null)
+            {
+                Debug.LogWarning($"[AddressableManager] 라벨 '{label}' 로드 실패.");
+                return empty;
+            }
+
+            // 핸들은 캐시에 넣지 않는다 — 라벨 로드는 부팅 1회성이고, 개별 키 캐시와 규약이 다르다.
+            _labelHandles.Add(handle);
+            return handle.Result;
+        }
+        catch (Exception e)
+        {
+            Debug.LogWarning($"[AddressableManager] 라벨 '{label}' 로드 예외: {e.Message}");
+            return empty;
+        }
+    }
+
+    /// <summary>라벨 로드 핸들 — 해제는 앱 종료/전체 정리에서 일괄 처리한다.</summary>
+    private readonly List<AsyncOperationHandle> _labelHandles = new();
 
     /// <summary>
     /// ✅ 안전 로드: 키가 Addressable 카탈로그에 없거나 로드 실패해도 예외를 던지지 않고 null을 반환.
@@ -221,6 +285,22 @@ public sealed class AddressableManager
     // -------------------------
 
     /// <summary>
+    /// 이 키로 로드 가능한 위치가 있는가. 던지지 않고 확인만 한다 —
+    /// Addressables는 없는 키에 예외를 던지며 <b>스스로 에러 로그를 남기므로</b>,
+    /// "없을 수도 있는" 에셋은 반드시 이걸로 먼저 걸러야 콘솔이 깨끗하다.
+    /// </summary>
+    public async UniTask<bool> HasKeyAsync<T>(string key)
+    {
+        if (string.IsNullOrEmpty(key)) return false;
+
+        var loc = Addressables.LoadResourceLocationsAsync(key, typeof(T));
+        await loc.ToUniTask();
+        bool ok = loc.Status == AsyncOperationStatus.Succeeded && loc.Result != null && loc.Result.Count > 0;
+        Addressables.Release(loc);
+        return ok;
+    }
+
+    /// <summary>
     /// ✅ Addressables.InstantiateAsync로 "새 인스턴스" 생성 (캐시 X)
     /// - 생성된 인스턴스는 instanceId로 handle을 추적하여 ReleaseInstance가 가능
     /// </summary>
@@ -230,6 +310,15 @@ public sealed class AddressableManager
             throw new ArgumentException("[AddressableManager] InstantiateAsync failed: prefabKey is null/empty");
 
         await EnsureInitializedAsync();
+
+        // 키가 없으면 Addressables가 InvalidKeyException을 <b>내부에서 먼저 로그로 뱉는다</b> —
+        // 호출부가 try/catch로 감싸도 콘솔은 이미 빨갛게 물든다. 미등록이 정상 경로인 호출
+        // (아직 수급 안 된 선택적 에셋 등)을 위해, 던지기 전에 존재부터 확인하고 조용히 null을 준다.
+        if (!await HasKeyAsync<GameObject>(prefabKey))
+        {
+            Debug.LogWarning($"[AddressableManager] 미등록 키 — 인스턴스 생성 생략: {prefabKey}");
+            return null;
+        }
 
         AsyncOperationHandle<GameObject> handle =
             parent != null
@@ -341,6 +430,12 @@ public sealed class AddressableManager
         }
 
         _assetHandles.Clear();
+
+        // 라벨 로드분은 키 캐시에 없다 — 여기서 같이 걷지 않으면 앱 종료까지 남는다.
+        foreach (var handle in _labelHandles)
+            if (handle.IsValid()) Addressables.Release(handle);
+        _labelHandles.Clear();
+
         UpdateDebugList();
 
         Debug.Log("[AddressableManager] Released All Assets");

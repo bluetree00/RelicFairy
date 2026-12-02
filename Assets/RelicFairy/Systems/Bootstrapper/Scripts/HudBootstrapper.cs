@@ -1,3 +1,5 @@
+﻿using System.Threading;
+using Cysharp.Threading.Tasks;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using TMPro;
@@ -5,6 +7,8 @@ using RelicFairy.Monster;
 
 public sealed class HudBootstrapper : MonoBehaviour
 {
+    private const float CutsceneReturnFade = 0.35f;   // 컷신(HUD 모두 걷음)에서 돌아올 때 페이드
+
     [SerializeField] private HudPresenter presenter;
     [SerializeField] private Transform hudVisualRoot;
 
@@ -12,6 +16,12 @@ public sealed class HudBootstrapper : MonoBehaviour
     private GameRunSession _run;
     private float _panelGuardTimer;
     private bool _startRoomSuppressed;
+    private bool  _popupHidden;        // 게임을 멈추는 팝업이 열려 있다 — HUD를 걷는다(09-28)
+    private float _fadeAlpha = 1f;     // 시작방 페이드가 정한 알파(팝업이 닫히면 이 값으로 돌아간다)
+    private float _popupDim  = 1f;     // 1 = 보임, 0 = 팝업에 걷힘 — 사이 값은 걷히는/돌아오는 중(0.12/0.16초)
+    private CancellationTokenSource _popupDimCts;
+    private HUDIds.Mode _lastRunMode;                  // 런이 마지막으로 요청한 모드 — 컷신에서 돌아오는 순간을 안다
+    private CancellationTokenSource _cutsceneFadeCts;
 
     public MinimapView MinimapView => presenter != null ? presenter.MinimapView : null;
 
@@ -22,6 +32,7 @@ public sealed class HudBootstrapper : MonoBehaviour
     public void SetStartRoomSuppressed(bool suppress)
     {
         _startRoomSuppressed = suppress;
+        if (presenter != null) presenter.ActivationHeld = suppress;
         if (suppress)
         {
             var target = hudVisualRoot != null ? hudVisualRoot : presenter?.transform;
@@ -33,10 +44,44 @@ public sealed class HudBootstrapper : MonoBehaviour
         }
     }
 
+    /// <summary>
+    /// 억제 해제 + 알파 페이드 인. <see cref="SetStartRoomSuppressed"/>(false)와 같은 표시 규칙(모드는 건드리지 않음)에
+    /// 알파만 0→1로 올린다 — 허브에서 검을 쥔 뒤 HUD 전체가 한 프레임에 튀어나오던 것을 없앤다.
+    /// 전투 진입용 <see cref="FadeInStartRoomAsync"/>와 달리 Combat 모드를 강제하지 않는다.
+    /// </summary>
+    public async Cysharp.Threading.Tasks.UniTask RevealStartRoomAsync(float duration)
+    {
+        var target = hudVisualRoot != null ? hudVisualRoot : presenter?.transform;
+        // 이미 다 보이는 HUD는 0으로 꺼뜨렸다 다시 올리지 않는다 — 대기방이 켜 둔 HUD(10-18)가 출구(StartRoomGate)에서 깜빡이지 않게
+        if (!_startRoomSuppressed && target != null && target.gameObject.activeInHierarchy && _fadeAlpha >= 0.99f) return;
+        CanvasGroup cg = null;
+        if (target != null)
+        {
+            cg = target.GetComponent<CanvasGroup>();
+            if (cg == null) cg = target.gameObject.AddComponent<CanvasGroup>();
+            ApplyHudAlpha(cg, 0f);   // 켜기 전에 투명 — 첫 프레임 팝 방지
+        }
+
+        SetStartRoomSuppressed(false);
+        if (cg == null) return;
+        if (duration <= 0f) { ApplyHudAlpha(cg, 1f); return; }
+
+        float e = 0f;
+        while (e < duration)
+        {
+            if (cg == null) return;   // 씬 전환으로 파괴
+            e += Time.deltaTime;
+            ApplyHudAlpha(cg, Mathf.Clamp01(e / duration));
+            await Cysharp.Threading.Tasks.UniTask.Yield();
+        }
+        if (cg != null) ApplyHudAlpha(cg, 1f);
+    }
+
     /// <summary>HUD를 페이드로 표시(전투 진입 연출). 억제 해제 후 CanvasGroup 알파 0→1.</summary>
     public async Cysharp.Threading.Tasks.UniTask FadeInStartRoomAsync(float duration)
     {
         _startRoomSuppressed = false;
+        if (presenter != null) presenter.ActivationHeld = false;
         EnsureHudHierarchyVisible();
 
         // 억제 중에는 SetMode를 막아뒀으므로, 해제 시 전투 패널을 여기서 켜준다.
@@ -48,17 +93,75 @@ public sealed class HudBootstrapper : MonoBehaviour
         var cg = target.GetComponent<CanvasGroup>();
         if (cg == null) cg = target.gameObject.AddComponent<CanvasGroup>();
 
-        if (duration <= 0f) { cg.alpha = 1f; return; }
+        if (duration <= 0f) { ApplyHudAlpha(cg, 1f); return; }
 
-        cg.alpha = 0f;
+        ApplyHudAlpha(cg, 0f);
         float e = 0f;
         while (e < duration)
         {
             e += Time.deltaTime;
-            cg.alpha = Mathf.Clamp01(e / duration);
+            ApplyHudAlpha(cg, Mathf.Clamp01(e / duration));
             await Cysharp.Threading.Tasks.UniTask.Yield();
         }
-        cg.alpha = 1f;
+        ApplyHudAlpha(cg, 1f);
+    }
+
+    /// <summary>
+    /// 게임을 멈추는 팝업(BlocksGameplay)이 열려 있는 동안 HUD를 걷는다 — 막이 없는 팝업 가장자리에 무기·스킬 칸이 걸치고
+    /// 반투명 창(기억의 제단) 안으로 비쳤다(09-28 UI 전수). 활성 상태는 시작방 억제가, 알파는 페이드가 쓰므로
+    /// 알파만 <see cref="ApplyHudAlpha"/>로 합쳐 정한다(보스 대사 UI_BossBark는 HUD 루트 밖이라 남는다).
+    /// </summary>
+    public void SetPopupHidden(bool hidden)
+    {
+        bool same = hidden == _popupHidden;
+        _popupHidden = hidden;
+        var cg = HudGroup();
+        if (cg == null) { _popupDim = hidden ? 0f : 1f; return; }
+        cg.blocksRaycasts = !hidden;
+
+        float target = hidden ? 0f : 1f;
+        if (same && (_popupDimCts != null || Mathf.Approximately(_popupDim, target))) return;   // 이미 그쪽으로 가는 중 · 도착
+
+        // 순간 소멸은 팝업(0.16초에 걸쳐 나타남)보다 HUD가 먼저 튀어 「원색·순간 등장 금지」에 걸렸다(09-28 UI 톤 진단).
+        _popupDimCts?.Cancel();
+        _popupDimCts?.Dispose();
+        _popupDimCts = CancellationTokenSource.CreateLinkedTokenSource(this.GetCancellationTokenOnDestroy());
+        FadePopupDimAsync(cg, target, hidden ? UIFader.CloseSec : UIFader.OpenSec, _popupDimCts).Forget();
+    }
+
+    /// <summary>페이드 알파를 기록하고, 팝업 걷힘 정도를 곱해 건다.</summary>
+    private void ApplyHudAlpha(CanvasGroup cg, float fadeAlpha)
+    {
+        _fadeAlpha        = fadeAlpha;
+        cg.alpha          = fadeAlpha * _popupDim;
+        cg.blocksRaycasts = !_popupHidden;
+    }
+
+    private CanvasGroup HudGroup()
+    {
+        var target = hudVisualRoot != null ? hudVisualRoot : presenter != null ? presenter.transform : null;
+        if (target == null) return null;
+        var cg = target.GetComponent<CanvasGroup>();
+        return cg != null ? cg : target.gameObject.AddComponent<CanvasGroup>();
+    }
+
+    private async UniTaskVoid FadePopupDimAsync(CanvasGroup cg, float target, float dur, CancellationTokenSource cts)
+    {
+        try
+        {
+            while (!Mathf.Approximately(_popupDim, target))
+            {
+                _popupDim = Mathf.MoveTowards(_popupDim, target, Time.unscaledDeltaTime / dur);
+                if (cg == null) return;
+                cg.alpha = _fadeAlpha * _popupDim;
+                await UniTask.Yield(PlayerLoopTiming.Update, cts.Token);
+            }
+        }
+        catch (System.OperationCanceledException) { }
+        finally
+        {
+            if (_popupDimCts == cts) { _popupDimCts.Dispose(); _popupDimCts = null; }
+        }
     }
 
     private void Awake()
@@ -110,6 +213,12 @@ public sealed class HudBootstrapper : MonoBehaviour
         _panelGuardTimer = 0.2f;
         // 바운드 보스가 있으면 씬 이름 무관하게 Boss HUD 유지
         if (!IsInGameScene() && (presenter == null || !presenter.HasBoundBoss)) return;
+
+        // 컷신 모드(봉인 의식 · 보스 페이즈 전환)는 요청한 쪽이 끝낼 때까지 유지한다 — 되돌리면 전투 HUD가 다시 뜨고 페이즈 바 차오름이 끊긴다.
+        // EnsureHudHierarchyVisible보다 먼저 본다(그 안의 하드 가드가 전투 패널을 강제로 켠다).
+        if (_run != null && _run.TryGetHudMode(out var held) &&
+            (held == HUDIds.Mode.Cutscene || held == HUDIds.Mode.BossCutscene))
+            return;
 
         EnsureHudHierarchyVisible();
         if (presenter != null)
@@ -265,9 +374,43 @@ public sealed class HudBootstrapper : MonoBehaviour
 
     private void HandleHudModeChanged(HUDIds.Mode mode)
     {
+        // 보스 HP바만 남기는 페이즈 전환(BossCutscene)은 바가 떠 있으므로 페이드하지 않는다 — 전부 걷었던 컷신만.
+        bool fromCutscene = _lastRunMode == HUDIds.Mode.Cutscene && mode != HUDIds.Mode.Cutscene;
+        _lastRunMode = mode;
         if (_startRoomSuppressed) return;   // 억제 중엔 모드 전환으로도 HUD를 켜지 않는다
         EnsureHudHierarchyVisible();
         presenter.SetMode(ResolveMode(mode));
+        if (fromCutscene) FadeBackFromCutsceneAsync().Forget();
+    }
+
+    /// <summary>
+    /// 컷신에서 돌아올 때 알파 0→1 — 무기 · 스킬 칸이 한 프레임에 튀어나오지 않게(「원색 · 순간 등장 금지」, 10-01 f5 전주기 시뮬).
+    /// 알파는 <see cref="ApplyHudAlpha"/>로 건다 — 0.2초마다 도는 하드 가드가 <c>_fadeAlpha</c>를 보고 다시 건다.
+    /// </summary>
+    private async UniTaskVoid FadeBackFromCutsceneAsync()
+    {
+        var cg = HudGroup();
+        if (cg == null) return;
+
+        _cutsceneFadeCts?.Cancel();
+        var cts = CancellationTokenSource.CreateLinkedTokenSource(this.GetCancellationTokenOnDestroy());
+        _cutsceneFadeCts = cts;
+        try
+        {
+            for (float e = 0f; e < CutsceneReturnFade; e += Time.unscaledDeltaTime)
+            {
+                if (cg == null) return;
+                ApplyHudAlpha(cg, e / CutsceneReturnFade);
+                await UniTask.Yield(PlayerLoopTiming.Update, cts.Token);
+            }
+            if (cg != null) ApplyHudAlpha(cg, 1f);
+        }
+        catch (System.OperationCanceledException) { }
+        finally
+        {
+            if (_cutsceneFadeCts == cts) _cutsceneFadeCts = null;
+            cts.Dispose();
+        }
     }
 
     private void HandlePlayerBound(PlayerController player)
@@ -359,6 +502,14 @@ public sealed class HudBootstrapper : MonoBehaviour
         {
             ForceCanvasGroupVisible(panelCombat);
             ForceTextsVisible(panelCombat);
+        }
+
+        // 위 하드 가드는 전투 패널 부모의 CanvasGroup 알파를 전부 1로 되돌린다 — 차단 팝업이 떠 있으면 숨김을 다시 건다
+        // (런 안에서만 0.2초마다 돌아, 팝업 동안 걷은 HUD가 되살아났다 — 09-28 UI 전수). 페이드 중(컷신 복귀 · 시작방)도 같다.
+        if (_popupHidden || _popupDim < 1f || _fadeAlpha < 1f)
+        {
+            var cg = HudGroup();
+            if (cg != null) { cg.alpha = _fadeAlpha * _popupDim; cg.blocksRaycasts = !_popupHidden; }
         }
     }
 
@@ -536,6 +687,12 @@ public sealed class HudBootstrapper : MonoBehaviour
 
         if (!hasValue) return;
 
-        hpText.text = $"{Mathf.Max(0, hp)} / {Mathf.Max(1, maxHp)}";
+        // 이미 같은 「체력 / 최대」로 시작하면 두는 글이다 — 뒤에 붙은 보호막 「+N」(CombatPanelView.Shield)을
+        // 0.2초마다 지워 「+N」이 한 프레임만 보였다(10-24 실측 Shield23 · 「보호막이 UI에도 적용되는지」).
+        string plain = $"{Mathf.Max(0, hp)} / {Mathf.Max(1, maxHp)}";
+        string cur = hpText.text;
+        if (cur != null && cur.StartsWith(plain, System.StringComparison.Ordinal) && (cur.Length == plain.Length || cur[plain.Length] == ' '))
+            return;
+        hpText.text = plain;
     }
 }

@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -20,7 +20,9 @@ public class MerlinRuneBridge : MonoBehaviour
 {
     // ── Constants ──
     // 그리드 squareGap 과 Shape cellSize 를 동일 값으로 유지해 크기를 일치시킴
-    private const float GRID_CELL_SIZE = 54f;   // CELL_SIZE(50) + CELL_GAP(4) = MerlinRuneHexGridView.CELL_STEP
+    // 판의 칸 간격은 뷰가 정한다 — 여기에 숫자를 따로 적어 두면 뷰가 바뀔 때 조용히 어긋난다
+    // (실제로 뷰가 78로 커진 뒤에도 54로 남아 있었다). 2026-09-10 실측에서 발견.
+    private const float GRID_CELL_SIZE = MerlinRuneHexGridView.CellStep;
 
     // ── Static ──
     public static MerlinRuneBridge Instance { get; private set; }
@@ -50,6 +52,8 @@ public class MerlinRuneBridge : MonoBehaviour
     private readonly Dictionary<string, int>           _zoneOccupiedCounts  = new();
     private readonly List<int>                         _downgradeScratch  = new();   // 하강 해제 임계값(루프 중 수정 방지)
     private bool _centerBonusActive;
+    private IReadOnlyDictionary<string, float> _lastZoneAmps;   // 새 플레이어에 다시 넘길 존핵 증폭(ReapplyToCurrentPlayer)
+    private bool _reapplying;                                   // 다시 붙이는 중 — 판 터짐 · 활성 알림은 내지 않는다
 
     private void Awake()
     {
@@ -241,6 +245,21 @@ public class MerlinRuneBridge : MonoBehaviour
                 boardManager.shapeHost.pivot = new Vector2(0.5f, 1f);
             }
 
+            // 레거시 잔재 정리 — 옛 「셰이프 목록」의 세로 스크롤바가 화면 오른쪽 끝에 34×972 회색 띠로 남아 있었다.
+            // 목록은 하단 보관함으로 대체됐고 이 뷰는 드래그 고스트를 담는 그릇으로만 쓴다.
+            // ⚠️ 오브젝트만 끄면 ScrollRect(AutoHideAndExpandViewport)가 <b>다시 켠다</b> — 참조부터 끊는다.
+            var legacyBar = boardManager.gameplayRoot.transform.Find("Scrollbar Vertical");
+            if (legacyBar != null)
+            {
+                var ownerScroll = boardManager.gameplayRoot.GetComponentInChildren<ScrollRect>(true);
+                if (ownerScroll != null && ownerScroll.verticalScrollbar != null)
+                {
+                    ownerScroll.verticalScrollbar          = null;
+                    ownerScroll.verticalScrollbarVisibility = ScrollRect.ScrollbarVisibility.Permanent;
+                }
+                if (legacyBar.gameObject.activeSelf) legacyBar.gameObject.SetActive(false);
+            }
+
             // spawnOrigin: X=0(중앙), Y=120(탭스트립 + 여백 확보)
             boardManager.spawnOrigin = new Vector2(0f, 120f);
 
@@ -324,26 +343,6 @@ public class MerlinRuneBridge : MonoBehaviour
             return;
         }
         view.RestoreOccupiedCells(cells);
-    }
-
-    // ── 배치 가능 조회 (선택 팝업용) ──
-
-    /// <summary>
-    /// 해당 모양을 지금 판에 놓을 자리가 있는지. <b>읽기 전용</b>이며 배치 화면이 닫혀 있어도 동작한다.
-    /// 룬 선택 팝업이 후보마다 "배치 가능/자리 없음"을 표시하는 데 쓴다.
-    /// </summary>
-    public bool CanPlaceShape(IReadOnlyList<Vector2Int> cellOffsets, string elementId = null)
-    {
-        if (cellOffsets == null || cellOffsets.Count == 0) return false;
-
-        var view = Object.FindFirstObjectByType<MerlinRuneHexGridView>(FindObjectsInactive.Include);
-        if (view == null)
-        {
-            // 보드가 아직 구성 전이면 판정 불가 — 막지 말고 통과시킨다(선택 자체는 허용).
-            Debug.LogWarning("[MerlinRuneBridge] CanPlaceShape: HexGridView 없음 — 배치 가능으로 간주");
-            return true;
-        }
-        return view.CanPlaceAnywhere(cellOffsets, elementId);
     }
 
     /// <summary>현재 배치된 Shape 스냅샷(재구성용). 점유 셀(CaptureRuneCells)과 별개.</summary>
@@ -450,6 +449,31 @@ public class MerlinRuneBridge : MonoBehaviour
     }
 
     /// <summary>
+    /// 새 플레이어(챕터 전환 · 심연 루프)에 지금 점유 기준 효과를 다시 붙인다 — 디스패처는 플레이어마다 새로 생기는데
+    /// 적용 기록(_appliedThresholds)이 남아 같은 단계를 건너뛰어, Ch2부터 속성 단계 효과 · 반응 보너스 · 중앙 · 존핵 증폭이 빠졌다(10-09 출시 점검).
+    /// 이미 켜진 단계라 판 터짐 · 활성 알림은 다시 내지 않는다.
+    /// </summary>
+    public void ReapplyToCurrentPlayer()
+    {
+        var counts = new Dictionary<string, int>(_zoneOccupiedCounts);
+        var amps   = _lastZoneAmps;
+        ResetSynergyState();
+        _reapplying = true;
+        // 단계 발동 문장(속성 버스트)도 다시 내지 않는다 — 챕터 첫 자리에서 켜진 단계 수만큼 한꺼번에 터져 새로 켜진 것처럼 보였다(10-11 이펙트 톤 점검)
+        ElementVfxPlayer.SuppressBursts = true;
+        try
+        {
+            OnZoneCellsUpdated(counts);
+            if (amps != null) OnZoneAmplifiersUpdated(amps);
+        }
+        finally
+        {
+            _reapplying = false;
+            ElementVfxPlayer.SuppressBursts = false;
+        }
+    }
+
+    /// <summary>
     /// 현재 발동 중인 시너지 단계 수(세이브 슬롯 카드 표시용).
     /// 과거엔 GameRunSession._appliedSynergies.Count를 썼는데, 그건 <b>하강 시 줄지 않아</b>
     /// 누적 이력이었다(= 틀린 값). 여기 _appliedThresholds는 상승·하강 양방향으로 관리되는 실제 상태다.
@@ -542,6 +566,11 @@ public class MerlinRuneBridge : MonoBehaviour
 
         DowngradeBelowThreshold(blockData, zoneCounts);
 
+        // ⚠️ 임계값이 존마다 다른 건 오타가 아니다 — <b>4단계 임계 = 그 존의 칸 수</b>다.
+        //    ZONE_MAP 실측: 불·물·전기·어둠 19칸 → 19 / 풀·빛 20칸 → 20 / 중앙 16칸 → 16.
+        //    즉 4단계는 "존을 100% 채웠다"는 뜻이고, 3단계(13 vs 14)도 같은 비율(≈0.69)을 따른다.
+        //    차트만 보면 13/19와 14/20이 어긋나 보여 맞추고 싶어지는데, 맞추면 풀·빛은
+        //    존을 다 채워도 4단계가 안 뜨거나(21로 올릴 때) 한 칸 남기고 떠버린다(19로 내릴 때).
         foreach (var kvp in zoneCounts)
         {
             string zoneId       = kvp.Key;
@@ -572,6 +601,7 @@ public class MerlinRuneBridge : MonoBehaviour
                 // 그 원장은 복원 시 구 '플랫 스탯' 스위치로 흘러가 신 속성 효과가 전부 no-op이 됐다.
                 // 시너지의 진실원본은 룬 보드 점유 셀(runeCellsJson)이고, 복원도 그쪽이 담당한다.
 
+                if (_reapplying) continue;
                 OnSynergyActivated?.Invoke($"{zoneId}: {entry.effect_type}");
                 OnZoneSynergyBurst?.Invoke(zoneId);   // 판 연출: 해당 속성 존 터짐
             }
@@ -669,6 +699,7 @@ public class MerlinRuneBridge : MonoBehaviour
     /// </summary>
     public void OnZoneAmplifiersUpdated(IReadOnlyDictionary<string, float> zoneAmps)
     {
+        _lastZoneAmps = zoneAmps != null ? new Dictionary<string, float>(zoneAmps) : null;
         var player = AppBootstrapper.Instance?.CurrentRun?.Player;
         player?.RuneEffects?.SetZoneAmplifiers(zoneAmps);
     }
@@ -700,7 +731,10 @@ public class MerlinRuneBridge : MonoBehaviour
         return new GridAssetData
         {
             id = gridId,
-            displayName = meta?.grid_name ?? gridId,
+            // 이름의 <b>단일 출처는 ElementDef</b>다. 차트(zone_name)를 먼저 쓰면
+            // 코드에서 속성 이름을 바꿔도 차트가 옛 이름을 그대로 띄워 화면에서 이름이 갈린다
+            // (실제로 「얼음」→「물」로 바꿀 때 여기만 얼음으로 남았다). 차트는 폴백으로만 둔다.
+            displayName = ElementDef.GetById(gridId)?.Name ?? meta?.grid_name ?? gridId,
             pattern = new GridPatternData
             {
                 rows = rowCount,

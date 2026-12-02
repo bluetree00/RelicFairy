@@ -1,0 +1,42 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6c6b9dd0f35f03a45b182352bf89d9b2, type: 3}
+  m_Name: DK_KL3_TreasonPhantom
+  m_EditorClassIdentifier: Assembly-CSharp::RelicFairy.Monster.DKTreasonPhantomPatternSO
+  _vfxPrefab: {fileID: 0}
+  _vfxScale: 1
+  _vfxOffset: {x: 0, y: 0, z: 0}
+  _vfxFollowTransform: 0
+  weight: 1
+  effectPrefab: {fileID: 0}
+  playerStatusEffect: {fileID: 0}
+  patternTag: kl3_treason
+  breakOverride: -1
+  followUp: {fileID: 11400000, guid: 4fd2c475e0cb0d548a238d5e81bdb608, type: 2}
+  followUpLateOnly: 0
+  followUpCooldown: 10
+  phantomFadeIn: 0.4
+  phantomFadeOut: 0.3
+  phantomAnim: Attack2
+  swingLead: 0.35
+  firstStrikeTime: 1
+  strikeInterval: 0.45
+  cellTelegraph: 0.6
+  lockLead: 0.45
+  recoveryTime: 0.5
+  slashVfxPrefab: {fileID: 1105761162065845526, guid: 28668731d069e9444b9b61a080a17947,
+    type: 3}
+  slashVfxScale: 1.5
+  slashSfx: {fileID: 8300000, guid: 8b7acdd4373d9d145bb0ad06fee6b391, type: 3}
+  damageMultiplier: 0.9
+  centerDamageMultiplier: 1.2
+  knockbackMultiplier: 1

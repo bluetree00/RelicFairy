@@ -1,3 +1,4 @@
+﻿using System.Collections.Generic;
 using System.Threading;
 using UnityEngine;
 using UnityEngine.AI;
@@ -41,6 +42,10 @@ public sealed class GameRunBootstrapper : MonoBehaviour
     // 절차적 생성이 유일/기본 진행 방식. 레거시 contiguous 존 경로는 더 이상 사용하지 않음(정리 예정).
     [Tooltip("절차 진행 컨트롤러. 비우면 런타임에 AddComponent로 생성(RunFlowController 기본 풀 키 사용).")]
     [SerializeField] private RunFlowController runFlowController;
+
+    [SerializeField, Tooltip("[테스트 전용] 0이면 정상(런 구조의 boss_threshold 사용). 1 이상이면 그 방 수만큼 지난 뒤 " +
+        "보스 전방 통로가 나온다. 예: 1 = 첫 방 클리어 직후 보스 전방. 출시 전 반드시 0으로 되돌릴 것.")]
+    private int debugBossThresholdOverride = 0;
 
     [Tooltip("스타트 방 진입 시 재생할 대화 시퀀스 SO. 서버 CSV에 'StartRoom' 시퀀스가 없을 때 폴백으로 사용.")]
     [SerializeField] private DialogueSequenceSO startRoomDialogueSO;
@@ -91,6 +96,10 @@ public sealed class GameRunBootstrapper : MonoBehaviour
              "문 너머가 허공(절벽)으로 보이지 않게 '뒤로 이어지는 통로' 느낌을 준다. 0이면 비활성.")]
     private int procDoorCorridorLength = 6;
 
+    [SerializeField, Tooltip("절차 방의 막힌 경계를 따라 두르는 결계 띠(ArcaneEdge — 베이스캠프 난간과 같은 표현). " +
+             "경로는 방을 지을 때 물리로 잰다(RoomBoundaryTracer). 비우면 표시 없음.")]
+    private ArcaneEdge roomBoundaryEdgePrefab;
+
 
     [Header("Shop Room")]
     [SerializeField, Min(0)] private int shopSlotCount = 3;
@@ -140,6 +149,14 @@ public sealed class GameRunBootstrapper : MonoBehaviour
     [Tooltip("상점 소품 — 첫 항목이 NPC 앞 판매대가 되고 나머지는 뒤쪽에 배치된다.")]
     [SerializeField] private GameObject[] shopDecorPrefabs;
 
+    [Header("쉼터 · 요정의 샘 (10-01 휴게 공간)")]
+    [Tooltip("쉼터 모닥불(NS 자리) — 「쉰다」")]
+    [SerializeField] private GameObject restFirePrefab;
+    [Tooltip("쉼터 소품 — [0] = 모루(NC 자리, 「벼린다」) · [1~] = NP<n> 자리 소품")]
+    [SerializeField] private GameObject[] restDecorPrefabs;
+    [Tooltip("챕터 시작 대기방의 요정의 샘 비주얼")]
+    [SerializeField] private GameObject chapterSpringPrefab;
+
     public GameObject[] CrucibleDecorPrefabs => crucibleDecorPrefabs;
     public GameObject[] RefineryDecorPrefabs => refineryDecorPrefabs;
     public GameObject[] ShopDecorPrefabs     => shopDecorPrefabs;
@@ -175,13 +192,27 @@ public sealed class GameRunBootstrapper : MonoBehaviour
              "일치 없으면 themeMatch=\"*\" 범용 카탈로그로 폴백.")]
     [SerializeField] private DecorationCatalogSO[] decorationCatalogs;
 
-    [Header("Covenant")]
-    [Tooltip("서약 수치 데이터 테이블 SO. 비어있으면 각 서약 구현체의 하드코딩 fallback 값 사용.")]
-    [SerializeField] private CovenantDataTableSO covenantDataTable;
-
     [Header("Awakening")]
     [Tooltip("런 중 심연의 정수를 추적하는 컴포넌트. 없으면 자동 생성.")]
     [SerializeField] private EssenceTracker essenceTracker;
+
+    [Header("리치 추방 · 추락 (10-11) — 비우면 코드 기본값")]
+    [Tooltip("추락 자세(반복). 비우면 플레이어 컨트롤러의 점프 루프(GhostSamurai_APose_Jump_Loop_Inplace). " +
+             "후보: _ThirdParty/GhostSamurai_Animset/Animation/Bow/Hit/Inplace 「GhostSamurai_Bow_Hit_Air_ DownLoop_Inplace」(_Imported로 옮긴 뒤)")]
+    [SerializeField] private AnimationClip exileFallClip;
+    [Tooltip("Ch1 착지 — 엎드린 자세(마지막 프레임을 잡는다). 비우면 큰 피격(Large_Hit) 뒤 Idle. 후보: Bow_Hit_Falldown_F_End")]
+    [SerializeField] private AnimationClip exileDownClip;
+    [Tooltip("Ch1 착지 — 일어나는 동작. 비우면 엎드림 뒤 바로 Idle로 섞는다. 후보: Bow_Hit_Up_GetUP")]
+    [SerializeField] private AnimationClip exileGetUpClip;
+    [Tooltip("층마다 봉인이 깨질 때 포효 — [0] Ch3 기사 · [1] Ch2 화룡 · [2] Ch1 숲. 빈 칸은 리치 결계 깨짐 소리")]
+    [SerializeField] private AudioClip[] exileRoars = new AudioClip[3];
+
+    public AnimationClip ExileFallClip  => exileFallClip;
+    public AnimationClip ExileDownClip  => exileDownClip;
+    public AnimationClip ExileGetUpClip => exileGetUpClip;
+    /// <summary>층 포효 칸(0 기사 · 1 화룡 · 2 숲). 없으면 null.</summary>
+    public AudioClip ExileRoar(int index)
+        => exileRoars != null && index >= 0 && index < exileRoars.Length ? exileRoars[index] : null;
 
     private GameObject _currentMapGO;
     // SpawnBlockMapAsync가 해석한 챕터 팔레트. StartRoomGate 통로를 같은 팔레트로 짓기 위해 보관.
@@ -189,6 +220,7 @@ public sealed class GameRunBootstrapper : MonoBehaviour
     // grid_csv의 P 토큰에서 계산한 플레이어 스폰 월드 좌표.
     // SpawnBlockMapAsync에서 채워지고 SpawnPlayerAsync에서 소비.
     private Vector3? _pendingPlayerSpawnPos;
+    private Vector3? _waitingRoomCenter;   // 챕터 시작 대기방(시작 존)의 중심 — 요정의 샘이 선다(10-16)
 
     /// <summary>
     /// 시작방 출구(StartRoomGate) 월드 위치. 시작방에서만 채워지고, 플레이어 스폰 회전을
@@ -196,6 +228,12 @@ public sealed class GameRunBootstrapper : MonoBehaviour
     /// 늘 월드 아이덴티티라, 방 방향과 무관하게 +Z를 보고 시작하던 문제를 시작방 한정으로 보정한다.
     /// </summary>
     private Vector3? _startRoomExitWorldPos;
+    /// <summary>
+    /// 시작방 스폰 때 잡은 「출구를 정면에 둔 yaw」 — 카메라 인계가 이 값을 헤딩으로 쓴다(한 번 쓰고 비움).
+    /// 인계는 스폰보다 늦다(무기 매니저 대기·무기 로드 — 비동기 여러 프레임~수 초, 입력은 열려 있음). 그 사이 플레이어가
+    /// 이동·클릭으로 돌면 「지금 플레이어 yaw」를 헤딩으로 쓰던 인계가 그 각을 물려받아 문이 화면 옆으로 갔다(10-01, 「가끔」의 원인).
+    /// </summary>
+    private float? _startRoomCameraYaw;
     private bool _isSpawning;
 
     private GameRunSession _run;
@@ -204,6 +242,8 @@ public sealed class GameRunBootstrapper : MonoBehaviour
     /// 커스텀 아레나가 아닌 방에서는 null — 그 경우 기존 챕터 게이트로 폴백한다.</summary>
     private Transform _currentArena;
     public GameRunSession Run => _run;
+    /// <summary>챕터 레지스트리(결과창 챕터 이름 등 읽기 전용 조회).</summary>
+    public ChapterRegistry ChapterRegistry => chapterRegistry;
 
     // 미니맵 스포너 이벤트 구독 추적 (새 방 진입 시 해제)
     private readonly System.Collections.Generic.List<MonsterSpawner> _minimapSpawnerSubs = new();
@@ -216,6 +256,8 @@ public sealed class GameRunBootstrapper : MonoBehaviour
             return;
         }
         Instance = this;
+        // S4 「하늘 → 탑 안」 — 런 씬마다 하늘을 끄고 탑 벽 · 구덩이를 세운다(10-02 d6).
+        if (!TryGetComponent<DungeonSpaceDirector>(out _)) gameObject.AddComponent<DungeonSpaceDirector>();
 
         var app = AppBootstrapper.Instance;
         if (app != null && app.CurrentRun != null)
@@ -225,21 +267,25 @@ public sealed class GameRunBootstrapper : MonoBehaviour
         else
         {
             _run = new GameRunSession();
+            MeleeAugmentDraft.ResetForRun(MeleeAugmentDraft.RerollsPerRun + MemoryAltarService.Level(MemoryAltarCatalog.LibReroll));   // 근접 강화 증강 리롤(10-15) · 제단 「다시 뽑기」(10-29)
             if (app != null)
+            {
                 app.BeginRun(_run);
+                // 「파츠 영구 계승」 노드는 10-02 기억의 제단 재설계로 없어졌다(유물 성장 v2 — 힘은 런 안에서만).
+            }
         }
+        _run.BindFinalChapter(chapterRegistry);   // 새 런 · 이어하기 · 챕터 전환 모두 — 「챕터 4 개방」 뒤 리치까지(10-01 D1)
 
         var uiRoot = UIRootBootstrapper.Instance;
         if (uiRoot != null)
             uiRoot.BindHudToRun(_run);
-
-        _run.SetCovenantDataTable(covenantDataTable);
 
         if (disableSceneBakedNavMeshOnStart)
             DisableSceneBakedNavMesh();
 
         _run.OnMapSpawnRequested += OnMapSpawnRequestedHandler;
         _run.OnBossRoomCleared += OnBossRoomClearedHandler;
+        _run.OnPlayerBound += ActivateRelicParts;   // 새 챕터/이어하기 플레이어에 런 고정 파츠 재활성
     }
 
     /// <summary>보스방 클리어 신호 → 유물 파츠 드래프트 → (비최종)이어지는 길 / (최종)런 클리어.
@@ -252,18 +298,103 @@ public sealed class GameRunBootstrapper : MonoBehaviour
     private async UniTaskVoid BossClearSequenceAsync(Vector3 center)
     {
         var ct = this.GetCancellationTokenOnDestroy();
+        // 사망 정산 중 · 뒤에는 클리어 흐름을 돌리지 않는다 — 보스가 죽은 뒤 3초 안에 남은 탄에 죽거나, 먼저 죽은 뒤 화상 · 장판이 보스를 마저 잡으면
+        // 랭킹 · 엔딩 · 드래프트가 결과창 위로 겹쳤다(11-02 Q32 ④)
+        if (_runEnding) return;
+
+        // 리치의 추방(10-11) — 봉인기 첫 붕괴 뒤엔 런 클리어 · 유물 드래프트 대신 추락 → 같은 런으로 Ch1(심연 깊이 그대로).
+        if (_exileEntering) return;
+        if (ExileFallSequence.IsActive)
+        {
+            await EnterExileFallAsync(ct);
+            return;
+        }
+
         bool isFinal = !(_run?.HasNextChapter() ?? false);
 
         // 1) 유물 파츠 드래프트 — 설계서 §1-6: Ch1·Ch2·Ch3 클리어에 픽, Ch4(최종)는 픽 없음(승리).
+        //    드래프트(팝업·파츠 활성)에서 예외가 나도 여기서 삼킨다 — 이 시퀀스의 뒤가 <b>다음 스테이지 포탈</b>이라
+        //    예외 하나에 런 진행이 통째로 막힌다(포탈이 안 생기는 소프트락). 보상은 잃어도 길은 열린다.
         if (!isFinal)
         {
-            try { await ShowRelicPartDraftAsync(ct); }
+            // 되찾은 기억(10-02 시나리오 「기억을 되찾아간다」) — 끝 장면을 끝까지 보여 주고, 쓰러진 자리에서 빛이 유물로 스며든 뒤
+            // 회상 한 줄 → 고르기 창 → 한 마디. 연출이 깨져도 창과 출구는 열린다.
+            // 유물 성장 v2 — 카드를 <b>먼저 한 번</b> 굴린다. 기억의 빛(d6)이 그 최고 등급으로 세기를 정하고,
+            // 창은 같은 드래프트를 그대로 보여 준다(다시 굴리면 빛과 카드가 어긋난다).
+            RelicDraft draft = null;
+            try { draft = PrepareRelicDraft(); }
+            catch (System.Exception e) { Debug.LogError($"[BossClear] 유물 기억 카드 생성 예외 — 창 없이 진행: {e}"); }
+
+            try
+            {
+                await RelicMemoryRecall.WaitBossEndSceneAsync(_run, ct);
+                // 12-03 보스 처치 뒤 다음 챕터로 넘어가기 전까지 Boss Road(이야기 전투는 끝 장면이 이미 틀었다 — 같은 곡이면 그대로)
+                Managers.Sound?.CrossfadeBgmAsync(SoundKey.Bgm.BossRoad((int)ResolveCurrentChapter()), 1f).Forget();
+                var boss = Object.FindFirstObjectByType<BossSpawner>()?.SpawnedBoss;
+                Vector3 fallAt = boss != null ? boss.transform.position : center;
+                // 기억의 빛 세기 · 색은 그 드래프트 최고 등급이 정한다(흐릿 바랜 빛 0.8 · 선명 1.0 · 찬란 금빛 1.35 — d6 RelicMemoryRecall)
+                await RelicMemoryRecall.PlayAsync(fallAt, _run?.Player, AppBootstrapper.Instance?.Loadout?.Relic,
+                                                  draft?.TopGrade ?? RelicMemoryGrade.Clear, ct);
+            }
             catch (System.OperationCanceledException) { return; }
+            catch (System.Exception e) { Debug.LogWarning($"[BossClear] 되찾은 기억 연출 예외(건너뜀): {e.Message}"); }
+            if (_runEnding) return;   // 11-02 Q32 B2 — 연출을 기다리는 사이 남은 탄에 쓰러졌다 — 카드 · 기록 · 구슬을 결과창 위로 올리지 않는다
+
+            // 처치 · 봉인 대사가 드래프트 창 위에 겹쳐 남았다(10-01 f5 전주기 시뮬) — 창을 열기 전에 걷는다(대기 상한을 넘긴 경우).
+            RelicFairy.UI.UI_BossBark.Dismiss(0f);
+            try { await ShowRelicPartDraftAsync(draft, ct); }
+            catch (System.OperationCanceledException) { return; }
+            catch (System.Exception e)
+            {
+                Debug.LogError($"[BossClear] 파츠 드래프트 예외 — 건너뛰고 출구를 연다: {e}");
+            }
+            RelicMemoryRecall.SayReturn();
+            if (_runEnding) return;   // 11-02 Q32 B2 — 카드를 고르는 동안(시간은 멈추지만 화상 · 장판 판정이 남는 틈) 쓰러졌다
+
+            RecordBoard.ShowAsync().Forget();   // 11-02 Q14 보스전 · 챕터 전투 기록 줄(신기록 · 1등 · 2등) — 뒤끝을 기다리지 않는다
+
+            // 11-02 Q25 보스 처치 구슬 — 카드 뒤 · 출구 앞, 쓰러진 자리(Epic 이상 룬 3장 중 1장 + 원석 · 강화재료)
+            try
+            {
+                RoomClearGate bossGate = null;
+                foreach (var g in Object.FindObjectsByType<RoomClearGate>(FindObjectsSortMode.None))
+                    if (g.IsBossRoom) { bossGate = g; break; }
+                var fallen = Object.FindFirstObjectByType<BossSpawner>()?.SpawnedBoss;
+                if (bossGate != null) await bossGate.SpawnBossRewardAsync(fallen != null ? fallen.transform.position : center, ct);
+            }
+            catch (System.OperationCanceledException) { return; }
+            catch (System.Exception e) { Debug.LogWarning($"[BossClear] 보스 처치 구슬 예외(건너뜀): {e.Message}"); }
         }
 
         // 2) 최종 보스: 무한 루프 갈림길(계속=심연 회귀 / 귀환=런 종료). 비최종: 이어지는 길로 다음 챕터.
         if (isFinal)
         {
+            if (_runEnding) return;   // 드래프트 · 연출을 기다리는 사이 쓰러졌다 — 랭킹 · 엔딩을 올리지 않는다(11-02 Q32 ④)
+            Managers.Sound?.CrossfadeBgmAsync(SoundKey.Bgm.Ending, 2f).Forget();   // 12-03 4챕터 보스 처치 뒤 — Ending
+            // 10-29 랭킹 — 해방기 · 악몽 리치를 쓰러뜨린 순간의 클리어 시간을 올리고, 귀환 뒤 그 시기 랭킹방을 예약한다
+            RankingFlow.OnFinalBossCleared(_run);
+
+            // 악몽기 리치를 처음 쓰러뜨렸다 — 엔딩(리치의 죽음 · 모르가나 · 카드 · 크레딧) 뒤 귀환.
+            // 연출이 깨져도 귀환은 해야 한다(출구 없는 보스방에 갇히지 않게).
+            if (StoryProgress.ConsumePendingEnding())
+            {
+                try { await EndingSequence.PlayAsync(ct); }
+                catch (System.OperationCanceledException) { return; }
+                catch (System.Exception e)
+                {
+                    Debug.LogError($"[BossClear] 엔딩 연출 예외 — 건너뛰고 귀환한다: {e}");
+                }
+            }
+
+            // 「심연 입장」 전에는 루프가 없다 — 고를 것이 없는 선택창을 띄우지 않고 바로 귀환한다.
+            // (예전엔 선택창이 떠서 「더 깊이」를 눌러도 조용히 귀환 처리됐다)
+            // 심연은 엔딩 뒤의 세계다 — 재배치 이전에 노드를 산 세이브도 엔딩 전에는 순환하지 않는다.
+            if (!MemoryAltarService.IsAbyssDepthUnlocked || !StoryProgress.HasEnded)
+            {
+                HandleRunClear();
+                return;
+            }
+
             bool goDeeper;
             try { goDeeper = await ShowAbyssLoopChoiceAsync(ct); }
             catch (System.OperationCanceledException) { return; }
@@ -273,10 +404,72 @@ public sealed class GameRunBootstrapper : MonoBehaviour
         }
         else
         {
-            // 코리더 스타일(CorridorStyleSO)은 레거시 존맵 데이터에 묶여 있어 절차 생성 방에는 없다.
-            // null을 넘기면 BossExitPath가 아레나 바닥 머티리얼을 그대로 빌려 톤을 맞춘다.
-            BossExitPath.Spawn(center, _currentArena, null);
+            // 게이트 위치는 BossExitPath가 정한다(마커 안쪽 → 입구 반대편 → 방 중심). center는 방 루트 위치다.
+            Debug.Log($"[BossClear] BossExitPath.Spawn 호출. center={center}, arena={(_currentArena != null ? _currentArena.name : "null")}");
+            Vector3 exitPos = center;
+            try
+            {
+                // S5 층계 회랑(10-02 d6) — 게이트 대신 오르는 계단. 계단이 못 서면 예전 게이트로.
+                exitPos = SpawnStairwayOrGate(center);
+                Debug.Log($"[BossClear] 출구 완료. exitPos={exitPos}");
+            }
+            catch (System.Exception e)
+            {
+                // 길 깔기(아레나 마커·벽 개방·바닥 스냅)가 실패해도 게이트는 세운다 — 포탈 없는 보스방은 런 사망과 같다.
+                Debug.LogError($"[BossClear] BossExitPath 실패 — 방 중심에 챕터 게이트만 세운다: {e}");
+                if (GameObject.Find("@ChapterGate") == null) ChapterGate.Spawn(center);
+            }
+            try { await PlayExitPathCinematicAsync(exitPos, ct); }
+            catch (System.OperationCanceledException) { }
+            catch (System.Exception e) { Debug.LogWarning($"[BossClear] 카메라 연출 예외(무시): {e.Message}"); }
         }
+    }
+
+    /// <summary>
+    /// S5 — 출구 자리에 층계(<see cref="ChapterStairway"/>)를 세운다. 다음 챕터 정보 · 팔레트를 못 구하면 예전 게이트(<see cref="BossExitPath.Spawn"/>).
+    /// </summary>
+    private Vector3 SpawnStairwayOrGate(Vector3 center)
+    {
+        var next = _run != null ? _run.CurrentChapter + 1 : ChapterId.Chapter2;
+        // 아래층 = 지금 방을 지은 팔레트. ResolveRoomTheme(null)은 챕터 테마가 비면(레지스트리 미연결) 기본 「*」 팔레트(회색 블록)로 떨어져
+        // 첫 계단 · 회랑 앞 1/3이 무늬 없는 회색이었다(10-02 3차 실측).
+        var lower = _currentMapPalette
+                    ?? PickBlockPalette(ResolveRoomTheme(chapterRegistry?.GetData(_run != null ? _run.CurrentChapter : ChapterId.Chapter1)?.theme));
+        var upper = PickBlockPalette(chapterRegistry?.GetData(next)?.theme);
+        if (_run == null || !_run.HasNextChapter() || lower == null)
+            return BossExitPath.Spawn(center, _currentArena);
+        Vector3 pos = BossExitPath.ResolveExit(center, _currentArena, out var outward);
+        // 계단은 광장 가운데 앞쪽에 선다(10-18) — 출구 자리는 가운데가 막혔을 때의 대안. 카메라는 계단이 실제로 선 자리로.
+        return ChapterStairway.Spawn(pos, outward, _currentArena, lower, upper ?? lower, AppBootstrapper.GetSceneForChapter(next).ToString()).transform.position;
+    }
+
+    /// <summary>
+    /// 보스 클리어 후 다음 챕터 길(BossExitPath)로 카메라가 서서히 이동했다 플레이어 시점으로 복귀하는 연출.
+    /// </summary>
+    private async UniTask PlayExitPathCinematicAsync(Vector3 exitPos, CancellationToken ct)
+    {
+        var cam = GameCameraController.Instance;
+        Transform playerTransform = _run?.Player?.transform
+                                 ?? Managers.Player?.PlayerTransform;
+        if (cam == null || playerTransform == null)
+        {
+            Debug.LogWarning($"[BossClear] 카메라 연출 스킵 — cam={cam != null}, player={playerTransform != null}");
+            return;
+        }
+
+        try
+        {
+            // 머무름 3.2초 — 카메라가 닿은 뒤 돌계단이 한 단씩 솟고 아치 · 포탈이 열리는 것까지 본다(ChapterStairway, 10-10)
+            await cam.PanToZoneAndReturnAsync(
+                exitPos,
+                moveDuration:   2.5f,
+                holdDuration:   3.2f,
+                returnDuration: 2.0f,
+                playerTransform,
+                ct,
+                customViewOffset: new Vector3(0f, 12f, -10f));
+        }
+        catch (System.OperationCanceledException) { }
     }
 
     /// <summary>무한 루프 진입 — 심연 깊이 +1, Ch1으로 회귀. 챕터 전환 기계를 재사용해 로드아웃을 유지한 채 Ch1 씬을 새로 시작한다.</summary>
@@ -285,74 +478,210 @@ public sealed class GameRunBootstrapper : MonoBehaviour
         var run = _run;
         if (run == null) { HandleRunClear(); return; }
 
-        run.BeginAbyssLoop();   // 깊이++ · CurrentChapter=Ch1 · 상태=Map
+        // 깊이++ · CurrentChapter=Ch1 · 상태=Map. 「심연 깊이 개방」 미해금이면 루프가 없으므로 그냥 클리어로 마감한다.
+        if (!run.BeginAbyssLoop()) { HandleRunClear(); return; }
 
         // 챕터 전환과 동일: 다음 씬의 부트스트래퍼가 '새 챕터 시작'으로 처리(이어하기 아님) → 로드아웃/서약/파츠/아이템 유지.
+        EssenceShardPickup.CollectAll();   // 보스 정수 조각을 줍기 전에 씬이 바뀌지 않게
         AppBootstrapper.Instance?.MarkChapterAdvance();
         AppBootstrapper.Instance?.RequestLoad(AppBootstrapper.GetSceneForChapter(ChapterId.Chapter1));
         Debug.Log($"[GameRunBootstrapper] 무한 루프 진입 — 심연 깊이 {run.AbyssDepth}, Ch1 회귀");
     }
 
-    /// <summary>보스 클리어 드래프트 — 현재 유물의 파츠 후보 3개를 제시하고 택1해 이번 런 로드아웃에 추가한다.</summary>
-    private async UniTask ShowRelicPartDraftAsync(CancellationToken ct)
+    // 리치의 추방 — 전환은 한 번만(보스방 클리어 · 추락 쪽 직접 부르기 어느 쪽이 먼저 와도).
+    private bool _exileEntering;
+
+    /// <summary>
+    /// 리치의 추방(10-11 「챕터를 가로지르는 추락」) — 봉인기 첫 붕괴 뒤 런 클리어 대신 같은 런 · 같은 빌드로 Ch1에 떨어진다.
+    /// 보스방 클리어(<see cref="BossClearSequenceAsync"/>)가 부르고, 그 신호가 끝내 오지 않으면 착지 뒤 추락 쪽(<see cref="ExileFallSequence"/>)이 부른다.
+    /// </summary>
+    public void EnterExileFall() => EnterExileFallAsync(this.GetCancellationTokenOnDestroy()).Forget();
+
+    /// <summary>
+    /// 깊이 그대로 Ch1(<see cref="GameRunSession.BeginExileFall"/>) · 보스 클리어처럼 저장(추락 중에 꺼도 Ch1 대기방부터) →
+    /// 착지 와이프가 화면을 덮으면 챕터 전환 기계(MarkChapterAdvance + RequestLoad)로 Ch1을 새로 연다. 로드아웃 · 서약 · 파츠 · 아이템은 세션에 남는다.
+    /// 런이 없으면 화면 · 몸을 돌려주고 끝낸다(추락이 덮인 화면에 갇히지 않게).
+    /// </summary>
+    private async UniTask EnterExileFallAsync(CancellationToken ct)
+    {
+        if (_exileEntering) return;
+        _exileEntering = true;
+        ExileFallSequence.Claim();
+
+        var  run   = _run;
+        bool began = false;
+        try
+        {
+            EssenceShardPickup.CollectAll();   // 리치 정수 조각 — 씬이 바뀌기 전에(챕터 전환과 같다)
+            began = run != null && run.BeginExileFall();
+            if (began) RunFlowController.Active?.SaveChapterAdvance();
+        }
+        catch (System.Exception e)
+        {
+            Debug.LogError($"[GameRunBootstrapper] 추방 런 상태 전환 예외 — 그대로 Ch1로: {e}");
+        }
+
+        try { await ExileFallSequence.WaitLandedAsync(ct); }
+        catch (System.OperationCanceledException) { return; }
+
+        var app = AppBootstrapper.Instance;
+        if (!began || app == null)
+        {
+            Debug.LogWarning($"[GameRunBootstrapper] 추방 — 런 없음(began={began}) · 전환 없이 화면을 돌려준다");
+            ExileFallSequence.Abandon();
+            return;
+        }
+
+        ExileFallSequence.MarkLanding();
+        app.MarkChapterAdvance();
+        app.RequestLoad(AppBootstrapper.GetSceneForChapter(ChapterId.Chapter1));
+        Debug.Log($"[GameRunBootstrapper] 리치의 추방 — 심연 깊이 {run.AbyssDepth} 그대로 Ch1 · 시기 {StoryProgress.Era}");
+    }
+
+    /// <summary>
+    /// 유물 기억 드래프트 카드 3장을 굴린다(유물 성장 v2) — 유물 · 시기 · 제단 등급 띠 · 켜진 룬 속성으로.
+    /// 유물이 없거나 데이터가 없으면 null(드래프트를 건너뛰고 출구는 열린다).
+    /// </summary>
+    private RelicDraft PrepareRelicDraft(bool allowEvolution = true)
     {
         var loadout = AppBootstrapper.Instance?.Loadout;
         var relic   = loadout?.Relic;
-        if (loadout == null || relic == null || relic.Id == RelicId.None)
-        {
-            Debug.Log("[GameRunBootstrapper] 유물 없음 — 파츠 드래프트 스킵");
-            return;
-        }
+        if (loadout == null || relic == null || relic.Id == RelicId.None) return null;
 
         string relicId = relic.Id.ToString().ToLower();   // Gawain → "gawain"
-
-        // 드래프트 티어: 최종 직전 챕터 클리어 = 코어 진화(3), 그 외 = 기능 파츠(1). 설계서 §1-6.
-        // (현재 최종=Ch3이므로 Ch1=기능·Ch2=코어·Ch3=승리. 최종이 바뀌어도 자동으로 따라간다.)
-        int bossTier = (_run != null && _run.IsNextChapterFinal()) ? 3 : 1;
-
-        var pool = Managers.RelicParts?.GetDraftPool(relicId, bossTier, loadout.RelicPartIds);
-        if (pool == null || pool.Count == 0)
+        var all = Managers.RelicParts?.GetByRelic(relicId);
+        if (all == null || all.Count == 0)
         {
-            Debug.Log($"[GameRunBootstrapper] 파츠 드래프트 후보 없음 (relic={relicId}, tier={bossTier}) — 스킵");
-            return;
+            Debug.LogWarning($"[GameRunBootstrapper] 유물 기억 데이터 없음(relic={relicId}) — 드래프트 건너뜀");
+            return null;
         }
 
-        var candidates = PickRandomParts(pool, 3);
-
-        var popup = await Managers.UI.ShowPopupUIAndGetAsync<UI_RelicPartDraftPopup>();
-        if (popup == null)
+        var runes = _run?.Player != null ? _run.Player.RuneEffectsOrNull : null;
+        System.Func<string, bool> runeTier1 = element =>
         {
-            // 팝업 로드 실패 — 보상이 조용히 증발하지 않도록 첫 후보를 자동 지급한다.
-            loadout.AddRelicPart(candidates[0].part_id);
-            Debug.LogWarning("[GameRunBootstrapper] 파츠 드래프트 팝업 로드 실패 — 첫 후보 자동 지급");
+            var key = RelicDraftComposer.RuneTier1Key(element);
+            return key != null && runes != null && runes.IsActive(key);
+        };
+        int era  = RelicMemoryOdds.EraIndex(StoryProgress.Era);
+        int band = MemoryAltarService.MemoryGradeBand;
+        var rng  = new System.Random(Random.Range(int.MinValue, int.MaxValue));
+        var draft = RelicDraftComposer.Compose(relicId, all, loadout, era, band, runeTier1, rng, allowEvolution);
+        Debug.Log($"[GameRunBootstrapper] 유물 기억 카드 — 시기 {era} · 띠 {band} · 최고 {draft.TopGrade}{(draft.PityApplied ? " · 천장" : "")} · " +
+                  $"{DescribeCards(draft)}");
+        return draft;
+    }
+
+    private static string DescribeCards(RelicDraft d)
+    {
+        var sb = new System.Text.StringBuilder();
+        foreach (var c in d.Cards)
+        {
+            if (sb.Length > 0) sb.Append(" / ");
+            sb.Append(c.Kind).Append(':').Append(c.Entry != null ? c.Entry.part_id : c.Anchor).Append('(').Append(c.Grade).Append(')');
+        }
+        return sb.ToString();
+    }
+
+    /// <summary>
+    /// 「되살아난 기억」 창 — 굴려 둔 카드 3장을 보여 주고 고른 카드를 적용한다(새 조각 · 선명하게 · 메아리 · 잔향).
+    /// 다시 떠올리기(제단 노드, 런당 1회)를 누르면 새로 굴려 창을 다시 연다.
+    /// </summary>
+    private async UniTask ShowRelicPartDraftAsync(RelicDraft draft, CancellationToken ct, bool allowEvolution = true)
+    {
+        var loadout = AppBootstrapper.Instance?.Loadout;
+        if (loadout == null || draft == null || draft.Cards.Count == 0)
+        {
+            Debug.Log("[GameRunBootstrapper] 유물 기억 카드 없음 — 드래프트 스킵");
             return;
         }
+        string relicName = loadout.Relic != null ? loadout.Relic.DisplayName : "유물";
 
-        var interactionTask = popup.WaitForInteractionAsync(ct);
-        popup.Setup(candidates);
-        await interactionTask;
-
-        if (popup.Result != null)
+        while (true)
         {
-            loadout.AddRelicPart(popup.Result.part_id);
-            Debug.Log($"[GameRunBootstrapper] 파츠 획득: {popup.Result.part_id} ({popup.Result.part_name})");
+            var popup = await Managers.UI.ShowPopupUIAndGetAsync<UI_RelicPartDraftPopup>();
+            if (popup == null)
+            {
+                // 팝업 로드 실패 — 보상이 조용히 증발하지 않도록 첫 카드를 자동 적용한다.
+                ApplyRelicDraftCard(draft.Cards[0], loadout);
+                loadout.NoteRelicDraft(draft.HasRadiant);
+                ActivateRelicParts(_run?.Player);
+                Debug.LogWarning("[GameRunBootstrapper] 유물 기억 팝업 로드 실패 — 첫 카드 자동 적용");
+                return;
+            }
+
+            bool canRedraw = MemoryAltarService.HasMemoryRedraw && !loadout.RelicRedrawUsed;
+            var interactionTask = popup.WaitForInteractionAsync(ct);
+            popup.Setup(draft, canRedraw, relicName);
+            await interactionTask;
+
+            if (popup.RedrawRequested && canRedraw)
+            {
+                loadout.MarkRelicRedrawUsed();
+                var again = PrepareRelicDraft(allowEvolution);
+                if (again != null && again.Cards.Count > 0) { again.Redrawn = true; draft = again; continue; }
+            }
+
+            var card = popup.ResultCard ?? draft.Cards[0];
+            ApplyRelicDraftCard(card, loadout);
+            loadout.NoteRelicDraft(draft.HasRadiant);
+            ActivateRelicParts(_run?.Player);
+            // 몸에 유물 메인 이펙트(10-06) — 끝날 때까지 기다린다(출구 길 연출이 화면을 가져가기 전에 보이게).
+            try { await RelicMemoryRecall.PlayAcquiredAsync(card, _run?.Player, loadout.Relic, ct); }
+            catch (System.OperationCanceledException) { throw; }
+            catch (System.Exception e) { Debug.LogWarning($"[GameRunBootstrapper] 몸 이펙트 예외(건너뜀): {e.Message}"); }
+            return;
         }
     }
 
-    /// <summary>풀에서 중복 없이 count개를 무작위로 뽑는다(풀이 작으면 있는 만큼).</summary>
-    private static System.Collections.Generic.List<RelicPartEntry> PickRandomParts(
-        System.Collections.Generic.List<RelicPartEntry> pool, int count)
+    /// <summary>
+    /// 시작 선물 「유물 기억」 · 제물 제단 보상(10-29 · <see cref="StartGift"/> · SacrificeAltarChallenge) — 보스 창과 같은 「되살아난 기억」 창.
+    /// 진화 카드는 뺀다(진화는 보스 보상). 유물 · 카드가 없으면 false — 부른 쪽이 다른 보상을 준다.
+    /// </summary>
+    public async UniTask<bool> OfferRelicGiftAsync(CancellationToken ct)
     {
-        var copy   = new System.Collections.Generic.List<RelicPartEntry>(pool);
-        var result = new System.Collections.Generic.List<RelicPartEntry>(count);
-        int n = Mathf.Min(count, copy.Count);
-        for (int i = 0; i < n; i++)
+        RelicDraft draft;
+        try { draft = PrepareRelicDraft(allowEvolution: false); }
+        catch (System.Exception e) { Debug.LogError($"[GameRunBootstrapper] 유물 기억 카드 생성 예외 — 건너뜀: {e}"); return false; }
+        if (draft == null || draft.Cards.Count == 0) return false;
+        await ShowRelicPartDraftAsync(draft, ct, allowEvolution: false);
+        return true;
+    }
+
+    /// <summary>고른 카드를 로드아웃에 적용한다.</summary>
+    private void ApplyRelicDraftCard(RelicDraftCard card, PlayerLoadout loadout)
+    {
+        if (card == null || loadout == null) return;
+        switch (card.Kind)
         {
-            int idx = Random.Range(0, copy.Count);
-            result.Add(copy[idx]);
-            copy.RemoveAt(idx);
+            case RelicDraftCardKind.NewFragment:
+                loadout.AddRelicPart(card.PartId, card.Grade);
+                Debug.Log($"[GameRunBootstrapper] 되찾은 기억: {card.PartId} ({card.Entry?.part_name}) · {RelicMemoryOdds.Label(card.Grade)}");
+                break;
+            case RelicDraftCardKind.Sharpen:
+                loadout.RaiseRelicPartGrade(card.PartId);
+                Debug.Log($"[GameRunBootstrapper] 기억이 선명해졌다: {card.PartId} → {RelicMemoryOdds.Label(loadout.GetRelicPartGrade(card.PartId))}");
+                break;
+            case RelicDraftCardKind.Echo:
+                loadout.AddRelicEcho(card.Anchor);
+                Debug.Log($"[GameRunBootstrapper] 메아리: {card.Anchor}");
+                break;
+            case RelicDraftCardKind.Residue:
+                _run?.AddEssence(card.ResidueEssence);
+                Debug.Log($"[GameRunBootstrapper] 잔향: 정수 +{card.ResidueEssence}");
+                break;
+            case RelicDraftCardKind.Evolution:
+                loadout.SetRelicEvolution(card.EvolutionId);
+                _run?.EffectManager?.Rebuild();   // 진화 계열 각인 +2를 바로 다시 센다
+                Debug.Log($"[GameRunBootstrapper] 유물 진화: {card.EvolutionId}");
+                break;
         }
-        return result;
+    }
+
+    private void ActivateRelicParts(PlayerController player)
+    {
+        var loadout = AppBootstrapper.Instance?.Loadout;
+        if (player == null || loadout == null || loadout.RelicPartIds.Count == 0) return;
+        player.RuneEffects.Parts.SyncFromLoadout(loadout);   // 등급(드러난 줄)까지 맞춘다
     }
 
     private async void Start()
@@ -370,9 +699,10 @@ public sealed class GameRunBootstrapper : MonoBehaviour
 
         var mapBgmKey = SceneManager.GetActiveScene().name switch
         {
-            "GameScene_Ch1" => "Ch1_Map",
-            "GameScene_Ch2" => "Ch2_Map",
-            "GameScene_Ch3" => "Ch3_Map",
+            "GameScene_Ch1" => SoundKey.Bgm.Field(1),   // 12-03 챕터 곡 — 맵 곡(Ch*_Map) → 전투방 곡 · Ch4도 제 곡
+            "GameScene_Ch2" => SoundKey.Bgm.Field(2),
+            "GameScene_Ch3" => SoundKey.Bgm.Field(3),
+            "GameScene_Ch4" => SoundKey.Bgm.Field(4),
             _               => (string)null,
         };
         if (mapBgmKey != null) Managers.Sound.PlayBgmAsync(mapBgmKey).Forget();
@@ -381,7 +711,6 @@ public sealed class GameRunBootstrapper : MonoBehaviour
         await InitMapDataAsync();
         await InitPlayerDataAsync();
         await InitItemDataAsync();
-        await InitCovenantDataAsync();
         await InitRelicAwakeningAsync();
         await InitChapterDataAsync();
         await InitRunStructureDataAsync();
@@ -414,8 +743,11 @@ public sealed class GameRunBootstrapper : MonoBehaviour
         // 베이스캠프(영속 허브)에서 로드아웃 확정 후 진입한 새 런: 바로 전투가 아니라 Zone0를 대기 방으로 띄운다.
         // IsNewRunPending(로비 새 런 신호, BaseCamp 경유 시 미소비 상태로 유지)을 여기서 소비한다.
         // 디버그 패널이 있어도 허브발 실제 새 런이 우선한다(디버그 패널은 IsStartRoomScene이면 자동 시작을 보류).
-        bool newRunFromHub = (AppBootstrapper.Instance?.Loadout?.IsReady ?? false)
-            && (AppBootstrapper.Instance?.ConsumeNewRunPending() ?? false);
+        // ⚠️ 소비를 먼저 한다. 단축평가로 IsReady가 false면 ConsumeNewRunPending이 호출조차 되지 않아
+        //    새 런 신호가 소비되지 않은 채 남고, 이후 아무 전투 씬 진입에서나 뒤늦게 발동했다.
+        //    이 지점이 그 신호의 지정 소비처이므로(BaseCamp 게이트가 직전에 세워 보낸다) 무조건 소비한다.
+        bool newRunPending = AppBootstrapper.Instance?.ConsumeNewRunPending() ?? false;
+        bool newRunFromHub = newRunPending && (AppBootstrapper.Instance?.Loadout?.IsReady ?? false);
 
         // 챕터 전환 진입: 기존 런(IsRunning) 유지하되 저장 이어하기가 아니라 새 챕터를 처음부터 시작.
         bool chapterAdvance = AppBootstrapper.Instance?.ConsumeChapterAdvance() ?? false;
@@ -424,6 +756,8 @@ public sealed class GameRunBootstrapper : MonoBehaviour
             await StartNextChapterInSceneAsync(this.GetCancellationTokenOnDestroy());
         else if (_run != null && _run.IsRunning && !hasDebugPanel)
             await ContinueProcGenRunAsync(this.GetCancellationTokenOnDestroy());
+        else if (newRunFromHub && TestRunRequest.ConsumeBossApproach(ResolveCurrentChapter()))
+            await StartTestBossApproachAsync();
         else if (newRunFromHub)
             await StartWaitingRoomAsync();
         else if (IsInStartRoom)
@@ -432,13 +766,6 @@ public sealed class GameRunBootstrapper : MonoBehaviour
             await StartCombatDirectAsync(); // 에디터 직접 실행 fallback (DebugStageRunPanel 없을 때만)
 
         AppBootstrapper.Instance?.NotifySceneReady();
-
-        // 디버그 스탯 UI 생성
-        if (Object.FindFirstObjectByType<DebugStatsBootstrap>() == null)
-        {
-            var debugGO = new GameObject("@DebugStatsBootstrap");
-            debugGO.AddComponent<DebugStatsBootstrap>();
-        }
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
         // 디버그 그리드 치트 패널 생성
@@ -459,6 +786,7 @@ public sealed class GameRunBootstrapper : MonoBehaviour
         {
             _run.OnMapSpawnRequested -= OnMapSpawnRequestedHandler;
             _run.OnBossRoomCleared -= OnBossRoomClearedHandler;
+            _run.OnPlayerBound -= ActivateRelicParts;
 
             // 씬 이탈 전 현재 무기 슬롯 저장
             if (_run.IsRunning)
@@ -482,6 +810,11 @@ public sealed class GameRunBootstrapper : MonoBehaviour
             _currentMapGO = null;
         }
 
+        // 미니맵은 DDOL UI라 런 씬을 떠나도 남는다 — 지난 방을 비워 베이스캠프에서 빈 판이 뜨지 않게(09-28).
+        var uiRoot = UIRootBootstrapper.Instance;
+        var minimap = uiRoot != null ? uiRoot.GetMinimapView() : null;
+        if (minimap != null) minimap.ClearRoom();
+
         _run = null;
     }
 
@@ -502,12 +835,14 @@ public sealed class GameRunBootstrapper : MonoBehaviour
         // CDN 로드 실패 또는 0개면 오프라인 JSON 폴백
         if (mapData.GetAll().Count == 0)
         {
-            Debug.Log("[GameRunBootstrapper] MapData 0개 — Addressables/STAGEDATA_MAP.json 폴백");
-            var textAsset = await Managers.AddressableManager.TryLoadAssetAsync<TextAsset>("STAGEDATA_MAP");
+            Debug.Log("[GameRunBootstrapper] MapData 0개 — STAGEDATA_MAP.json 오프라인 폴백");
+            // 폴백 실물은 Resources/STAGEDATA_MAP.json (Addressable 미등록) — Resources도 함께 본다.
+            var textAsset = await Managers.AddressableManager.TryLoadAssetAsync<TextAsset>("STAGEDATA_MAP")
+                            ?? Resources.Load<TextAsset>("STAGEDATA_MAP");
             if (textAsset != null)
                 mapData.InitializeFromJson(textAsset.text);
             else
-                Debug.LogWarning("[GameRunBootstrapper] STAGEDATA_MAP.json not found in Addressables");
+                Debug.LogWarning("[GameRunBootstrapper] STAGEDATA_MAP.json 없음 (Addressables·Resources 모두)");
         }
     }
 
@@ -588,15 +923,6 @@ public sealed class GameRunBootstrapper : MonoBehaviour
         }
     }
 
-    private async UniTask InitCovenantDataAsync()
-    {
-        var covenantData = Managers.CovenantData;
-        if (covenantData == null || covenantData.IsInitialized) return;
-
-        try { await covenantData.InitializeAsync(); }
-        catch (System.Exception e) { Debug.LogWarning($"[GameRunBootstrapper] CovenantData 예외: {e.Message}"); }
-    }
-
     private async UniTask InitRelicAwakeningAsync()
     {
         var awakening = Managers.RelicAwakening;
@@ -623,6 +949,9 @@ public sealed class GameRunBootstrapper : MonoBehaviour
         try { await runStructureData.InitializeAsync(); }
         catch (System.Exception e) { Debug.LogWarning($"[GameRunBootstrapper] RunStructureData 예외: {e.Message}"); }
     }
+
+    /// <summary>정수 트래커 — 사망 처리(DieState)가 처치 위치를 알려주기 위해 접근한다.</summary>
+    public EssenceTracker EssenceTracker => essenceTracker;
 
     private void BindEssenceTracker()
     {
@@ -685,6 +1014,8 @@ public sealed class GameRunBootstrapper : MonoBehaviour
             var chapterTheme = _run?.ActiveTheme;
             if (string.IsNullOrEmpty(chapterTheme))
                 chapterTheme = zones.Find(z => !string.IsNullOrEmpty(z.theme))?.theme ?? string.Empty;
+            if (string.IsNullOrEmpty(chapterTheme))   // 구역 줄에도 없으면 챕터 데이터의 테마(10-03 — Ch2 대기방이 기본 회색 팔레트였다)
+                chapterTheme = ChapterDataTheme();
             zonePalette = PickBlockPalette(chapterTheme);
         }
 
@@ -786,6 +1117,7 @@ public sealed class GameRunBootstrapper : MonoBehaviour
             scatter_range     = startZone.scatter_range,
         };
         var worldCenter = CalcZoneWorldCenter(startZone);
+        _waitingRoomCenter = worldCenter;
         await SpawnBlockMapAsync(roomEntry, worldCenter, ct, instantEntrance: true, suppressInteractables: suppressInteractables); // 시작방 허브: 디졸브 없이 완성된 방으로
 
         // P 타일이 없으면 CSV의 spawn_local로 폴백
@@ -831,8 +1163,10 @@ public sealed class GameRunBootstrapper : MonoBehaviour
         BlockPalette zonePalette = null;
         if (!string.IsNullOrEmpty(zone.palette))
             zonePalette = await Managers.AddressableManager.TryLoadAssetAsync<BlockPalette>(zone.palette);
+        // 구역 줄 테마가 비면 챕터 데이터의 테마 — Ch2 대기방(구역 0)이 기본 「*」 회색 팔레트로 지어졌다(10-03 실측)
+        string zoneTheme = !string.IsNullOrEmpty(zone.theme) ? zone.theme : ChapterDataTheme();
         if (zonePalette == null)
-            zonePalette = PickBlockPalette(!string.IsNullOrEmpty(zone.theme) ? zone.theme : string.Empty);
+            zonePalette = PickBlockPalette(zoneTheme);
 
         // 그리드 파싱 (스폰 정보 포함)
         var spawnInfos = new System.Collections.Generic.Dictionary<Vector2Int, MapDataLoader.CellSpawnInfo>();
@@ -870,7 +1204,7 @@ public sealed class GameRunBootstrapper : MonoBehaviour
             Parent             = zoneGO.transform,
             CellSize           = blockCellSize,
             BaseY              = blockBaseY,
-            Theme              = !string.IsNullOrEmpty(zone.theme) ? zone.theme : string.Empty,
+            Theme              = zoneTheme,
             DecorationCatalogs = decorationCatalogs,
             ActivePalette      = zonePalette,
             Grid               = grid,
@@ -930,9 +1264,13 @@ public sealed class GameRunBootstrapper : MonoBehaviour
     /// 허브(스타트 방) 이탈 시 절차 진행 시작. RunFlowController를 확보(없으면 AddComponent)하고
     /// 허브와 겹치지 않는 먼 앵커에 첫 방을 빌드한다. 레거시 ZoneProgression 경로를 대체.
     /// </summary>
-    public async UniTask StartProcGenRunAsync()
+    /// <param name="startAtBossApproach">테스트 허브 전용 — 일반 방 없이 보스 대기방부터 시작.</param>
+    public async UniTask StartProcGenRunAsync(bool startAtBossApproach = false)
     {
+        // 11-05 #11 「대기방 서약 제단 이미 씀」은 대기방에서만 — 던전에 들면 지운다(그대로 두면 WorldCovenantAltar.Start가 던전 서약 성소 제단까지 껐다)
+        if (_run != null) _run.WaitingAltarUsed = false;
         var flow = runFlowController != null ? runFlowController : gameObject.AddComponent<RunFlowController>();
+        flow.SetBossThresholdOverride(debugBossThresholdOverride);
 
         // 현재 챕터의 룸 풀 키 결정: 서버 → SO → 규칙(CHAPTER_N_ROOM_POOL) 폴백
         // StartRoom 이탈 흐름은 StartNewRunAsync를 거치지 않아 세션 챕터가 미설정(0)일 수 있으므로 씬에서 유추.
@@ -949,7 +1287,7 @@ public sealed class GameRunBootstrapper : MonoBehaviour
         var structureKey = ResolveStructureKey(chapter, serverEntry, chapterSO);
 
         // 허브(Zone 0, ~원점)와 겹치지 않게 먼 앵커에서 격리 빌드
-        await flow.StartRunAsync(new Vector3(0f, 0f, 2000f), poolKey, structureKey);
+        await flow.StartRunAsync(new Vector3(0f, 0f, 2000f), poolKey, structureKey, startAtBossApproach);
     }
 
     /// <summary>챕터별 레벨 스파인(RunStructureConfig) Addressable 키 해석: 서버 → SO → 규칙(CHAPTER_N_RUN_STRUCTURE) 폴백.
@@ -976,9 +1314,19 @@ public sealed class GameRunBootstrapper : MonoBehaviour
 
     // ── 런 종료 (사망/클리어) ──────────────────────────────────────
     private bool _runEnding;
+    /// <summary>런을 끝내는 중(사망 · 클리어 연출부터) — 보상 창이 그 위로 열리지 않게(11-05 Q32 B1).</summary>
+    public bool IsRunEnding => _runEnding;
 
     /// <summary>플레이어 사망 시 PlayerController가 호출. 사망 연출 후 메타 저장·세이브 폐기·베이스캠프 복귀.</summary>
     public void HandlePlayerDeath() => HandleRunEndAsync(false).Forget();
+
+    // 잠긴 세이브(전투 중 종료)를 이어할 때 띄우는 문구 — 사망 정산의 이유를 알린다(10-10 Hades식).
+    // 11-02 Q5 사망 모먼트 — 쓰러짐이 끝난 뒤 멈춘 채 보이는 시간 · 클립이 없을 때 최소(예전 슬로모 0.6초)
+    private readonly object _deathFreezeOwner = new();   // 사망 정지 전용 — 심연 선택(Pause)과 같은 키(this)였다(11-02 Q32 ④)
+    private const float DeathFallSettleSeconds = 1.5f;   // 쓰러짐 클립(Die08 3.3초)은 1.4초에 바닥 — 그 뒤는 누운 채라 기다리지 않는다(11-02 실측)
+    private const float DeathFallHoldSeconds  = 0.35f;
+    private const float DeathMomentMinSeconds = 0.6f;
+    private const string AbandonedRunMessage = "전투 중에 멈춘 여정은 이어갈 수 없다\n<size=30>영혼이 거두어졌다…</size>";
 
     /// <summary>최종 챕터 보스 클리어 시 ClearRewardTrigger가 호출. 클리어 연출 후 메타 저장·세이브 폐기·베이스캠프 복귀.</summary>
     public void HandleRunClear() => HandleRunEndAsync(true).Forget();
@@ -999,6 +1347,7 @@ public sealed class GameRunBootstrapper : MonoBehaviour
             var run = Run;
             if (run == null) return;
 
+            BossStoryScenes.FlushSealed();      // 봉인된 채 남은 보스 — 보스방을 떠나기 전에 디졸브로 치운다(다음 챕터 · 런 클리어 둘 다)
             run.EnterChapterClear();
             if (!run.AdvanceToNextChapter())
             {
@@ -1011,6 +1360,10 @@ public sealed class GameRunBootstrapper : MonoBehaviour
             // 다음 챕터 전용 씬을 로드 — 로드된 GameScene의 GameRunBootstrapper가 IsChapterAdvancePending을
             // 감지해 저장 이어하기가 아니라 새 챕터를 처음부터 시작한다(StartNextChapterInSceneAsync).
             // 화면 전환 가림은 RequestLoad의 로딩 오버레이가 담당한다.
+            EssenceShardPickup.CollectAll();   // 보스방에 남은 정수 조각 — 씬이 바뀌면 사라진다
+            // 보스 클리어 뒤 저장(10-10 · D4) — 정수 조각까지 주운 뒤. 예전엔 다음 챕터 첫 방까지 저장이 없어
+            // 계단 · 대기방에서 끄면 보스를 포함한 직전 챕터 전체를 다시 했다. 이어하면 다음 챕터 대기방부터 연다.
+            RunFlowController.Active?.SaveChapterAdvance();
             AppBootstrapper.Instance?.MarkChapterAdvance();
             AppBootstrapper.Instance?.RequestLoad(AppBootstrapper.GetSceneForChapter(chapter));
             Debug.Log($"[GameRunBootstrapper] 챕터 전환 → Chapter {(int)chapter} 씬 로드 요청");
@@ -1023,66 +1376,139 @@ public sealed class GameRunBootstrapper : MonoBehaviour
 
     /// <summary>
     /// 런 종료 공용 시퀀스. isCleared=false(사망)/true(클리어) 분기.
-    /// 사망 모먼트(슬로우모션·쉐이크) → 화면 처리(비네트·암전) → 메시지 → 메타 저장 → 세이브 폐기 → BaseCamp 복귀.
+    /// 사망 모먼트(슬로우모션·쉐이크) → 화면 처리(비네트·암전) → 정산 · 결과창 → 종료 연출 → 정리 → BaseCamp 복귀.
     /// 사망=HandlePlayerDeath, 클리어=HandleRunClear가 진입점.
+    /// abandoned=true — 잠긴 세이브(전투 중 종료)를 이어한 경우(10-10). 사망 모먼트 없이 덮인 화면에서 이유를 알리고 사망으로 정산한다.
     /// </summary>
-    private async UniTaskVoid HandleRunEndAsync(bool isCleared)
+    private async UniTaskVoid HandleRunEndAsync(bool isCleared, bool abandoned = false)
     {
         if (_runEnding) return;
         _runEnding = true;
 
         var ct = this.GetCancellationTokenOnDestroy();
+        bool settled = false;   // 정산(EndRun)을 했나 — 예외로 끊겨도 한 번은 하고 허브로(11-05 Q32)
         try
         {
-            // 1) 사망 모먼트: 카메라 쉐이크 + 슬로우모션 (realtime 대기, finally로 timeScale 복원 보장)
-            if (!isCleared)
+            // 1) 사망 모먼트 — 주변은 멈추고(배율 0) 플레이어만 실제 시간으로 그 자리에 쓰러진다 → 2) 빨간 비네트 · 암전까지 멈춘 채
+            //    (11-02 Q5 「죽음 연출이 끊기듯 넘어간다 — 주변을 멈추고 플레이어가 그 자리에 쓰러지는 애니로 보여주고 넘기기」)
+            //    예전: 흔들림 + 0.6초 0.25배 슬로모 뒤 바로 암전 — 풀린 시간에 몬스터가 쓰러진 몸을 계속 때렸다.
+            //    흔들림은 뺐다 — 배율 0이면 카메라 흔들림이 멈췄다가 풀린 뒤에 흔들린다(CameraShakeExtension). finally로 배율 복원 보장.
+            if (!isCleared && !abandoned)
             {
-                HitFeelService.CameraShake(0.15f, 0.4f);
-                TimeScaleArbiter.Acquire(this, 0.25f, TimeScaleArbiter.Priority.SlowMotion);
-                try { await UniTask.Delay(System.TimeSpan.FromSeconds(0.6f), DelayType.Realtime, cancellationToken: ct); }
-                finally { TimeScaleArbiter.Release(this); }
+                TimeScaleArbiter.Acquire(_deathFreezeOwner, 0f, TimeScaleArbiter.Priority.SlowMotion);
+                try
+                {
+                    float fall = _run?.Player != null ? await _run.Player.PlayDeathFallAsync() : 0f;
+                    await UniTask.Delay(System.TimeSpan.FromSeconds(Mathf.Max(DeathMomentMinSeconds, Mathf.Min(fall, DeathFallSettleSeconds) + DeathFallHoldSeconds)), DelayType.Realtime, cancellationToken: ct);
+                    // 2) 화면 처리: 사망만 빨간 비네트(피격감) — 클리어(승리)는 비네트 없이 암전만 적용해 사망 연출과 구분.
+                    var fx = Managers.UI?.GetOverlayUI<RelicFairy.UI.Overlay.FXLayer>();
+                    fx?.Vignette(new Color(0.5f, 0f, 0f), 1f, 1.5f);
+                    await ScreenFade.Out(1.0f, ct);
+                }
+                finally { TimeScaleArbiter.Release(_deathFreezeOwner); }
+            }
+            else await ScreenFade.Out(abandoned ? 0f : 1.0f, ct);
+            if (abandoned)
+            {
+                // 씬 로딩 오버레이가 문구를 가리지 않게 먼저 내린다(덮인 검은 화면 위에 문구만 뜬다).
+                var loading = UI_SceneLoading.Instance;
+                if (loading != null) await loading.HideAsync();
+                await ShowRunEndMessageAsync(false, ct, AbandonedRunMessage);
             }
 
-            // 2) 화면 처리: 사망만 빨간 비네트(피격감) — 클리어(승리)는 비네트 없이 암전만 적용해 사망 연출과 구분.
-            if (!isCleared)
-            {
-                var fx = Managers.UI?.GetOverlayUI<RelicFairy.UI.Overlay.FXLayer>();
-                fx?.Vignette(new Color(0.5f, 0f, 0f), 1f, 1.5f);
-            }
-            await ScreenFade.Out(1.0f, ct);
-
-            // 3) 종료 연출
-            //    · 클리어 = 종료 메시지(다음 회차 암시)
-            //    · 사망   = 멀린이 영혼을 다시 엮는 부활 빌드업(바로 베이스캠프로 끊지 않는다)
-            if (isCleared) await ShowRunEndMessageAsync(true, ct);
-            else           await ShowMerlinRevivalAsync(ct);
-
-            // 4) 메타 저장(OnRunEnded) 먼저 → 정리(ClearLocalRun+Loadout.Clear) → 허브 복귀
-            _run?.EndRun(isCleared, isCleared ? "clear" : "death");
+            // 3) 정산 → 결과창(10-07) — 정산된 정수를 보여 주려고 EndRun(메타 저장 · 정산)을 종료 연출 앞으로 당겼다.
+            //    빌드(룬판 · 서약 · 무기)는 EndRun이 비우기 전에 떠 두고, 정산 값은 EndRun 뒤에 채운다.
+            //    클리어면 최종 보스 정수 조각을 정산 전에 적립한다(사망은 못 주운 만큼 잃는다).
+            if (isCleared) EssenceShardPickup.CollectAll();
+            RunResultSnapshot snap = null;
+            try { if (_run != null) snap = RunResultProvider.Capture(_run, AppBootstrapper.Instance?.Loadout, isCleared); }
+            catch (System.Exception e) { Debug.LogWarning($"[GameRunBootstrapper] 결과 사본 예외(결과창 건너뜀): {e}"); }   // 런 종료는 계속 — 암전에 멈추지 않게
+            // 11-02 Q26 멀린 룬 보관 — 정산(EndRun)이 인벤토리를 비우기 전에 이번 런 룬(판 · 보관함 · 돌려받은 룬 빼고)을 떠 둔다(사망만 · 잠긴 세이브 정산은 묻지 않는다)
+            var keepable = !isCleared && !abandoned ? MerlinRuneKeep.CaptureOwned(_run) : null;
+            CodexLog.Sync(_run);   // 11-02 Q2 도감 「써 봄」 — 이번 런에 지닌 것(정산이 비우기 전에)
+            var result = _run != null ? _run.EndRun(isCleared, isCleared ? "clear" : "death") : default;
+            settled = true;
+            // 정산(메타 저장)을 했으니 런 세이브도 지금 지운다 — 결과창 · 부활 연출 중에 꺼도 죽은 런이 이어하기로 살아나
+            // 정수가 두 번 들어오지 않게(10-08 리뷰 C1). AppBootstrapper.EndRun이 나중에 또 지워도 무해하다.
+            var rpm = RunProgressManager.Instance;
+            rpm?.ClearLocalRun(rpm.ActiveSlotIndex);
             RunReturnTracker.RecordRunEnd(isCleared);   // BaseCamp 복귀 대사(사망/클리어 카운트) 기록
+            if (snap != null)
+            {
+                RunResultProvider.Settle(snap, result);
+                try { await RunResultView.ShowAsync(snap, ct); }
+                catch (System.OperationCanceledException) { throw; }
+                catch (System.Exception e) { Debug.LogWarning($"[GameRunBootstrapper] 결과창 예외(건너뜀): {e}"); }
+            }
+
+            // 4) 종료 연출 — 클리어 = 종료 메시지(다음 회차 암시) · 사망 = 멀린이 영혼을 다시 엮는 부활 빌드업
+            if (isCleared) await ShowRunEndMessageAsync(true, ct);
+            else
+            {
+                await ShowMerlinRevivalAsync(ct);
+                if (keepable != null && keepable.Count > 0)   // 11-02 Q26 「네가 놓았던 룬 하나는 내가 맡아 둘게」 → 다음 런 시작에 돌려준다
+                {
+                    var kept = await MerlinRuneKeepView.PickAsync(keepable, ct);
+                    if (kept != null) MerlinRuneKeep.Keep(kept);
+                }
+            }
+
+            // 5) 정리(ClearLocalRun + Loadout.Clear) → 허브 복귀
             AppBootstrapper.Instance?.EndRun();
-            AppBootstrapper.Instance?.RequestLoad(Define.Scene.BaseCamp);
+            if (!TestRunRequest.TryReturnToHub())   // 테스트 허브에서 시작한 런은 허브로 돌아간다
+                AppBootstrapper.Instance?.RequestLoad(Define.Scene.BaseCamp);
         }
-        catch (System.OperationCanceledException) { TimeScaleArbiter.Release(this); }
+        catch (System.OperationCanceledException) { TimeScaleArbiter.Release(this); TimeScaleArbiter.Release(_deathFreezeOwner); }
+        catch (System.Exception e)
+        {
+            // 11-05 Q32 — 부활 연출 · 멀린 룬 보관 · 문구 단계의 다른 예외가 암전에서 멈추게 했다(소프트락) — 정산을 마치고 허브로 보낸다
+            Debug.LogError($"[GameRunBootstrapper] 런 종료 흐름 예외(허브로 복귀): {e}");
+            TimeScaleArbiter.Release(this);
+            TimeScaleArbiter.Release(_deathFreezeOwner);
+            if (!settled && _run != null)
+            {
+                try { _run.EndRun(isCleared, isCleared ? "clear" : "death"); }
+                catch (System.Exception e2) { Debug.LogError($"[GameRunBootstrapper] 예외 뒤 정산도 실패: {e2}"); }
+            }
+            AppBootstrapper.Instance?.EndRun();
+            if (!TestRunRequest.TryReturnToHub())
+                AppBootstrapper.Instance?.RequestLoad(Define.Scene.BaseCamp);
+        }
     }
 
     /// <summary>종료 메시지 경량 오버레이(코드 생성). 입력 시 즉시 스킵, 아니면 홀드 후 자동 진행.</summary>
-    private async UniTask ShowRunEndMessageAsync(bool isCleared, CancellationToken ct)
+    private async UniTask ShowRunEndMessageAsync(bool isCleared, CancellationToken ct, string message = null)
     {
-        string msg = isCleared ? "그대의 여정이 끝났다" : "그대의 영혼이 회수되었다...";
+        string msg = message ?? (isCleared ? "여정이 끝났다" : "영혼이 거두어졌다…");
 
         var go = new GameObject("@RunEndMessage");
         var canvas = go.AddComponent<Canvas>();
         canvas.renderMode   = RenderMode.ScreenSpaceOverlay;
-        canvas.sortingOrder = 32000;
+        canvas.sortingOrder = UISortingOrder.RunBoundary;
+
+        // 프로젝트 캔버스 기준 준수 — 1920×1080, Scale With Screen Size, Match 0.5
+        var scaler = go.AddComponent<CanvasScaler>();
+        scaler.uiScaleMode         = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+        scaler.referenceResolution = new Vector2(1920f, 1080f);
+        scaler.matchWidthOrHeight  = 0.5f;
+
+        // 전투 화면 위에 글자만 떠서 순간 등장 · 순간 소멸하던 것 → 좌우가 흐린 어두운 띠 위에서 페이드(09-28 UI 톤 통일).
+        var group = go.AddComponent<CanvasGroup>();
+        group.alpha = 0f;
+        var band = new GameObject("Band").AddComponent<Image>();
+        band.transform.SetParent(go.transform, false);
+        band.sprite        = UITheme.SoftBand;
+        band.color         = new Color(0.02f, 0.02f, 0.04f, 0.82f);
+        band.raycastTarget = false;
+        band.rectTransform.sizeDelta        = new Vector2(1500f, isCleared ? 340f : 190f);
+        band.rectTransform.anchoredPosition = new Vector2(0f, isCleared ? -30f : 0f);
 
         var tmp = new GameObject("Text").AddComponent<TextMeshProUGUI>();
         tmp.transform.SetParent(go.transform, false);
-        if (TMP_Settings.defaultFontAsset != null) tmp.font = TMP_Settings.defaultFontAsset;
         tmp.text      = msg;
         tmp.fontSize  = 48f;
         tmp.alignment = TextAlignmentOptions.Center;
-        tmp.color     = new Color(0.85f, 0.8f, 0.7f);
+        UITheme.StyleText(tmp, UITheme.Ink);
         var rt = tmp.rectTransform;
         rt.anchorMin = Vector2.zero; rt.anchorMax = Vector2.one;
         rt.offsetMin = Vector2.zero; rt.offsetMax = Vector2.zero;
@@ -1092,18 +1518,16 @@ public sealed class GameRunBootstrapper : MonoBehaviour
         {
             int depth = _run?.AbyssDepth ?? 0;
             string sub2 = depth > 0
-                ? $"심연 {depth}층까지 내려갔다 돌아왔다\n<size=24>각성으로 더 깊이 — 다음 여정에서</size>"
+                ? Loc.F("심연 {0}층까지 내려갔다 돌아왔다\n<size=24>기억의 제단에서 채비하고 — 다음엔 더 깊이</size>", depth)
                 : "…그러나 심연은 언제든 다시 그대를 부를 것이다";
 
             var subGO = new GameObject("Subtext");
             var sub = subGO.AddComponent<TextMeshProUGUI>();
             sub.transform.SetParent(go.transform, false);
-            if (TMP_Settings.defaultFontAsset != null) sub.font = TMP_Settings.defaultFontAsset;
             sub.text          = sub2;
             sub.fontSize      = 30f;
-            sub.fontStyle     = FontStyles.Italic;
             sub.alignment     = TextAlignmentOptions.Center;
-            sub.color         = new Color(0.62f, 0.58f, 0.72f);
+            UITheme.StyleText(sub, UITheme.Mute);   // 가짜 기울임 대신 흐린 잉크(글자 정본)
             var srt = sub.rectTransform;
             srt.anchorMin = new Vector2(0f, 0.5f); srt.anchorMax = new Vector2(1f, 0.5f);
             srt.pivot     = new Vector2(0.5f, 1f);
@@ -1112,7 +1536,7 @@ public sealed class GameRunBootstrapper : MonoBehaviour
         }
 
         // 클리어는 여운 문구를 읽을 시간을 조금 더 준다.
-        float hold = isCleared ? 3.5f : 2.0f;
+        float hold = isCleared ? 3.5f : message != null ? 3.0f : 2.0f;   // 이유 문구(전투 중 종료)는 두 줄이라 조금 더
         float t = 0f;
         try
         {
@@ -1120,6 +1544,13 @@ public sealed class GameRunBootstrapper : MonoBehaviour
             {
                 if (Input.anyKeyDown) break;   // 스킵 입력
                 t += Time.unscaledDeltaTime;
+                group.alpha = Mathf.Min(1f, t / 0.35f);
+                await UniTask.Yield(ct);
+            }
+            for (float f = group.alpha; f > 0f; )
+            {
+                f -= Time.unscaledDeltaTime / 0.3f;
+                group.alpha = Mathf.Max(0f, f);
                 await UniTask.Yield(ct);
             }
         }
@@ -1142,32 +1573,47 @@ public sealed class GameRunBootstrapper : MonoBehaviour
         var go = new GameObject("@AbyssLoopChoice");
         var canvas = go.AddComponent<Canvas>();
         canvas.renderMode   = RenderMode.ScreenSpaceOverlay;
-        canvas.sortingOrder = 32050;
+        canvas.sortingOrder = UISortingOrder.RunChoice;
         go.AddComponent<GraphicRaycaster>();
+
+        // 프로젝트 캔버스 기준 준수 — 1920×1080, Scale With Screen Size, Match 0.5
+        var scaler = go.AddComponent<CanvasScaler>();
+        scaler.uiScaleMode         = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+        scaler.referenceResolution = new Vector2(1920f, 1080f);
+        scaler.matchWidthOrHeight  = 0.5f;
 
         TimeScaleArbiter.Acquire(this, 0f, TimeScaleArbiter.Priority.Pause);
         try
         {
+            // 순간 등장 → 공통 박자로 페이드(09-28 UI 톤 통일). 고르면 같은 박자로 걷힌다.
+            var group = go.AddComponent<CanvasGroup>();
+            group.alpha = 0f;
+
             var veil = MakeFullRect(go.transform, "Veil");
             veil.gameObject.AddComponent<Image>().color = new Color(0f, 0f, 0f, 0.72f);
 
             MakeCenterText(go.transform, "심연이 그대를 놓아주지 않는다",
-                34f, new Color(0.82f, 0.78f, 0.92f), new Vector2(0f, 210f), 46f);
-            MakeCenterText(go.transform, $"더 깊이 들어갈수록 적은 강해진다   ·   심연 깊이 {nextDepth}",
-                20f, new Color(0.66f, 0.63f, 0.76f), new Vector2(0f, 150f), 30f);
+                34f, UITheme.Gold, new Vector2(0f, 210f), 46f);
+            MakeCenterText(go.transform, Loc.F("더 깊이 들어갈수록 적은 강해진다   ·   심연 깊이 {0}", nextDepth),
+                20f, UITheme.Mute, new Vector2(0f, 150f), 30f);
 
-            // [계속] — 더 깊은 심연으로
+            // [계속] — 더 깊은 심연으로(주 선택 = 금)
             MakeChoiceButton(go.transform, new Vector2(-190f, -20f),
-                "더 깊이", "적이 강해지지만 성장을 잇는다", new Color(0.55f, 0.45f, 0.95f),
+                "더 깊이", "적이 강해지지만 성장을 잇는다", UITheme.Gold,
                 () => tcs.TrySetResult(true));
 
-            // [귀환] — 베이스캠프로
+            // [귀환] — 베이스캠프로(보조 = 흐린 잉크)
             MakeChoiceButton(go.transform, new Vector2(190f, -20f),
-                "귀환", "여기서 마치고 베이스캠프로 돌아간다", new Color(0.45f, 0.55f, 0.62f),
+                "귀환", "여기서 마치고 베이스캠프로 돌아간다", UITheme.Mute,
                 () => tcs.TrySetResult(false));
 
+            FadeGroupAsync(group, 1f, UIFader.OpenSec, ct).Forget();
+            bool deeper;
             using (ct.Register(() => tcs.TrySetCanceled()))
-                return await tcs.Task;
+                deeper = await tcs.Task;
+            group.blocksRaycasts = false;
+            await FadeGroupAsync(group, 0f, UIFader.CloseSec, ct);
+            return deeper;
         }
         finally
         {
@@ -1176,30 +1622,23 @@ public sealed class GameRunBootstrapper : MonoBehaviour
         }
     }
 
-    /// <summary>루프 갈림길용 큰 선택 버튼(코드 생성). 제목 + 설명 2줄.</summary>
+    /// <summary>루프 갈림길용 큰 선택 카드(코드 생성). 제목 + 설명 2줄. accent = 테두리 선 · 제목 색(주 = 금, 보조 = 흐린 잉크).</summary>
     private void MakeChoiceButton(Transform parent, Vector2 pos, string title, string desc, Color accent, System.Action onClick)
     {
         var card = new GameObject($"Choice_{title}").AddComponent<Image>();
         card.transform.SetParent(parent, false);
-        card.color = new Color(0.12f, 0.11f, 0.16f, 0.98f);
         var rt = card.rectTransform;
         rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 0.5f);
         rt.pivot = new Vector2(0.5f, 0.5f);
         rt.anchoredPosition = pos;
         rt.sizeDelta = new Vector2(340f, 200f);
 
-        // 상단 액센트 띠
-        var bar = new GameObject("Accent").AddComponent<Image>();
-        bar.transform.SetParent(card.transform, false);
-        bar.color = accent;
-        var brt = bar.rectTransform;
-        brt.anchorMin = new Vector2(0f, 1f); brt.anchorMax = new Vector2(1f, 1f);
-        brt.pivot = new Vector2(0.5f, 1f);
-        brt.anchoredPosition = Vector2.zero; brt.sizeDelta = new Vector2(0f, 6f);
+        // 인디고 글래스 카드 + 가는 선 — 윗단 색 띠(웹 카드처럼 보였다) 대신 테두리 색으로 주/보조를 가른다(09-28 UI 톤 통일).
+        UITheme.StylePanel(card, UITheme.Band, new Color(accent.r, accent.g, accent.b, 0.55f));
 
-        var titleTmp = MakeCenterText(card.transform, title, 26f, new Color(0.92f, 0.9f, 0.96f), new Vector2(0f, 40f), 36f);
-        titleTmp.fontStyle = FontStyles.Bold;
-        MakeCenterText(card.transform, desc, 15f, new Color(0.68f, 0.66f, 0.74f), new Vector2(0f, -30f), 60f).enableWordWrapping = true;
+        // 기본 글꼴이 이미 굵다 — 가짜 굵게 금지(글자 정본).
+        MakeCenterText(card.transform, title, 26f, accent, new Vector2(0f, 40f), 36f);
+        MakeCenterText(card.transform, desc, 16f, UITheme.Mute, new Vector2(0f, -30f), 60f).enableWordWrapping = true;   // 가독성 하한 16
 
         var btn = card.gameObject.AddComponent<Button>();
         btn.transition = Selectable.Transition.ColorTint;
@@ -1207,6 +1646,9 @@ public sealed class GameRunBootstrapper : MonoBehaviour
         var cb = btn.colors; cb.highlightedColor = new Color(1.15f, 1.15f, 1.15f, 1f); cb.fadeDuration = 0.08f;
         btn.colors = cb;
         btn.onClick.AddListener(() => onClick?.Invoke());
+
+        // UI_Popup을 상속하지 않아 자동 부착 경로를 못 탄다 — 팝업과 같은 손맛을 여기서 직접 건다.
+        card.gameObject.AddComponent<UIButtonFeedback>();
     }
 
     /// <summary>
@@ -1220,7 +1662,13 @@ public sealed class GameRunBootstrapper : MonoBehaviour
         var go = new GameObject("@MerlinRevival");
         var canvas = go.AddComponent<Canvas>();
         canvas.renderMode   = RenderMode.ScreenSpaceOverlay;
-        canvas.sortingOrder = 32000;
+        canvas.sortingOrder = UISortingOrder.RunBoundary;
+
+        // 프로젝트 캔버스 기준 준수 — 1920×1080, Scale With Screen Size, Match 0.5
+        var scaler = go.AddComponent<CanvasScaler>();
+        scaler.uiScaleMode         = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+        scaler.referenceResolution = new Vector2(1920f, 1080f);
+        scaler.matchWidthOrHeight  = 0.5f;
 
         try
         {
@@ -1238,14 +1686,16 @@ public sealed class GameRunBootstrapper : MonoBehaviour
             var artSprite = await LoadRevivalArtAsync();
             if (artSprite != null) artImg.sprite = artSprite;
 
-            // 사망 문구(상단) — 일러스트의 룬 고리보다 위쪽 여백에 얹는다.
-            var deadTxt = MakeCenterText(go.transform, "그대의 영혼이 흩어졌다...",
+            // 사망 문구(상단) — 암전 위에 먼저 홀로 뜨고, 일러스트가 차오르는 동안 물러난다.
+            // 이 자리(y 380)는 일러스트 룬 고리 안쪽·멀린 두건 위라, 남겨 두면 어두운 빨강이 보라 두건에 묻혀 안 읽혔다(09-19 캡처).
+            // 고리 위 여백은 푸시인(×1.08)으로 고리가 올라와 결국 겹친다 — 자리를 옮기는 대신 교대로 보여준다.
+            var deadTxt = MakeCenterText(go.transform, "영혼이 흩어졌다…",
                 34f, new Color(0.75f, 0.35f, 0.35f), new Vector2(0f, 380f), 44f);
             deadTxt.color = new Color(0.75f, 0.35f, 0.35f, 0f);
 
-            // 멀린 대사(하단)
+            // 멀린 대사(하단) — 멀린 말투(해체). 이름은 대사창과 같은 규칙(이름 공개 전엔 「???」)
             var merlinTxt = MakeCenterText(go.transform,
-                "멀린 —  「일어나라. 그대의 이야기는 아직 끝나지 않았다.」",
+                Loc.F("{0} —  「일어나. 네 이야기는 아직 안 끝났어.」", (StoryProgress.IsMerlinNamed ? Loc.T("멀린") : "???")),
                 26f, new Color(0.78f, 0.74f, 0.92f), new Vector2(0f, -400f), 40f);
             merlinTxt.fontStyle = FontStyles.Italic;
             merlinTxt.color = new Color(0.78f, 0.74f, 0.92f, 0f);
@@ -1270,11 +1720,14 @@ public sealed class GameRunBootstrapper : MonoBehaviour
                 }
                 if (merlinTxt != null && k > 0.4f)
                     merlinTxt.color = new Color(0.78f, 0.74f, 0.92f, Mathf.Clamp01((k - 0.4f) / 0.4f));
+                if (deadTxt != null && artSprite != null)
+                    deadTxt.color = new Color(0.75f, 0.35f, 0.35f, 1f - ease);
                 if (Input.anyKeyDown) skipped = true;
                 await UniTask.Yield(ct);
             }
             if (artImg    != null) artImg.color    = Color.white;
             if (merlinTxt != null) merlinTxt.color = new Color(0.78f, 0.74f, 0.92f, 1f);
+            if (deadTxt   != null && artSprite != null) deadTxt.color = new Color(0.75f, 0.35f, 0.35f, 0f);
 
             // [연출 3] 대사를 읽을 시간 — 그동안에도 푸시인은 계속된다.
             float hold = 0f; const float holdDur = 1.8f;
@@ -1378,11 +1831,10 @@ public sealed class GameRunBootstrapper : MonoBehaviour
     {
         var tmp = new GameObject("Text").AddComponent<TextMeshProUGUI>();
         tmp.transform.SetParent(parent, false);
-        if (TMP_Settings.defaultFontAsset != null) tmp.font = TMP_Settings.defaultFontAsset;
         tmp.text      = text;
         tmp.fontSize  = fontSize;
         tmp.alignment = TextAlignmentOptions.Center;
-        tmp.color     = color;
+        UITheme.StyleText(tmp, color);   // 기본 글꼴 + 부드러운 그림자(글자 정본)
         var rt = tmp.rectTransform;
         rt.anchorMin = new Vector2(0f, 0.5f); rt.anchorMax = new Vector2(1f, 0.5f);
         rt.pivot     = new Vector2(0.5f, 0.5f);
@@ -1391,8 +1843,18 @@ public sealed class GameRunBootstrapper : MonoBehaviour
         return tmp;
     }
 
+    /// <summary>코드로 짓는 오버레이의 공통 박자(unscaled — 시간이 멈춘 동안에도).</summary>
+    private static async UniTask FadeGroupAsync(CanvasGroup g, float to, float dur, CancellationToken ct)
+    {
+        while (g != null && !Mathf.Approximately(g.alpha, to))
+        {
+            g.alpha = Mathf.MoveTowards(g.alpha, to, Time.unscaledDeltaTime / dur);
+            await UniTask.Yield(PlayerLoopTiming.Update, ct);
+        }
+    }
+
     /// <summary>세션 챕터가 미설정(기본 0, 유효하지 않음)이면 활성 씬 이름(GameScene_ChN)에서 챕터를 유추한다.</summary>
-    private ChapterId ResolveCurrentChapter()
+    public ChapterId ResolveCurrentChapter()
     {
         var ch = _run?.CurrentChapter ?? ChapterId.Chapter1;
         if (System.Enum.IsDefined(typeof(ChapterId), ch)) return ch;
@@ -1426,7 +1888,7 @@ public sealed class GameRunBootstrapper : MonoBehaviour
     /// </summary>
     public async UniTask<ProcRoomResult> BuildProcRoomAsync(
         ZonePoolEntry entry, Vector3 anchor, bool mirror, int quarterTurns, CancellationToken ct = default,
-        System.Random roomRng = null)
+        System.Random roomRng = null, System.Random visualRng = null)
     {
         ct = ct == default ? this.GetCancellationTokenOnDestroy() : ct;
         if (entry == null || string.IsNullOrWhiteSpace(entry.grid_csv))
@@ -1482,11 +1944,13 @@ public sealed class GameRunBootstrapper : MonoBehaviour
 
         // 커스텀 손맵 아레나(보스 등): arena_template_key가 있으면 격자 지형 대신 프리팹이 방 전체를 제공한다.
         // 지형/보스/트리거/배리어를 모두 프리팹이 담은 길 1 구조 — docs/boss-custom-arena-design.md 참조.
-        bool useCustomArena = !string.IsNullOrEmpty(entry.arena_template_key);
+        // 테스트 허브가 이 챕터 보스방에 다른 아레나를 지정했으면 그것을 쓴다(평소엔 룸풀 값 그대로).
+        string arenaKey = TestRunRequest.ResolveArenaKey(entry, ResolveCurrentChapter());
+        bool useCustomArena = !string.IsNullOrEmpty(arenaKey);
         // 커스텀 아레나 키가 Addressable에 없으면(미제작 챕터 등) 격자 보스룸으로 폴백 — 빈 방/보스 미스폰 방지.
-        if (useCustomArena && !await Managers.AddressableManager.KeyExistsAsync(entry.arena_template_key))
+        if (useCustomArena && !await Managers.AddressableManager.KeyExistsAsync(arenaKey))
         {
-            Debug.LogWarning($"[GameRunBootstrapper] arena '{entry.arena_template_key}' 미등록 — 기본 격자 보스룸으로 폴백");
+            Debug.LogWarning($"[GameRunBootstrapper] arena '{arenaKey}' 미등록 — 기본 격자 보스룸으로 폴백");
             useCustomArena = false;
         }
         Vector3? customArenaEntryPos = null; // 커스텀 아레나: 프리팹 PlayerSpawn 마커 위치(있으면 grid 입구 대신 사용 → 격자 정렬 불필요)
@@ -1505,23 +1969,24 @@ public sealed class GameRunBootstrapper : MonoBehaviour
             GameObject arena = null;
             try
             {
-                arena = await Managers.AddressableManager.InstantiateAsync(entry.arena_template_key, roomGO.transform);
+                arena = await Managers.AddressableManager.InstantiateAsync(arenaKey, roomGO.transform);
             }
             catch (System.OperationCanceledException) { throw; }
             catch (System.Exception ex)
             {
-                Debug.LogWarning($"[GameRunBootstrapper] arena '{entry.arena_template_key}' 인스턴스 실패: {ex.Message}");
+                Debug.LogWarning($"[GameRunBootstrapper] arena '{arenaKey}' 인스턴스 실패: {ex.Message}");
             }
             if (arena != null)
             {
                 arena.transform.localPosition = Vector3.zero;
                 arena.transform.localRotation = Quaternion.Euler(0f, 90f * quarterTurns, 0f);
+                BrokenLodGuard.Apply(arena);   // 깨진 하위 LOD(벽 촛대 · 10-12 D11) — LOD0 고정
 
                 // 진입 위치: 프리팹의 PlayerSpawn 마커(디자이너 지정)를 우선 사용. 없으면 grid 입구로 폴백.
                 // 회전 적용 후의 월드 좌표라 heading 회전이 자동 반영된다 — 프리팹 바닥을 격자 입구에 맞출 필요가 없다.
                 var playerSpawn = arena.transform.Find("PlayerSpawn");
                 if (playerSpawn != null) customArenaEntryPos = playerSpawn.position;
-                else Debug.LogWarning($"[GameRunBootstrapper] arena '{entry.arena_template_key}'에 PlayerSpawn 자식 없음 — grid 입구로 폴백");
+                else Debug.LogWarning($"[GameRunBootstrapper] arena '{arenaKey}'에 PlayerSpawn 자식 없음 — grid 입구로 폴백");
 
                 // 출구: 프리팹 Exit 마커(Exit/Exit1/Exit2…)를 우선 사용 — PlayerSpawn 규약과 동일.
                 customArenaExits = CollectArenaExitSlots(arena.transform, wallLayers * blockCellSize);
@@ -1531,15 +1996,15 @@ public sealed class GameRunBootstrapper : MonoBehaviour
             }
             else
             {
-                Debug.LogWarning($"[GameRunBootstrapper] arena '{entry.arena_template_key}' 미배치 — 빈 방으로 진행 ({entry.pool_key})");
+                Debug.LogWarning($"[GameRunBootstrapper] arena '{arenaKey}' 미배치 — 빈 방으로 진행 ({entry.pool_key})");
             }
         }
         else
         {
             MapBuilder.CreateSafeFloor(w, h, blockCellSize, 0f, roomGO.transform);
-            blocks = MapBuilder.Build(grid, palette, roomGO.transform, blockCellSize, blockBaseY, blockShopStallPrefab, effWallLayers);
+            blocks = MapBuilder.Build(grid, palette, roomGO.transform, blockCellSize, blockBaseY, blockShopStallPrefab, effWallLayers, visualRng);
             await UniTask.Yield(ct);
-            MapBuilder.BuildCeiling(grid, palette, roomGO.transform, blockCellSize, blockBaseY, effWallLayers * blockCellSize);
+            MapBuilder.BuildCeiling(grid, palette, roomGO.transform, blockCellSize, blockBaseY, effWallLayers * blockCellSize, visualRng);
             await UniTask.Yield(ct);
             if (palette != null)
             {
@@ -1550,6 +2015,11 @@ public sealed class GameRunBootstrapper : MonoBehaviour
                 lightDoorCells.AddRange(cls.turns);
                 MapBuilder.BuildRoomLights(grid, roomGO.transform, blockCellSize, blockBaseY, effWallLayers,
                     palette.Lighting, lightDoorCells);
+
+                // 바닥 무늬 반복을 깨는 데칼. 이어하기로 같은 방을 다시 세울 때 배치가 같아야 하므로
+                // 방 좌표에서 시드를 유도한다(런 시드가 여기까지 내려오지 않는다).
+                MapBuilder.BuildFloorDecals(grid, roomGO.transform, blockCellSize, blockBaseY, palette,
+                    roomGO.transform.position.GetHashCode());
             }
             await UniTask.Yield(ct);
 
@@ -1566,10 +2036,12 @@ public sealed class GameRunBootstrapper : MonoBehaviour
                     // 통로 길이를 문마다 결정적으로 변주 — 균일하면 인공적이라 '진짜 구조'로 안 읽힌다.
                     // 셀 좌표 해시로 안정 변주(±): rng 스트림을 소비하지 않아 save/restore 결정성 유지.
                     int hash = ((cell.x * 73856093) ^ (cell.y * 19349663)) & 0xF;   // 0..15
-                    int len  = procDoorCorridorLength + 4 + hash;                    // 기본+4 ~ +19 → 더 길고 제각각
+                    // 편차를 키운다 — 문마다 '얼마나 멀리 이어지는가'가 확연히 달라야 통로가 진짜 구조로 읽힌다.
+                    // (기본6 기준 12 ~ 34칸. 짧은 통로는 다음 방이 바로 보이고, 긴 통로는 안개 속으로 사라진다.)
+                    int len  = procDoorCorridorLength + 6 + (hash * 3) / 2;
                     blocks.AddRange(MapBuilder.BuildDoorCorridor(
                         palette, roomGO.transform, centerLocal, info.edge, info.width,
-                        len, blockCellSize, blockBaseY, effWallLayers));
+                        len, blockCellSize, blockBaseY, effWallLayers, visualRng));
                 }
                 if (cls.entrance.HasValue) AddCorridor(cls.entrance.Value);
                 if (cls.forward.HasValue)  AddCorridor(cls.forward.Value);
@@ -1592,6 +2064,7 @@ public sealed class GameRunBootstrapper : MonoBehaviour
             Grid               = grid,
             SpawnInfos         = spawnInfos,
             DeferredSpawners   = deferredSpawners,
+            Rng                = visualRng,
             Ct                 = ct,
         };
         if (!useCustomArena) TokenParser.Execute(csv, w, h, tokenCtx, TokenPhase.PreBuild);
@@ -1600,8 +2073,19 @@ public sealed class GameRunBootstrapper : MonoBehaviour
         await BuildMapNavMeshAsync(roomGO);
         if (!useCustomArena) TokenParser.Execute(csv, w, h, tokenCtx, TokenPhase.PostBuild);
 
+        // S4-3 넓은 곳 — 천장 틈 빛줄기 · 먼지(서비스방 · 쉼터는 「낮은 곳」이라 없음)
+        if (!IsLowPlace(entry.category))
+            DungeonLightShafts.Build(grid, roomGO.transform, blockCellSize, blockBaseY, effWallLayers * blockCellSize, quarterTurns, visualRng);
+
         InitializeMinimapForRoom(roomGO, w, h);
         AttachRoomClearController(roomGO);
+
+        // 비전투 방(상점·이벤트·재련소·정제소)은 장식이 동선을 막지 않게 통행 차단을 푼다.
+        // 전투방에서는 나무·기둥이 엄폐·회피 지형으로 의미가 있지만, 볼일만 보고 나가는 방에서는
+        // 걸리적거리기만 한다. 방 셋업(NPC·매대) 호출 '전'에 돌려서 이후 생성물엔 영향이 없다.
+        if (IsShopCategory(entry.category) || IsEventCategory(entry.category)
+            || IsCrucibleCategory(entry.category) || IsRefineryCategory(entry.category) || IsRestCategory(entry.category))
+            DisableDecorationBlocking(roomGO);
 
         // 상점 방이면 ShopRoomController 부착 — 진열 롤에 roomRng를 넘겨 결정적(이어하기 재현) 추첨.
         // (MapBuilder가 stall 타일에서 ShopStallInteraction을 이미 생성한 시점)
@@ -1613,6 +2097,8 @@ public sealed class GameRunBootstrapper : MonoBehaviour
             await SetupCrucibleRoomAsync(roomGO, roomRng);
         else if (IsRefineryCategory(entry.category))
             await SetupRefineryRoomAsync(roomGO, roomRng);
+        else if (IsRestCategory(entry.category))
+            await SetupRestRoomAsync(roomGO);
 
         // 스포너 활성화 (Start 준비). 웨이브 Activate는 플레이어 배치 후 호출자가 수행.
         for (int i = 0; i < deferredSpawners.Count; i++)
@@ -1626,7 +2112,9 @@ public sealed class GameRunBootstrapper : MonoBehaviour
         {
             roomGO   = roomGO,
             blocks   = blocks,
-            hasCeiling = palette != null && palette.HasCeiling, // 천장 방이면 상공 부감 인트로 스킵(천장만 비치는 문제)
+            sealDoorPrefab = palette != null ? palette.SealDoorPrefab : null, // 테마 문(없으면 공용 폴백)
+            sealDoorMotion = palette != null ? palette.SealDoorMotion : SealDoorMotion.Drop,
+            gateFramePrefab = palette != null ? palette.GateFramePrefab : null,   // 출구 문틀(석문이 열려도 남는다)
 
             entryPos = customArenaEntryPos ?? (cls.entrance.HasValue
                 ? CellToWorldFloor(cls.entrance.Value, anchor, w, h) + DoorInwardOffset(doorInfos[cls.entrance.Value].edge)
@@ -1668,8 +2156,76 @@ public sealed class GameRunBootstrapper : MonoBehaviour
             }
         }
 
+        // 10. 막힌 경계 표시 — 장식·NPC까지 다 놓인 지금 재야 「실제로 못 가는 선」이 나온다.
+        BuildRoomBoundaryEdges(roomGO, result.entryPos, anchor, w, h, useCustomArena, _currentArena,
+                               result.exits, result.hasEntrance ? result.entrance : (ProcExitSlot?)null);
+
         Debug.Log($"[GameRunBootstrapper] ProcRoom '{entry.pool_key}' 빌드 완료 @ {anchor} (출구 {result.exits.Count})");
         return result;
+    }
+
+    /// <summary>
+    /// 막힌 경계 표시 — 진입 지점에서 걸어서 닿는 영역의 바깥 테두리를 따라 결계 띠를 두른다
+    /// (10-01 사용자: 「방이 오브젝트로 막히는데 실제 막힌 경계도 이펙트로 — 베이스캠프 난간처럼」).
+    /// 벽·장식·낭떠러지 어느 것으로 막혔든 물리로 잰 선이다. 문(개구부)은 비워 「여기로 나간다」가 그대로 읽힌다.
+    /// </summary>
+    private void BuildRoomBoundaryEdges(GameObject roomGO, Vector3 entryPos, Vector3 anchor, int w, int h,
+                                        bool customArena, Transform arena,
+                                        System.Collections.Generic.List<ProcExitSlot> exits, ProcExitSlot? entrance)
+    {
+        if (roomBoundaryEdgePrefab == null || roomGO == null) return;
+
+        // 잴 범위 — 격자 방은 격자 사각형(그 밖은 문 너머 통로라 「열린 곳」), 손맵 아레나는 프리팹 바닥 전체.
+        var limit = new Bounds(anchor, new Vector3(w * blockCellSize, 0f, h * blockCellSize));
+        if (customArena)
+        {
+            if (arena == null) return;
+            int groundLayer = LayerMask.NameToLayer("Ground");
+            var cols = arena.GetComponentsInChildren<Collider>(false);
+            bool any = false;
+            for (int i = 0; i < cols.Length; i++)
+            {
+                var c = cols[i];
+                if (c.isTrigger || !c.enabled || c.gameObject.layer != groundLayer) continue;
+                if (any) limit.Encapsulate(c.bounds);
+                else { limit = c.bounds; any = true; }
+            }
+            if (!any) return;
+            limit.Expand(new Vector3(2f, 0f, 2f));
+        }
+
+        // 문 자리 — 출구 · 입구는 막혔어도 띠를 비운다. 손맵 대기방은 출구 너머를 장식 벽으로 막아 두어
+        // 띠가 보스 입구를 가로질렀다(10-10 사용자 「보스 입구가 입구처럼 보이지 않아」).
+        var openings = new System.Collections.Generic.List<RoomBoundaryTracer.Opening>();
+        if (exits != null) foreach (var x in exits) openings.Add(ToOpening(x));
+        if (entrance.HasValue) openings.Add(ToOpening(entrance.Value));
+
+        var lines = RoomBoundaryTracer.Trace(entryPos, limit, openings);
+        float total = 0f;
+        for (int i = 0; i < lines.Count; i++)
+        {
+            var edge = Instantiate(roomBoundaryEdgePrefab, roomGO.transform);
+            edge.name = $"BoundaryEdge_{i}";
+            var pts = lines[i].points;
+            for (int k = 0; k < pts.Length; k++) pts[k] = edge.transform.InverseTransformPoint(pts[k]);
+            edge.SetPath(pts, lines[i].loop);
+            total += lines[i].length;
+        }
+        Debug.Log($"[GameRunBootstrapper] 막힌 경계 표시 — {roomGO.name} 선 {lines.Count}개 · {total:0} m");
+    }
+
+    /// <summary>출구 슬롯 → 경계 추적기의 문 자리. 폭이 비었으면 게이트 폭.</summary>
+    private RoomBoundaryTracer.Opening ToOpening(ProcExitSlot slot)
+    {
+        Vector3 outward = slot.edge switch
+        {
+            DoorEdge.North => Vector3.forward,
+            DoorEdge.South => Vector3.back,
+            DoorEdge.East  => Vector3.right,
+            _              => Vector3.left,
+        };
+        float width = slot.openingWidth > 0.01f ? slot.openingWidth : GateWidth * blockCellSize;
+        return new RoomBoundaryTracer.Opening { center = slot.worldPos, outward = outward, halfWidth = width * 0.5f };
     }
 
     /// <summary>셀(x, z) → 바닥 표면(Y=anchor.y) 월드 좌표. MapBuilder의 중앙 오프셋과 동일.</summary>
@@ -1736,6 +2292,31 @@ public sealed class GameRunBootstrapper : MonoBehaviour
     /// 겹칠 만큼 가까우면 <paramref name="fallback"/>을 그대로 돌려준다.
     /// 기준은 한 번만 쓰고 비우므로 이후 방들은 기존 동작(월드 아이덴티티)을 유지한다.
     /// </summary>
+    /// <summary>
+    /// 시작방(대기방) 카메라 인계 — 스폰 때 잡은 출구 방향(<see cref="_startRoomCameraYaw"/>)을 헤딩으로 쓴다.
+    /// 그 값이 없으면(출구 없는 방) 예전처럼 플레이어가 보는 방향을 따른다.
+    /// </summary>
+    private void HandStartRoomCamera(PlayerController player)
+    {
+        var cam = GameCameraController.Instance;
+        if (cam == null || player == null) return;
+
+        if (!_startRoomCameraYaw.HasValue)
+        {
+            cam.HandToGameplayCamera(player.transform);
+            return;
+        }
+
+        float yaw = _startRoomCameraYaw.Value;
+        _startRoomCameraYaw = null;
+        float playerYaw = player.transform.eulerAngles.y;
+        cam.HandToGameplayCamera(player.transform, alignHeadingToTarget: false);
+        cam.SetHeadingImmediate(yaw);
+        // 어긋남이 있었으면 남긴다 — 「카메라가 문 쪽이 아니다」 재발 시 이 줄로 원인(인계 전 회전)을 바로 가른다.
+        if (Mathf.Abs(Mathf.DeltaAngle(playerYaw, yaw)) > 1f)
+            Debug.Log($"[GameRunBootstrapper] 시작방 카메라 인계 — 출구 yaw {yaw:0}° · 인계 시점 플레이어 yaw {playerYaw:0}°(스폰 뒤 돌았다) → 출구 기준으로 맞춤");
+    }
+
     private Quaternion FaceStartRoomExit(Vector3 spawnPos, Quaternion fallback)
     {
         if (!_startRoomExitWorldPos.HasValue) return fallback;
@@ -1746,7 +2327,13 @@ public sealed class GameRunBootstrapper : MonoBehaviour
         toExit.y = 0f;                   // 수평 방향만 — 게이트가 위/아래에 있어도 고개를 들지 않는다
         if (toExit.sqrMagnitude < 0.01f) return fallback;
 
-        return Quaternion.LookRotation(toExit.normalized, Vector3.up);
+        // 직교축으로 스냅한다. 방은 격자로 지어지고 출구도 네 변 중 하나에 붙으므로 '정면'은 항상 90° 단위다.
+        // 그런데 스폰 지점과 게이트가 가로로 어긋나 있으면 실제 벡터는 어중간한 각(예: 23°)이 되고,
+        // 카메라 인계가 이 각을 그대로 헤딩으로 쓰기 때문에(HandToGameplayCamera alignHeadingToTarget:true)
+        // 챕터에 들어설 때마다 화면이 비스듬히 돌아간 채 시작된다. 어긋난 정도가 방 배치마다 달라
+        // "가끔 돌아간다"로 보였다. 스냅하면 출구를 정면에 두는 의도는 그대로 두고 기울기만 없앤다.
+        float yaw = Quaternion.LookRotation(toExit.normalized, Vector3.up).eulerAngles.y;
+        return Quaternion.Euler(0f, Mathf.Round(yaw / 90f) * 90f, 0f);
     }
 
     private Vector3 ResolvePlayerSpawnFromGrid(TileType[,] grid, Vector3 anchor, int w, int h)
@@ -1759,9 +2346,10 @@ public sealed class GameRunBootstrapper : MonoBehaviour
     /// toZone 방향 엣지(벽 링)에서 실제 문 개구부(Floor 셀)의 중앙 로컬 좌표를 찾는다.
     /// MapBuilder와 동일한 중앙 오프셋 규약 사용. 개구부 없으면 false.
     /// </summary>
-    private bool TryFindGateOpeningLocal(TileType[,] grid, ZoneLayoutEntry from, ZoneLayoutEntry to, out Vector3 localPos)
+    private bool TryFindGateOpeningLocal(TileType[,] grid, ZoneLayoutEntry from, ZoneLayoutEntry to, out Vector3 localPos, out int openCells)
     {
         localPos = default;
+        openCells = 0;
         int w = grid.GetLength(0), h = grid.GetLength(1);
         float dX = to.world_center_x - from.world_center_x;
         float dZ = to.world_center_z - from.world_center_z;
@@ -1773,6 +2361,7 @@ public sealed class GameRunBootstrapper : MonoBehaviour
             for (int x = 0; x < w; x++)
                 if (grid[x, z] == TileType.Floor) { sum += x; count++; }
             if (count == 0) return false;
+            openCells = count;
             float cx = sum / (float)count; // 개구부 중앙 x
             localPos = new Vector3((cx - (w - 1) * 0.5f) * blockCellSize, 0f, (z - (h - 1) * 0.5f) * blockCellSize);
             return true;
@@ -1783,6 +2372,7 @@ public sealed class GameRunBootstrapper : MonoBehaviour
             for (int z = 0; z < h; z++)
                 if (grid[x, z] == TileType.Floor) { sum += z; count++; }
             if (count == 0) return false;
+            openCells = count;
             float cz = sum / (float)count; // 개구부 중앙 z
             localPos = new Vector3((x - (w - 1) * 0.5f) * blockCellSize, 0f, (cz - (h - 1) * 0.5f) * blockCellSize);
             return true;
@@ -1869,7 +2459,8 @@ public sealed class GameRunBootstrapper : MonoBehaviour
 
         // 실제 문 개구부(엣지의 Floor 셀) 중앙에 배치. 개구부 없으면 엣지 중점으로 폴백.
         var grid = MapDataLoader.Parse(startZone.grid_csv);
-        var gateLocalPos = (grid != null && TryFindGateOpeningLocal(grid, startZone, toZone, out var openLocal))
+        int openCells = 0;
+        var gateLocalPos = (grid != null && TryFindGateOpeningLocal(grid, startZone, toZone, out var openLocal, out openCells))
             ? openLocal
             : CalcGateExitPositionTo(startZone, toZone);
         var gateLocalRot = CalcGateRotationTo(startZone, toZone);
@@ -1883,6 +2474,7 @@ public sealed class GameRunBootstrapper : MonoBehaviour
 
         if (!gateGO.TryGetComponent<StartRoomGate>(out var gate))
             gate = gateGO.AddComponent<StartRoomGate>();
+        if (openCells > 0) gate.ConfigureOpening(openCells * blockCellSize);   // 문 · 통로 · 문틀 = 개구부 실제 폭(10-16)
 
         // 통로 팔레트/벽높이 주입 — 프리팹은 Forest 고정이라 주입 없이는 Ch2+ 통로만 Ch1 룩이 된다.
         // 벽 높이는 절차 방(BuildProcRoomAsync의 effWallLayers)과 동일 규약: 팔레트 프로필 우선, 없으면 전역 폴백.
@@ -2030,16 +2622,20 @@ public sealed class GameRunBootstrapper : MonoBehaviour
         var safeFloor = MapBuilder.CreateSafeFloor(w, h, blockCellSize, 0f, mapGO.transform);
 
         // 블록 생성 — blockBaseY로 피봇 보정 (센터 피봇 큐브는 -0.5로 top을 Y=0에 맞춤)
-        // 팔레트 우선순위: 챕터 ActiveTheme → roomEntry.palette → roomEntry.theme → Inspector 배열 폴백
+        // 팔레트 우선순위: 챕터 ActiveTheme → roomEntry.palette → roomEntry.theme → 챕터 데이터 테마 → Inspector 배열 폴백
         BlockPalette activePalette = null;
         var activeTheme = _run?.ActiveTheme;
+        // 방 줄에 테마가 없으면 챕터 데이터의 테마로 짓는다 — Ch2 대기방이 기본 「*」 회색 팔레트로 지어졌다(10-02 실측).
+        // 런이 챕터 레지스트리를 묶지 않아(BindChapterRegistry 호출 0) ActiveTheme이 늘 비어 있다. 여기선 그 테마만 빌린다.
+        string roomTheme = !string.IsNullOrEmpty(roomEntry.theme) ? roomEntry.theme
+            : chapterRegistry?.GetData(_run != null ? _run.CurrentChapter : ChapterId.Chapter1)?.theme;
         string paletteKey = !string.IsNullOrEmpty(activeTheme) ? activeTheme
             : !string.IsNullOrEmpty(roomEntry.palette) ? roomEntry.palette
             : roomEntry.theme;
         if (!string.IsNullOrEmpty(paletteKey))
             activePalette = await Managers.AddressableManager.TryLoadAssetAsync<BlockPalette>(paletteKey);
         if (activePalette == null)
-            activePalette = PickBlockPalette(!string.IsNullOrEmpty(activeTheme) ? activeTheme : roomEntry.theme);
+            activePalette = PickBlockPalette(!string.IsNullOrEmpty(activeTheme) ? activeTheme : roomTheme);
         _currentMapPalette = activePalette; // CreateStartRoomGates가 통로를 같은 팔레트로 짓도록 보관
         var blocks = MapBuilder.Build(grid, activePalette, mapGO.transform, blockCellSize, blockBaseY, blockShopStallPrefab, wallLayers);
         MapBuilder.BuildCeiling(grid, activePalette, mapGO.transform, blockCellSize, blockBaseY, wallLayers * blockCellSize);
@@ -2053,7 +2649,7 @@ public sealed class GameRunBootstrapper : MonoBehaviour
             Parent                 = mapGO.transform,
             CellSize               = blockCellSize,
             BaseY                  = blockBaseY,
-            Theme                  = ResolveRoomTheme(roomEntry.theme),
+            Theme                  = ResolveRoomTheme(roomTheme),
             RoomEntry              = roomEntry,
             DecorationCatalogs     = decorationCatalogs,
             ActivePalette          = activePalette,
@@ -2179,6 +2775,37 @@ public sealed class GameRunBootstrapper : MonoBehaviour
         await DissolveEffect.PlayAppearAsync(instance, 0.6f, ct);
     }
 
+    /// <summary>
+    /// 비전투 방의 장식(<c>Deco_*</c>) 통행 차단을 해제한다. 렌더링은 그대로 두고 콜라이더만 끈다.
+    ///
+    /// 대상은 DecorationHandler가 심은 오브젝트뿐이다(이름 규약 <c>Deco_{x}_{y}_{code}</c>).
+    /// 벽·바닥(팔레트 블록)과 매대·NPC·챌린지 오브젝트는 다른 이름이라 건드리지 않는다.
+    /// 트리거 콜라이더는 남긴다 — 상호작용/VFX 판정을 쓰는 장식이 있을 수 있다.
+    /// </summary>
+    private static void DisableDecorationBlocking(GameObject roomGO)
+    {
+        if (roomGO == null) return;
+
+        int disabled = 0;
+        var root = roomGO.transform;
+        for (int i = 0; i < root.childCount; i++)
+        {
+            var child = root.GetChild(i);
+            if (!child.name.StartsWith("Deco_", System.StringComparison.Ordinal)) continue;
+
+            var cols = child.GetComponentsInChildren<Collider>(true);
+            for (int c = 0; c < cols.Length; c++)
+            {
+                if (cols[c] == null || cols[c].isTrigger || !cols[c].enabled) continue;
+                cols[c].enabled = false;
+                disabled++;
+            }
+        }
+
+        if (disabled > 0)
+            Debug.Log($"[GameRunBootstrapper] 비전투 방 장식 통행 차단 해제 — 콜라이더 {disabled}개");
+    }
+
     private static bool IsShopCategory(string category)
     {
         if (string.IsNullOrEmpty(category)) return false;
@@ -2226,6 +2853,37 @@ public sealed class GameRunBootstrapper : MonoBehaviour
         return category.Trim().Equals("Refinery", System.StringComparison.OrdinalIgnoreCase);
     }
 
+    private static bool IsRestCategory(string category)
+    {
+        if (string.IsNullOrEmpty(category)) return false;
+        return category.Trim().Equals("Rest", System.StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>쉼터 방 셋업 — 모닥불(쉰다) · 모루(벼린다) · 소품. 「벼린다」가 강화 표를 보므로 먼저 읽어 둔다.</summary>
+    private async UniTask SetupRestRoomAsync(GameObject roomGO)
+    {
+        if (roomGO == null || _run == null) return;
+        await WeaponEnhanceService.EnsureLoadedAsync();
+        roomGO.AddComponent<RestRoomController>().Initialize(_run, restFirePrefab, restDecorPrefabs);
+    }
+
+    /// <summary>챕터 시작 대기방의 요정의 샘 — 대기방 한가운데(10-16 사용자 「대기방 중앙정도에 위치해야」).
+    /// 예전엔 시작 칸 + (4, 0, 2)라 방 가장자리 · 허공 쪽에 섰다. 시작 칸과 너무 가까우면(서 있는 자리와 겹침) 앞으로 한 칸 비킨다.
+    /// 중심을 모르면(대기방이 아닌 경로) 예전 자리.</summary>
+    private void SpawnChapterSpring(Vector3 basePos)
+    {
+        if (Object.FindFirstObjectByType<ChapterSpring>(FindObjectsInactive.Include) != null) return;
+        Vector3 at = basePos + new Vector3(4f, 0f, 2f);
+        if (_waitingRoomCenter.HasValue)
+        {
+            at = _waitingRoomCenter.Value;
+            Vector3 flat = at - basePos; flat.y = 0f;
+            if (flat.sqrMagnitude < 9f) at += (flat.sqrMagnitude > 0.01f ? flat.normalized : Vector3.forward) * (3f - flat.magnitude);
+            at.y = basePos.y;
+        }
+        ChapterSpring.SpawnAt(at, chapterSpringPrefab);
+    }
+
     /// <summary>정제소 방 셋업 — 비전투 스테이션(재련소와 동일 흐름). NPC 상호작용 → 룬판(UI_GridPanel).</summary>
     private async UniTask SetupRefineryRoomAsync(GameObject roomGO, System.Random roomRng = null)
     {
@@ -2261,6 +2919,12 @@ public sealed class GameRunBootstrapper : MonoBehaviour
         {
             // 전투 챌린지 — 스포너 있는 이벤트방에 성과 오버레이.
             var (type, param) = ParseChallengeType(typeHint);
+            // 속공 제한시간이 <b>방마다 몬스터 수가 다른데 45초 고정</b>이었다 — Ch4(15마리·3웨이브)는
+            // 처치 속도가 아무리 빨라도 제한을 넘어 항상 최하 등급이 나온다. pool_key에 명시(":30")가
+            // 없으면 그 방의 실제 스폰 계획에서 산출한다.
+            if (type == CombatChallengeOverlay.OverlayType.TimeLimit
+                && (string.IsNullOrEmpty(typeHint) || typeHint.IndexOf(':') < 0))
+                param = ResolveTimeLimitFor(roomGO, param);
             var overlay = roomGO.AddComponent<CombatChallengeOverlay>();
             overlay.Initialize(_run, type, param);
             Debug.Log($"[GameRunBootstrapper] 이벤트 전투 챌린지 부착: {type}({param}) — {typeHint}");
@@ -2270,30 +2934,67 @@ public sealed class GameRunBootstrapper : MonoBehaviour
         // 비전투 — pool_key 키워드로 상호작용 챌린지 선택. 그 외(서약 sanctum 등)는 무동작(즉시 클리어).
         string kh = typeHint?.ToLowerInvariant() ?? string.Empty;
         int seed = roomRng?.Next() ?? Mathf.Abs((typeHint ?? "event").GetHashCode());
+        // 이벤트방 놀이(10-01) — 열쇠말 barrage · memory · greed …(서약 sanctum · 보물고 vault와 겹치지 않게 골랐다)
+        if (EventMinigame.TryAttach(roomGO, kh, _run, luckRollTable, clearEndEffectPrefab, clearEndEffect2Prefab, seed, out var game))
+        {
+            Debug.Log($"[GameRunBootstrapper] 이벤트방 놀이 부착: {game.Id} (seed={seed}) — {typeHint}");
+            return;
+        }
         if (kh.Contains("gamble"))
         {
             var gamble = roomGO.AddComponent<GambleBoxChallenge>();
             gamble.Initialize(_run, luckRollTable, clearEndEffectPrefab, clearEndEffect2Prefab, seed);
             Debug.Log($"[GameRunBootstrapper] 이벤트 도박 상자 부착 (seed={seed}) — {typeHint}");
         }
-        else if (kh.Contains("sacrifice"))
+        else if (kh.Contains("sacrifice") && SacrificeAltarChallenge.CanPayAny(_run))
         {
             var c = roomGO.AddComponent<SacrificeAltarChallenge>();
-            c.Initialize(_run, luckRollTable, clearEndEffectPrefab, clearEndEffect2Prefab);
+            c.Initialize(_run);
             Debug.Log($"[GameRunBootstrapper] 이벤트 제물 제단 부착 — {typeHint}");
         }
-        else if (kh.Contains("oracle"))
+        else if (kh.Contains("sacrifice") || kh.Contains("oracle"))
         {
+            // 제물 제단인데 낼 대가가 하나도 없으면(물약 0 · 금화 모자람) 신탁의 갈림길로(10-29 B1 — 고를 게 없는 방이었다).
+            // 방을 세우는 순간의 상태(= 방 입장 저장)로 정하므로 이어하기로 돌아와도 같은 방이 선다.
             var c = roomGO.AddComponent<OracleChoiceChallenge>();
-            c.Initialize(_run, luckRollTable, clearEndEffectPrefab, clearEndEffect2Prefab, seed);
-            Debug.Log($"[GameRunBootstrapper] 이벤트 신탁 갈림길 부착 — {typeHint}");
+            c.Initialize(_run);
+            Debug.Log($"[GameRunBootstrapper] 이벤트 신탁 갈림길 부착{(kh.Contains("sacrifice") ? "(제물 제단 — 낼 대가 없음)" : "")} — {typeHint}");
         }
         else if (kh.Contains("vault") || kh.Contains("treasure"))
         {
             var c = roomGO.AddComponent<TreasureVaultChallenge>();
-            c.Initialize(_run, luckRollTable, clearEndEffectPrefab, clearEndEffect2Prefab);
-            Debug.Log($"[GameRunBootstrapper] 이벤트 보물고 부착 — {typeHint}");
+            c.Initialize(_run, seed);
+            Debug.Log($"[GameRunBootstrapper] 이벤트 보물고 부착 (seed={seed}) — {typeHint}");
         }
+        else if (kh.Contains("runeshrine"))
+        {
+            // 11-05 #20 룬 성소 — 속성이 다른 한 칸 영웅 룬 셋 중 하나(방 시드로 제단이 정해진다)
+            var c = roomGO.AddComponent<RuneShrineChallenge>();
+            c.Initialize(_run, seed);
+            Debug.Log($"[GameRunBootstrapper] 이벤트 룬 성소 부착 (seed={seed}) — {typeHint}");
+        }
+    }
+
+    /// <summary>
+    /// 방의 스포너 계획(총 마릿수·웨이브 수)에서 속공 제한시간을 산출한다.
+    /// 마리당 4초 + 웨이브 간 대기 + 진입·이동 여유 6초.
+    /// 등급 곡선(Platinum ≤0.5배 / Gold ≤0.75배 / Silver ≤1배)은 그대로 두고 기준선만 방에 맞춘다 —
+    /// 보통 플레이면 Silver, 잘하면 Gold, 아주 잘해야 Platinum이 되도록.
+    /// </summary>
+    private static float ResolveTimeLimitFor(GameObject roomGO, float fallback)
+    {
+        var spawners = roomGO.GetComponentsInChildren<MonsterSpawner>(true);
+        if (spawners == null || spawners.Length == 0) return fallback;
+
+        int monsters = 0, waves = 1;
+        foreach (var s in spawners)
+        {
+            if (s == null) continue;
+            monsters += s.PlannedTotalSpawns;
+            waves = Mathf.Max(waves, s.PlannedWaveCount);
+        }
+        if (monsters <= 0) return fallback;
+        return monsters * 4f + (waves - 1) * RoomWaveController.BetweenWaveDelay + 6f;
     }
 
     /// <summary>pool_key 등 키 문자열에서 챌린지 종류 유추: "hitless/flawless"=무결, "speed/timelimit/rush"=속공, 기본=속공45.
@@ -2579,7 +3280,20 @@ public sealed class GameRunBootstrapper : MonoBehaviour
         return !string.IsNullOrEmpty(chapterTheme) ? chapterTheme : roomTheme;
     }
 
-    /// <summary>방 테마에 맞는 BlockPalette 선택. 정확한 매칭 우선, 범용 "*" 폴백, 최후엔 단일 blockPalette.</summary>
+    /// <summary>「낮은 곳」 — 서비스방(상점 · 재련소 · 정제소) · 쉼터. 천장 틈 빛줄기(S4-3)를 두지 않는 곳.</summary>
+    private static bool IsLowPlace(string category)
+        => IsShopCategory(category) || IsCrucibleCategory(category) || IsRefineryCategory(category) || IsRestCategory(category);
+
+    /// <summary>
+    /// 지금 챕터 데이터(ChapterDataSO)의 테마 — 방 · 구역 줄에 테마가 없을 때의 폴백. 없으면 빈 문자열.
+    /// 런이 챕터 레지스트리를 묶지 않아(BindChapterRegistry 호출 0) ActiveTheme이 늘 비어 있어 여기서 직접 읽는다.
+    /// </summary>
+    private string ChapterDataTheme()
+        => chapterRegistry?.GetData(_run != null ? _run.CurrentChapter : ChapterId.Chapter1)?.theme ?? string.Empty;
+
+    /// <summary>방 테마에 맞는 BlockPalette 선택. 정확한 매칭 우선, 범용 "*" 폴백, 최후엔 단일 blockPalette.
+    /// 테마가 있는데 어느 팔레트와도 안 맞으면 챕터 데이터의 테마로 한 번 더 찾는다 — 서버 차트 · 로컬 캐시의 Ch2 구역 테마가
+    /// 옛 이름 「Lava」(sv 1)로 남아 대기방이 기본 「*」(무늬 없는 회색 블록)로 지어졌다(10-09 전주기 시뮬 · 레포 CSV는 07-20에 「Ruins」).</summary>
     private BlockPalette PickBlockPalette(string theme)
     {
         if (blockPalettes != null)
@@ -2593,6 +3307,13 @@ public sealed class GameRunBootstrapper : MonoBehaviour
                     return p; // 정확 매칭 우선
                 if (p.ThemeMatch == "*" || string.IsNullOrEmpty(p.ThemeMatch))
                     wildcard = p;
+            }
+            string chapterTheme = ChapterDataTheme();
+            if (!string.IsNullOrEmpty(theme) && !string.IsNullOrEmpty(chapterTheme)
+                && !string.Equals(theme.Trim(), chapterTheme.Trim(), System.StringComparison.OrdinalIgnoreCase))
+            {
+                Debug.LogWarning($"[GameRunBootstrapper] 테마 「{theme}」에 맞는 팔레트가 없다 → 챕터 테마 「{chapterTheme}」");
+                return PickBlockPalette(chapterTheme);
             }
             if (wildcard != null) return wildcard;
         }
@@ -2626,6 +3347,17 @@ public sealed class GameRunBootstrapper : MonoBehaviour
 
         if (spawners.Count == 0 && bossSpawner == null) return;
 
+        // 이미 붙어 있으면 다시 붙이지 않는다. 컨트롤러가 둘이면 각자 _cleared를 들고
+        // 클리어 시퀀스를 따로 돌려 <b>보상이 두 번</b> 나온다(RoomClearGate의 _activated는
+        // 게이트 인스턴스별이라 컨트롤러가 다른 오브젝트에 붙으면 막지 못한다).
+        // 빌더가 셋(존/절차/블록맵)이고 각각 이 함수를 부르므로 방어해 둔다.
+        if (mapGO.TryGetComponent<RoomWaveController>(out var existing))
+        {
+            Debug.LogWarning($"[AttachRoomClear] '{mapGO.name}'에 이미 RoomWaveController가 있다 — 중복 부착 생략(보상 이중 지급 방지)", mapGO);
+            return;
+        }
+
+        Debug.Log($"[AttachRoomClear] GO='{mapGO.name}' spawners={spawners.Count} bossSpawner={bossSpawner?.name ?? "null"}");
         var controller = mapGO.AddComponent<RoomWaveController>();
         controller.Initialize(_run, spawners, bossSpawner, luckRollTable, clearEndEffectPrefab, clearEndEffect2Prefab);
     }
@@ -2681,7 +3413,9 @@ public sealed class GameRunBootstrapper : MonoBehaviour
 
         controller.SetDecorPrefabs(shopDecorPrefabs);   // 판매대 + 뒤쪽 소품(Initialize 전에)
         controller.Initialize(_run, catalog, luckRollTable, shopSlotCount, roomRng,
-                              npcPrefab, shopWeaponSlotFallback, shopRerollEnabled, shopRerollCost);
+                              npcPrefab, shopWeaponSlotFallback,
+                              shopRerollEnabled || MemoryAltarService.IsShopRerollUnlocked,   // 기억의 제단 「상점 새로고침」(09-29)
+                              shopRerollCost);
     }
 
     private async UniTask<ShopCatalogSO> LoadShopCatalogAsync(string roomId)
@@ -2749,6 +3483,7 @@ public sealed class GameRunBootstrapper : MonoBehaviour
 
         // 에디터 직접 실행 시 Phase를 Running으로 설정 (Tab 등 입력 활성화)
         _run?.ForceRunningForTest();
+        UIRootBootstrapper.Instance?.SetHudStartRoomSuppressed(false);   // 남은 시작방 숨김이 전투 HUD를 막지 않게(10-09 출시 점검)
 
         // UIRoot가 아직 로드 안 됐으면 대기
         if (UIRootBootstrapper.Instance == null)
@@ -2800,7 +3535,8 @@ public sealed class GameRunBootstrapper : MonoBehaviour
                 {
                     var wd1 = WeaponData.FromSO(slot1SO);
                     await PreloadWeaponClipsAsync(wd1);
-                    await player.WeaponManager.AcquireWeaponAsync(wd1);
+                    await player.WeaponManager.AcquireWeaponToSlotAsync(wd1, PlayerWeaponManager.Slot1,
+                                                                        setActive: player.WeaponManager.CurrentSlotIndex < 0);   // 원거리는 끈 채(10-14)
                     Debug.Log($"[GameRunBootstrapper] 테스트: 로드아웃 슬롯1 무기 장착 ({slot1SO.displayName})");
                 }
                 else if (!string.IsNullOrEmpty(debugDefaultWeaponSlot1Key))
@@ -2811,7 +3547,8 @@ public sealed class GameRunBootstrapper : MonoBehaviour
                     {
                         var wd1 = WeaponData.FromSO(h1.Result);
                         await PreloadWeaponClipsAsync(wd1);
-                        await player.WeaponManager.AcquireWeaponAsync(wd1);
+                        await player.WeaponManager.AcquireWeaponToSlotAsync(wd1, PlayerWeaponManager.Slot1,
+                                                                            setActive: player.WeaponManager.CurrentSlotIndex < 0);   // 원거리는 끈 채(10-14)
                         Debug.Log($"[GameRunBootstrapper] 테스트: 기본 슬롯1 무기 장착 ({debugDefaultWeaponSlot1Key})");
                     }
                 }
@@ -2834,9 +3571,9 @@ public sealed class GameRunBootstrapper : MonoBehaviour
     /// </summary>
     private async UniTask StartWaitingRoomAsync()
     {
-        Managers.Sound?.PlayBgmAsync("Ch1_Map").Forget();
+        Managers.Sound?.PlayBgmAsync(SoundKey.Bgm.Field(1)).Forget();
 
-        // 대기 방 동안 전투 HUD 억제 — 출구 게이트 통과 시 ExitStartRoomAsync가 복원한다.
+        // 둘러보기 · 도착 대사 동안 HUD 억제 — 대사 뒤 다시 켠다(10-18, 아래 RevealHudAsync).
         UIRootBootstrapper.Instance?.SetHudStartRoomSuppressed(true);
         if (UIRootBootstrapper.Instance == null)
             await UniTask.WaitUntil(() => UIRootBootstrapper.Instance != null || !this);
@@ -2874,15 +3611,67 @@ public sealed class GameRunBootstrapper : MonoBehaviour
 
         _run?.BindPlayer(player);
         _run?.RequestHudMode(HUDIds.Mode.Combat);
-        GameCameraController.Instance?.HandToGameplayCamera(player.transform);
+        // 시작방은 <b>문을 정면에 두고 시작</b>하는 것이 의도된 구도다 — 스폰 때 잡은 출구 방향을 카메라 헤딩으로 쓴다.
+        // (예전엔 「인계 시점의 플레이어 yaw」를 물려받아, 스폰~인계 사이에 플레이어가 돌면 문이 화면 옆으로 갔다.)
+        // ⚠️ 헤딩을 0°로 고정하면 이 구도가 깨진다(출구가 북쪽이 아닌 방). 고정하지 말 것.
+        HandStartRoomCamera(player);
 
         // 챕터 시작 대기방: 조립 서약 제단 배치(선택 픽업은 억제해도 서약 제단은 항상 제공)
         SpawnCovenantAltar(player.transform.position);
+        // 요정의 샘은 런 시작 대기방엔 세우지 않는다 — 거점에서 막 출발해 체력 · 포션이 가득이다(10-22 A8 「첫 시작 챕터 대기방엔 샘이 필요 없다」).
+        // 챕터를 넘어가는 대기방(직전 챕터에서 깎인 체력) · 추방 착지는 아래 다른 경로에서 그대로 세운다
 
         // 대기방 도착 대사(방문 변형 — 첫 도착/재도착 다른 스크립트)
         await ShowWaitingRoomDialogueAsync(ResolveCurrentChapter());
+        UIRootBootstrapper.Instance?.RevealHudAsync(0.6f).Forget();   // 둘러보기 · 대사 뒤 HUD — 샘 앞에서 체력 · 포션이 보이게(10-18 사용자 「대기방에도 UI」)
+
+        // 10-29 해방기 · 악몽 시작 선물 — 대사 뒤 세 갈래 중 하나(봉인기는 무동작). 기다리지 않는다(장면 준비 알림을 막지 않게)
+        // 11-02 Q26 지난 런에서 멀린이 맡아 둔 룬 — 보관함으로 돌려주고 한 줄 알린다(Tab으로 판에 놓는다)
+        var returned = MerlinRuneKeep.GrantPending(_run);
+        if (returned != null)
+            ItemEffectVfxHelper.ShowNotice(Loc.F("{0} — 「맡아 뒀던 룬이야.」  {1} → 보관함 · [Tab] 룬판",
+                StoryProgress.IsMerlinNamed ? Loc.T("멀린") : "???", $"<color={UIPalette.GoldHex}>{Loc.T(returned.displayName)}</color>"));
+
+        StartGift.OfferAsync(_run, this.GetCancellationTokenOnDestroy()).Forget();
 
         // 던전 빌드(StartProcGenRunAsync)는 여기서 호출하지 않는다 — 출구 게이트가 통과 시 시작한다.
+    }
+
+    /// <summary>
+    /// 테스트 허브(Scenes/Test/BaseCamp_Test) 전용 — 대기방 둘러보기·서약 제단·대사 없이
+    /// 요청 챕터의 보스 대기방(PreBoss)부터 런을 시작한다.
+    /// Zone0는 플레이어가 떨어지지 않도록 스폰 발판으로만 빌드하고, 곧바로 절차 런을 PreBoss 방부터 연다.
+    /// </summary>
+    private async UniTask StartTestBossApproachAsync()
+    {
+        var chapter = TestRunRequest.Chapter;
+        Debug.Log($"[TestRun] {chapter} 보스 대기방 직행 — 보스 아레나 {TestRunRequest.BossArenaOverride ?? "룸풀 기본"}");
+
+        if (UIRootBootstrapper.Instance == null)
+            await UniTask.WaitUntil(() => UIRootBootstrapper.Instance != null || !this);
+        UIRootBootstrapper.Instance?.BindHudToRun(_run);
+
+        await ScreenFade.Out(0f);
+        await SpawnStartZoneFromLayoutAsync(this.GetCancellationTokenOnDestroy(), suppressInteractables: true);
+
+        if (_run != null && !_run.IsRunning)
+            await _run.StartNewRunAsync(chapter, key => Managers.AddressableManager.LoadAssetAsync<TextAsset>(key));
+
+        var player = await SpawnPlayerAsync(startBodyKey);
+        if (player == null)
+        {
+            Debug.LogError("[TestRun] 플레이어 스폰 실패");
+            await ScreenFade.In(0.4f);
+            return;
+        }
+
+        _run?.BindPlayer(player);
+        _run?.RequestHudMode(HUDIds.Mode.Combat);
+        GameCameraController.Instance?.HandToGameplayCamera(player.transform);
+
+        // 방 전환 커버 → PreBoss 빌드 → 플레이어 이동 → 리빌까지 RunFlowController가 처리한다.
+        await StartProcGenRunAsync(startAtBossApproach: true);
+        await ScreenFade.In(0.4f);
     }
 
     /// <summary>
@@ -2892,6 +3681,7 @@ public sealed class GameRunBootstrapper : MonoBehaviour
     /// </summary>
     private async UniTask StartRoomAsync()
     {
+        if (_run != null) _run.WaitingAltarUsed = false;   // 11-02 새 대기방 — 서약 제단은 새것
         // 대화·위스프 구간 동안 HUD 숨김 — 캐릭터 획득 시점에 복원
         UIRootBootstrapper.Instance?.SetHudStartRoomSuppressed(true);
 
@@ -2906,8 +3696,8 @@ public sealed class GameRunBootstrapper : MonoBehaviour
         else
             await ScreenFade.In(0.4f); // 둘러보기 미실행 시에도 검정 해제 보장
 
-        // 각성 제단: 플레이어 스폰 지점 옆에 배치 (_pendingPlayerSpawnPos가 소비되기 전)
-        SpawnAwakeningAltar();
+        // 서약 제단: 플레이어 스폰 지점 옆에 배치 (_pendingPlayerSpawnPos가 소비되기 전).
+        // 기억의 제단은 대기방에 두지 않는다 — 베이스캠프 기억 성소가 정본(10-02 사용자 결정).
         SpawnCovenantAltar(_pendingPlayerSpawnPos ?? Vector3.zero);
 
         await ShowStartRoomDialogueAsync();
@@ -2920,16 +3710,45 @@ public sealed class GameRunBootstrapper : MonoBehaviour
         SpawnCharacterInStartRoomAsync(startBodyKey, startSpawnPos, Quaternion.identity).Forget();
     }
 
-    private void SpawnAwakeningAltar()
-    {
-        var basePos = _pendingPlayerSpawnPos ?? Vector3.zero;
-        WorldAwakeningAltar.SpawnAt(basePos + new Vector3(4f, 0f, 2f));
-    }
-
-    /// <summary>챕터 시작 대기방의 조립 서약 제단(원인×효과). 세 대기방 경로 공통 — 첫 서약=실버 고정은 제단이 판정.</summary>
+    /// <summary>
+    /// 챕터 시작 대기방의 조립 서약 제단(원인×효과). 세 대기방 경로 공통 — 첫 서약=실버 고정은 제단이 판정.
+    ///
+    /// 제단 출처가 둘이다: 이 코드 스폰과, 방 CSV의 <c>CV</c> 토큰(CovenantAltarHandler).
+    /// 대기방 CSV에 CV가 하나라도 있으면 코드 것과 겹쳐 제단이 여러 개 서고,
+    /// 서약은 대기방당 1회라 나머지는 전부 죽은 오브젝트가 된다.
+    /// 이미 있으면 만들지 않는다 — CSV가 제단 위치를 지정했다면 그쪽을 존중하는 게 맞다.
+    /// </summary>
     private void SpawnCovenantAltar(Vector3 basePos)
     {
-        WorldCovenantAltar.SpawnAt(basePos + new Vector3(-4f, 0f, 2f));
+        // 악몽 규칙(부서진 맹세) — 이 챕터에선 새 서약을 맺을 수 없다. CSV가 세운 제단은 제단 쪽에서 거절한다.
+        if (NightmareRules.BlocksCovenantAltar)
+        {
+            Debug.Log("[GameRunBootstrapper] 악몽 규칙 「부서진 맹세」 — 서약 제단을 세우지 않는다");
+            return;
+        }
+
+        var existing = Object.FindFirstObjectByType<WorldCovenantAltar>(FindObjectsInactive.Include);
+        if (existing != null)
+        {
+            existing.MarkWaitingRoom();   // 배치표가 세운 대기방 제단도 대기방 제단으로(11-05 #11)
+            Debug.Log($"[GameRunBootstrapper] 서약 제단이 이미 있음({existing.name}) — 코드 스폰 생략");
+            return;
+        }
+        WorldCovenantAltar.SpawnAt(basePos + new Vector3(-4f, 0f, 2f), waitingRoom: true);
+    }
+
+    /// <summary>추락 착지 「재정비」 대사(10-22 A10 · Seal_Regroup) — 대사창이 닫힐 때까지 기다린다.</summary>
+    private async UniTask ShowRegroupDialogueAsync()
+    {
+        var dlg = Managers.DialogueData;
+        if (dlg != null && !dlg.IsInitialized) await dlg.InitializeAsync();
+        var lines = ExileFallSequence.RegroupLines();
+
+        await Managers.UI.WaitUntilNoBlockingPopupAsync();
+        var popup = await Managers.UI.ShowPopupUIAndGetAsync<UI_DialoguePopup>();
+        if (popup == null) return;
+        try { await popup.ShowAsync(lines); }
+        catch (System.OperationCanceledException) { }
     }
 
     /// <summary>챕터 시작 대기방 도착 시 대사 재생(방문 변형). Chapter{N}_Enter: 첫 도착=컨셉 소개+준비, 재도착=지겨움/준비 변형.</summary>
@@ -2939,6 +3758,7 @@ public sealed class GameRunBootstrapper : MonoBehaviour
         if (dlg == null) return;
         if (!dlg.IsInitialized) await dlg.InitializeAsync();
 
+        // 시기판(해방기 _Liberation · 악몽 모드 _Nightmare)과 반복 단계는 GetVisitLines가 고른다.
         var lines = dlg.GetVisitLines($"Chapter{(int)chapter}_Enter");
         if (lines == null || lines.Length == 0) return;
 
@@ -3005,6 +3825,10 @@ public sealed class GameRunBootstrapper : MonoBehaviour
 
         // 투어 종료 → 게임플레이 카메라로 핸드오프. BindPlayer(OnPlayerBound) 전에 호출해
         // 레거시 줌인 인트로(PlayIntroAsync)가 발화되지 않도록 _introStarted를 선점한다.
+        // 카메라를 플레이어 등 뒤로 정렬한다(alignHeadingToTarget 기본 true).
+        // 시작방은 <b>문을 정면에 두고 시작</b>하는 것이 의도된 구도다 — FaceStartRoomExit가
+        // 플레이어를 출구 쪽으로 돌리고, 카메라가 그 각을 물려받아 문이 화면 정면에 온다.
+        // ⚠️ 헤딩을 0°로 고정하면 이 구도가 깨진다(문이 화면 옆으로 밀려남). 고정하지 말 것.
         GameCameraController.Instance?.HandToGameplayCamera(player.transform);
 
         // HUD를 플레이어에 바인딩 — 무기 선택 시 HUD 슬롯이 즉시 갱신되도록
@@ -3025,9 +3849,10 @@ public sealed class GameRunBootstrapper : MonoBehaviour
 
         var combatMapKey = ResolveCurrentChapter() switch
         {
-            ChapterId.Chapter1 => "Ch1_Map",
-            ChapterId.Chapter2 => "Ch2_Map",
-            ChapterId.Chapter3 => "Ch3_Map",
+            ChapterId.Chapter1 => SoundKey.Bgm.Field(1),   // 12-03 챕터 곡
+            ChapterId.Chapter2 => SoundKey.Bgm.Field(2),
+            ChapterId.Chapter3 => SoundKey.Bgm.Field(3),
+            ChapterId.Chapter4 => SoundKey.Bgm.Field(4),
             _                  => (string)null,
         };
         if (combatMapKey != null) Managers.Sound?.PlayBgmAsync(combatMapKey).Forget();
@@ -3066,6 +3891,15 @@ public sealed class GameRunBootstrapper : MonoBehaviour
             return;
         }
 
+        // 보스 클리어 뒤 저장(10-10 · D4) — 보스방이 아니라 다음 챕터 대기방부터 연다(챕터 전환과 같은 길 + 서약 · 룬판 복원).
+        if (save.chapterStartPending && !save.combatLocked)
+        {
+            Debug.Log($"[GameRunBootstrapper] 보스 클리어 뒤 저장 — 다음 챕터 대기방부터 이어하기(챕터 {save.chapter})");
+            RestoreRunCountersFromSave(save);
+            await StartNextChapterInSceneAsync(ct, save);
+            return;
+        }
+
         // 룸 풀 키: 서버 → SO → 규칙 폴백 (StartProcGenRunAsync와 동일)
         var chapter     = ResolveCurrentChapter();
         var serverEntry = Managers.ChapterData?.Get(chapter);
@@ -3075,6 +3909,9 @@ public sealed class GameRunBootstrapper : MonoBehaviour
         if (string.IsNullOrEmpty(poolKey)) poolKey = $"CHAPTER_{(int)chapter}_ROOM_POOL";
 
         // HUD + 플레이어 (절차 재개 전에 바인드 — MovePlayer/시너지 재계산이 Player를 참조)
+        // 시작방 HUD 숨김은 여기서 푼다 — 다른 슬롯의 프롤로그 · 거점 · 대기방에서 ESC→로비로 나오면 숨김이 남아,
+        // 이어한 런 내내 체력 · 스킬 · 보스 바가 안 보였다(10-09 출시 점검).
+        UIRootBootstrapper.Instance?.SetHudStartRoomSuppressed(false);
         UIRootBootstrapper.Instance?.BindHudToRun(_run);
         _run?.RequestHudMode(HUDIds.Mode.Combat);
 
@@ -3092,8 +3929,25 @@ public sealed class GameRunBootstrapper : MonoBehaviour
         // 룬 보드 복원 (점유 셀 기반 — 시너지 스탯/메커닉 재계산)
         RestoreRuneBoardFromSave(save);
 
+        // Hades식(10-10) — 피해를 받은 뒤 다음 저장 전에 끈 런(죽기 직전 · 사망 연출 중 종료 포함)은 이어가지 않고 사망으로 정산한다.
+        // 빌드(서약 · 룬판)를 복원한 뒤라 결과창이 맞게 나온다. 방은 짓지 않으니 플레이어를 묶어 두고 덮인 화면에서 끝낸다.
+        if (save.combatLocked)
+        {
+            if (player != null)
+            {
+                player.SetInputEnabled(false);
+                if (player.TryGetComponent<Rigidbody>(out var body)) body.isKinematic = true;   // 바닥이 없어 떨어지지 않게
+            }
+            await ScreenFade.Out(0f);
+            RestoreRunCountersFromSave(save);   // 결과창 · 해금 조건(처치 · 보스 · 깊이)이 0으로 정산되지 않게
+            Debug.Log("[GameRunBootstrapper] 잠긴 세이브(전투 중 종료) — 이어하지 않고 사망으로 정산");
+            HandleRunEndAsync(false, abandoned: true).Forget();
+            return;
+        }
+
         // 절차 흐름 재개 — 저장된 방을 동일 시드로 재생성, 입구에서 시작
         var flow = runFlowController != null ? runFlowController : gameObject.AddComponent<RunFlowController>();
+        flow.SetBossThresholdOverride(debugBossThresholdOverride);
         var meta = BuildMetaFromSave(save);
         var structureKey = ResolveStructureKey(chapter, serverEntry, chapterSO);
         await flow.ResumeAsync(meta, new Vector3(0f, 0f, 2000f), poolKey, ct, structureKey);
@@ -3105,11 +3959,14 @@ public sealed class GameRunBootstrapper : MonoBehaviour
     /// 챕터 전환으로 다음 챕터 씬을 로드한 직후 진입. 저장 이어하기와 달리 "새 챕터를 처음부터" 시작한다.
     /// 런 상태(아이템/버프/서약/시너지)는 DDOL 세션에 유지되며, 새 플레이어 인스턴스에 BindPlayer가 복원한다.
     /// 흐름: HUD 바인드 → 대기방(Zone0) 빌드 → 플레이어 스폰 → BindPlayer → 출구 게이트 통과 시 던전(StartProcGenRunAsync).
+    /// restoreFrom — 보스 클리어 뒤 저장으로 이어할 때(10-10). DDOL 세션에 없는 서약 · 룬판을 세이브에서 되살린다.
     /// </summary>
-    private async UniTask StartNextChapterInSceneAsync(CancellationToken ct)
+    private async UniTask StartNextChapterInSceneAsync(CancellationToken ct, RunSaveData restoreFrom = null)
     {
         // 챕터 전환도 첫 챕터와 동일하게 "대기 방"을 띄운 뒤 출구 게이트로 던전에 진입한다.
         // (이전엔 곧장 던전으로 들어가 챕터별 대기방이 없었음 — 우선 방 구조만, 준비 스테이션은 후속.)
+        // 11-02 서약 제단 — 새 대기방이면 새것, 대기방 저장에서 이어하면 저장값(이미 썼으면 제단을 걷는다)
+        if (_run != null) _run.WaitingAltarUsed = restoreFrom != null && restoreFrom.waitingAltarUsed;
         UIRootBootstrapper.Instance?.SetHudStartRoomSuppressed(true);
         UIRootBootstrapper.Instance?.BindHudToRun(_run);
         _run?.RequestHudMode(HUDIds.Mode.Combat);
@@ -3119,30 +3976,86 @@ public sealed class GameRunBootstrapper : MonoBehaviour
         // 새 챕터의 Zone0를 대기 방으로 빌드 (StartRoomGate 포함). 준비 픽업은 우선 억제(스테이션은 후속).
         await SpawnStartZoneFromLayoutAsync(ct, suppressInteractables: true);
 
-        if (_currentMapGO != null && GameCameraController.Instance != null)
+        // 층계 회랑으로 걸어 올라왔다(S5) — 이미 걸어 들어온 연출이라 둘러보기를 건너뛰고, 플레이어를 세운 뒤 와이프를 걷는다.
+        bool byStairs = ChapterStairway.ConsumeArrivedByStairs();
+        // 리치의 추방(10-11) — 챕터를 가로질러 떨어져 왔다. 계단처럼 덮인 채 세우고 걷되, 엎드린 채 드러나 일어나고 멀린 한 줄.
+        bool byExile  = ExileFallSequence.ConsumeLanding();
+        bool covered  = byStairs || byExile;
+        if (!covered && _currentMapGO != null && GameCameraController.Instance != null)
             await GameCameraController.Instance.PlayStartRoomTourAsync(_currentMapGO.transform.position, ct);
-        else
+        else if (!covered)
             await ScreenFade.In(0.4f);
+        // 계단으로 왔으면 덮은 채로 플레이어를 세우고 카메라를 맞춘 뒤 아래 RevealAsync가 걷는다(10-10).
+        // 예전엔 In(0)이 먼저 열어 스폰 동안 플레이어 없는 대기방이 엉뚱한 구도로 보였고, 이미 열린 화면에
+        // RevealAsync가 검은 판을 다시 씌웠다 밀어내 한 번 튀었다.
 
         // 로드아웃 기반 스폰 + 라이브 세션 복원(BindPlayer가 아이템/버프/서약/시너지 이월 처리).
         var player = await SpawnPlayerAsync(startBodyKey);
         if (player == null)
         {
             Debug.LogError("[GameRunBootstrapper] StartNextChapterInSceneAsync: 플레이어 스폰 실패");
+            if (covered) await ScreenFade.In(0f);   // 덮인 채로 남지 않게
             return;
         }
         _run?.BindPlayer(player);
+        if (restoreFrom != null)
+        {
+            RestoreCovenantsFromSave(restoreFrom);   // BindPlayer가 CovenantHandler를 세운 직후(이어하기와 같은 순서)
+            RestoreRuneBoardFromSave(restoreFrom);
+        }
         _run?.RequestHudMode(HUDIds.Mode.Combat);
-        GameCameraController.Instance?.HandToGameplayCamera(player.transform);
+        // 시작방은 <b>문을 정면에 두고 시작</b>하는 것이 의도된 구도다 — 스폰 때 잡은 출구 방향을 카메라 헤딩으로 쓴다.
+        // (예전엔 「인계 시점의 플레이어 yaw」를 물려받아, 스폰~인계 사이에 플레이어가 돌면 문이 화면 옆으로 갔다.)
+        // ⚠️ 헤딩을 0°로 고정하면 이 구도가 깨진다(출구가 북쪽이 아닌 방). 고정하지 말 것.
+        HandStartRoomCamera(player);
+        if (byExile) ExileFallSequence.BeginLandingPose(player);   // 엎드린 채 드러난다
+        if (covered)
+        {
+            try { await ScreenFade.RevealAsync(byExile ? Vector2.up : Vector2.right, 0.35f, AnimationCurve.EaseInOut(0f, 0f, 1f, 1f), ct); }
+            catch (System.OperationCanceledException) { return; }
+        }
+        if (byExile)
+        {
+            try { await ExileFallSequence.PlayLandingAsync(player, ct); }   // 일어난다
+            catch (System.OperationCanceledException) { return; }
+            catch (System.Exception e) { Debug.LogWarning($"[GameRunBootstrapper] 추방 착지 연출 예외(건너뜀): {e.Message}"); }
+        }
+
+        // 리치 붕괴 → 추락 → Ch1 착지 = 「재정비」(10-22 A10): 서약 제단 · 샘 없이 멀린 대사 뒤 런을 클리어로 정산하고 거점(해방기)으로.
+        // 해방기는 거점에서 새 빌드로 Ch1부터. 추락 중에 껐다 이어해도(byExile 없음) 붕괴 때 남긴 기록으로 같은 길을 탄다.
+        if (byExile || StoryProgress.IsRegroupPending)
+        {
+            await ShowRegroupDialogueAsync();
+            StoryProgress.ClearRegroup();
+            Debug.Log("[GameRunBootstrapper] 리치의 추방 착지 — 재정비: 런 클리어 정산 → 거점(해방기)");
+            HandleRunClear();
+            return;
+        }
 
         // 챕터 시작 대기방: 조립 서약 제단 배치(챕터마다 서약 획득 기회)
         SpawnCovenantAltar(player.transform.position);
+        SpawnChapterSpring(player.transform.position);   // 요정의 샘 — 직전 챕터에서 깎인 체력을 여기서 챙긴다(10-01)
 
-        // 대기방 도착 대사(방문 변형 — 첫 도착/재도착 다른 스크립트)
+        // 대기방 도착 대사(방문 변형 — 첫 도착/재도착 다른 스크립트).
         await ShowWaitingRoomDialogueAsync(ResolveCurrentChapter());
+        UIRootBootstrapper.Instance?.RevealHudAsync(0.6f).Forget();   // 둘러보기 · 대사 뒤 HUD — 샘 앞에서 체력 · 포션이 보이게(10-18 사용자 「대기방에도 UI」)
 
         // 던전(StartProcGenRunAsync)은 대기방 출구 게이트(StartRoomGate) 통과 시 시작된다.
         Debug.Log($"[GameRunBootstrapper] 챕터 {(int)ResolveCurrentChapter()} 대기방 진입");
+    }
+
+    /// <summary>
+    /// 방 이어하기(RunFlowController.ResumeAsync)가 되살리는 런 집계 — 방을 짓지 않는 이어하기(보스 클리어 뒤 · 잠긴 세이브 정산)도 같이 되살린다(10-10).
+    /// 안 하면 부활 1회가 되살아나고, 심연 깊이가 0이 되어 몬스터 배율이 풀리고, 결과 · 해금 집계가 0으로 정산된다.
+    /// </summary>
+    private void RestoreRunCountersFromSave(RunSaveData save)
+    {
+        if (_run == null) return;
+        var m = BuildMetaFromSave(save);
+        _run.RestoreAltarProgress(m.metaReviveUsed, m.killCount, m.eliteKillCount, m.bossKillCount,
+                                  m.shopUseCount, m.refineUseCount, m.maxEnhanceLevel,
+                                  m.potionUsedThisRun, m.specialRoomVisits, m.flawlessChapters);
+        _run.RestoreAbyssDepth(m.abyssDepth);
     }
 
     private static RunMetaSnapshot BuildMetaFromSave(RunSaveData save)
@@ -3157,17 +4070,38 @@ public sealed class GameRunBootstrapper : MonoBehaviour
         return new RunMetaSnapshot
         {
             masterSeed         = save.masterSeed,
+            chapterSeed        = save.chapterSeed,          // 0=구버전 세이브 → RunFlowController가 재계산
             visitCount         = save.visitCount,
             seqPhase           = save.seqPhase,
             shopUsed           = save.shopUsed,
             eventUsed          = save.eventUsed,
+            crucibleUsed       = save.crucibleUsed,
+            refineryUsed       = save.refineryUsed,
+            shopMiss           = save.shopMiss,
+            eventMiss          = save.eventMiss,
+            crucibleMiss       = save.crucibleMiss,
+            refineryMiss       = save.refineryMiss,
             heading            = save.heading,
             anchorToggle       = save.anchorToggle,
             currentRoomPoolKey = save.currentRoomPoolKey,
             currentRoomKind    = save.currentRoomKind,
             currentRoomMirror  = save.currentRoomMirror,
+            currentRoomDanger  = save.currentRoomDanger,   // 10-29 F4 위험한 문 방
+            currentRoomFocus   = string.IsNullOrEmpty(save.currentRoomFocus) ? null : save.currentRoomFocus,   // 11-02 Q10 문에 걸린 속성
             currentRoomCleared = save.currentRoomCleared,   // 클리어 상태로 복원 → 몹 재스폰 X
+            currentRoomRewardPending = save.currentRoomRewardPending,   // 미수령 보상만 복원(구버전=false)
             crucibleRollIndex  = save.crucibleRollIndex,    // 재련소 RNG 스트림 재개 위치
+            metaReviveUsed     = save.metaReviveUsed,       // 부활 재사용 방지(구버전=false)
+            killCount          = save.killCount,
+            potionUsedThisRun  = save.potionUsedThisRun,
+            specialRoomVisits  = save.specialRoomVisits,
+            flawlessChapters   = save.flawlessChapters,
+            eliteKillCount     = save.eliteKillCount,       // 해금 할인 조건용 집계(구버전=0)
+            bossKillCount      = save.bossKillCount,
+            shopUseCount       = save.shopUseCount,
+            refineUseCount     = save.refineUseCount,
+            maxEnhanceLevel    = save.maxEnhanceLevel,
+            abyssDepth         = save.abyssDepth,       // 순환 중 이어하기(구버전=0)
             cooldowns          = cooldowns,
         };
     }
@@ -3191,19 +4125,28 @@ public sealed class GameRunBootstrapper : MonoBehaviour
         MerlinRuneBridge.Instance?.ResetSynergyState(); // 브릿지 적용 가드 초기화(중복 적용 방지)
 
         // Shape 재구성(재편집 가능 상태) — 실패해도 점유 기반 복원으로 폴백(시너지 무영향)
+        int restoredShapes = 0;
         try
         {
             if (!string.IsNullOrEmpty(save.runePlacementsJson))
             {
                 var pw = JsonUtility.FromJson<RunePlacementListWrapper>(save.runePlacementsJson);
                 if (pw?.items != null && pw.items.Count > 0)
+                {
                     MerlinRuneBridge.Instance?.RestoreRunePlacements(pw.items);
+                    restoredShapes = pw.items.Count;
+                }
             }
         }
         catch (System.Exception e)
         {
             Debug.LogWarning($"[GameRunBootstrapper] 룬 Shape 재구성 실패(점유 폴백): {e.Message}");
         }
+
+        // 점유는 있는데 배치가 하나도 안 살아나면 판에 룬 그림이 없다 — 시너지만 붙어 있어
+        // 화면만 봐서는 알아채기 어려우므로 여기서 소리를 낸다.
+        if (restoredShapes == 0)
+            Debug.LogWarning($"[GameRunBootstrapper] 룬 배치 복원 0건 — 점유 {w.items.Count}칸만 반영(판에 룬이 그려지지 않음)");
 
         // 점유 셀 기반 시너지 재계산 (권위) — Shape 재구성 여부와 무관하게 빌드 효과 보장
         MerlinRuneBridge.Instance?.RestoreRuneCells(w.items);
@@ -3380,10 +4323,10 @@ public sealed class GameRunBootstrapper : MonoBehaviour
             _pendingPlayerSpawnPos = null;
             rot = playerSpawnPoint != null ? playerSpawnPoint.rotation : Quaternion.identity;
 
-            // 시작방 한정 — 출구를 정면에 두고 시작한다.
-            // 카메라 인계(HandToGameplayCamera)가 alignHeadingToTarget:true라
-            // 플레이어 정면이 그대로 카메라 기준 헤딩이 된다. 별도 카메라 조작이 필요 없다.
+            // 시작방 한정 — 출구를 정면에 두고 시작한다. 카메라 인계(HandStartRoomCamera)가 같은 yaw를 헤딩으로 쓴다.
+            bool hasExit = _startRoomExitWorldPos.HasValue;
             rot = FaceStartRoomExit(pos, rot);
+            if (hasExit) _startRoomCameraYaw = rot.eulerAngles.y;
         }
         else
         {
@@ -3425,11 +4368,16 @@ public sealed class GameRunBootstrapper : MonoBehaviour
                     {
                         PlayerWeaponManager.ApplyServerOverride(run.SavedWeaponSlots[i]);
                         await PreloadWeaponClipsAsync(run.SavedWeaponSlots[i]);
-                        await wm.AcquireWeaponAsync(run.SavedWeaponSlots[i], autoEquip: true);
+                        // 저장된 칸 그대로 · 들고 있던 칸만 켠다(10-14) — 예전엔 칸마다 켜서 근접 → 원거리 → (든 칸) 순으로 손의 무기가 오갔고,
+                        // 빈 칸 뒤 무기([빈 칸, 활])는 첫 빈 칸(0)으로 들어가 저장된 칸이 어긋났다
+                        await wm.AcquireWeaponToSlotAsync(run.SavedWeaponSlots[i], i, setActive: i == run.SavedCurrentSlotIndex);
                     }
                 }
                 if (run.SavedCurrentSlotIndex >= 0)
                     await wm.SwitchToSlotAsync(run.SavedCurrentSlotIndex);
+                if (wm.CurrentSlotIndex < 0)   // 든 칸 기록이 없거나 비었으면 첫 무기를 든다
+                    for (int i = 0; i < wm.SlotCount; i++)
+                        if (wm.slots[i] != null && !wm.slots[i].IsEmpty) { await wm.SwitchToSlotAsync(i); break; }
                 Debug.Log($"[GameRunBootstrapper] 무기 슬롯 복원: currentSlot={run.SavedCurrentSlotIndex}");
             }
             else
@@ -3450,7 +4398,9 @@ public sealed class GameRunBootstrapper : MonoBehaviour
                     var subData = new WeaponData(loadout.WeaponSlot1);
                     PlayerWeaponManager.ApplyServerOverride(subData);
                     await PreloadWeaponClipsAsync(subData);
-                    await wm.AcquireWeaponAsync(subData, autoEquip: true);
+                    // 원거리는 예비 칸(Slot1)에 끈 채로 — 거점(BaseCampBootstrapper)과 같은 원칙(10-14). 예전엔 켜서 런이 활을 든 채 시작했다
+                    // (빌드 로그: 시작하자마자 1로 되돌림). 근접이 없을 때만 든다.
+                    await wm.AcquireWeaponToSlotAsync(subData, PlayerWeaponManager.Slot1, setActive: wm.CurrentSlotIndex < 0);
                     Debug.Log($"[GameRunBootstrapper] 서브 장비 장착: {loadout.WeaponSlot1.displayName}");
                 }
             }
@@ -3498,13 +4448,34 @@ public sealed class GameRunBootstrapper : MonoBehaviour
     /// 각 스테이션이 획득 순서와 무관하게 자기 슬롯에 독립 장착하는 용도
     /// (무형검=Slot0 활성, 원거리=Slot1 비활성 등).
     /// </summary>
-    public static async UniTask EquipWeaponToPlayerAsync(WeaponSO weaponSO, PlayerController player, int slotIndex, bool setActive = true)
+    public static async UniTask EquipWeaponToPlayerAsync(WeaponSO weaponSO, PlayerController player, int slotIndex, bool setActive = true,
+                                                         bool playAppear = true, System.Action<GameObject> beforeShow = null)
     {
         var wm = player?.WeaponManager;
         if (wm == null || weaponSO == null) return;
         var weaponData = new WeaponData(weaponSO);
         await PreloadWeaponClipsAsync(weaponData);
-        await wm.AcquireWeaponToSlotAsync(weaponData, slotIndex, setActive);
+        await wm.AcquireWeaponToSlotAsync(weaponData, slotIndex, setActive, playAppear, beforeShow);
+    }
+
+    /// <summary>
+    /// 장착 전에 클립 · 무기 프리팹을 미리 로드한다 — 받는 순간 로드 대기가 없게(베이스캠프 무형검 받침: F 뒤 3.9초 늦었다, ae 09-28).
+    /// 실패해도 장착할 때 다시 로드하므로 경고만 남긴다.
+    /// </summary>
+    public static async UniTask PrewarmWeaponAsync(WeaponSO weaponSO)
+    {
+        if (weaponSO == null) return;
+        try
+        {
+            var data = new WeaponData(weaponSO);
+            await PreloadWeaponClipsAsync(data);
+            if (!string.IsNullOrEmpty(data.weaponPrefabKey))
+                await Managers.AddressableManager.LoadAssetAsync<GameObject>(data.weaponPrefabKey);
+        }
+        catch (System.Exception ex)
+        {
+            Debug.LogWarning($"[GameRunBootstrapper] 무기 미리 로드 실패({weaponSO.name}): {ex.Message}");
+        }
     }
 
     /// <summary>무기 데이터의 애니메이션 클립을 AcquireWeapon 전에 로드</summary>
@@ -3536,6 +4507,13 @@ public sealed class GameRunBootstrapper : MonoBehaviour
 
         var roomCenter = mapGO != null ? mapGO.transform.position : Vector3.zero;
         var roomSize   = new Vector2(gridW * blockCellSize, gridH * blockCellSize);
+        // 커스텀 아레나는 CSV 격자보다 훨씬 크다 — 격자 크기로 잡으면 입구의 플레이어가 범위 밖이라 점이 판 구석에 붙었다(09-28 실측).
+        if (mapGO != null && _currentArena != null && _currentArena.IsChildOf(mapGO.transform)
+            && TryArenaFloorBounds(_currentArena, out var floor))
+        {
+            roomCenter = new Vector3(floor.center.x, roomCenter.y, floor.center.z);
+            roomSize   = new Vector2(floor.size.x, floor.size.z);
+        }
         minimap.Initialize(roomCenter, roomSize);
 
         if (mapGO == null) return;
@@ -3546,6 +4524,27 @@ public sealed class GameRunBootstrapper : MonoBehaviour
             spawner.OnMonsterSpawned += monster => OnMinimapMonsterSpawned(capturedMinimap, monster);
             _minimapSpawnerSubs.Add(spawner);
         }
+    }
+
+    /// <summary>아레나 바닥의 월드 범위 — Ground 레이어 콜라이더(없으면 트리거 아닌 콜라이더 전부)를 합친다.</summary>
+    private static bool TryArenaFloorBounds(Transform arena, out Bounds bounds)
+    {
+        Physics.SyncTransforms();   // 방금 놓고 돌린 프리팹 — 콜라이더 범위를 지금 위치로 맞춘다
+        int ground = LayerMask.NameToLayer("Ground");
+        var cols   = arena.GetComponentsInChildren<Collider>(false);
+        bounds = default;
+        bool has = false;
+        for (int pass = 0; pass < 2 && !has; pass++)
+        {
+            foreach (var col in cols)
+            {
+                if (col == null || col.isTrigger) continue;
+                if (pass == 0 && col.gameObject.layer != ground) continue;
+                if (!has) { bounds = col.bounds; has = true; }
+                else bounds.Encapsulate(col.bounds);
+            }
+        }
+        return has && bounds.size.x > 1f && bounds.size.z > 1f;
     }
 
     private void UnsubscribeMinimapSpawners(MinimapView minimap)

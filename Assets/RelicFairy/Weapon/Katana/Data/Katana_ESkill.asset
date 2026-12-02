@@ -13,7 +13,12 @@ MonoBehaviour:
   m_Name: Katana_ESkill
   m_EditorClassIdentifier: Assembly-CSharp::SkillSO
   skillName: "\uC131\uAD11\uBCA0\uAE30"
-  description: "\uC804\uBC29 5m\uB97C \uBE60\uB974\uAC8C \uBCA0\uACE0 \uC9C0\uB098\uAC04\uB2E4."
-  icon: {fileID: 21300000, guid: 5932011b449ac234197ea8c6600fb8fe, type: 3}
+  description: "\uc804\ubc29 5m\ub97c \ube60\ub974\uac8c \ubca0\uace0 \uc9c0\ub098\uac04\ub2e4(\uacf5\uaca9\ub825\uc758 250%)."
+  icon: {fileID: 21300000, guid: 5126ffe6054592c4faa78505800067d6, type: 3}
+  iconTier2: {fileID: 21300000, guid: 71bde1751d16a0243a60afbf6dbc8755, type: 3}
+  iconTier3: {fileID: 21300000, guid: 62a181ea8cbddc446b0e9524effaa917, type: 3}
+  _tier2Change: "\uc801\uc911 \uc2dc \ucd94\uac00 \ubca0\uae30 3\ud68c(\uac01 \uacf5\uaca9\ub825\uc758 60%)"
+  _tier3Change: "\uc801\uc911 \uc2dc \ub9c8\ubb34\ub9ac \ud3ed\ubc1c \ubc18\uacbd 3m(\uacf5\uaca9\ub825\uc758 200%)"
   cooldown: 5
+  damageIsAtkPercent: 1
   behavior: {fileID: 11400000, guid: 0a86107e36f24eafba1e1157fe4ce158, type: 2}

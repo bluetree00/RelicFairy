@@ -15,12 +15,43 @@ using UnityEngine;
 /// </summary>
 public sealed class RuneEffectDispatcher : IBuffViewSource
 {
+    /// <summary>
+    /// <b>value2도 효과 크기</b>인 단계들 — 여기 있는 것만 value와 함께 증폭한다.
+    ///
+    /// 공명은 원래 value만 곱했는데, 차트를 보면 단계의 절반이 value2에 들어 있는 곳이 있다.
+    /// 예를 들어 정전기는 value=기본공속 0.10, value2=스택당공속 0.01이라 만스택에서 둘이 같은 크기다 —
+    /// value만 곱하면 중앙을 채울수록 <b>효과의 절반만</b> 오르고, 빌드 간 균형이 조용히 틀어진다.
+    ///
+    /// 반대로 지속시간·횟수·요구중첩·소모임계는 곱하면 안 되고(3초가 4.5초가 되는 식),
+    /// 광채 획득량·어둠 게이지량 같은 <b>자원 증가율</b>도 뺐다 — 임계 도달 속도가 같이 빨라져
+    /// 상위 단계 발동 빈도까지 복리로 흔들리기 때문이다. 순수 전투 수치만 넣는다.
+    /// </summary>
+    private static readonly HashSet<string> s_amplifyValue2 = new()
+    {
+        "ElecStatic",         // 스택당 공격속도
+        "IceShatter",         // 방어 감소
+        "GrassMistPlus",      // 겹침 영역 독피해
+        "GrassMistInsight",   // 초당 보호막
+        "GrassMistDominion",  // 초당 보호막
+        "DarkRelease",        // 받는 피해 감소
+        "DarkAbyss",          // 주변 적 받는 피해 증폭(value3 = 해방 연장 초는 곱하지 않는다)
+        "LightField",         // 치명타 피해
+    };
+
     private readonly PlayerController       _player;
     private readonly List<IRuneEffect>      _active      = new();
     private readonly HashSet<string>        _activeTypes = new();
     private readonly RuneResourceState      _resources   = new();
     private float _lastSkillTime = -999f;
     private bool _subscribed;
+
+    // 유물 파츠(개화) 효과 허브. 룬과 같은 전투 신호에 반응하되 데이터 소스·수명이 달라
+    // 별도 핸들러가 팬아웃한다(상세는 RelicPartEffectHandler). 파츠 획득 시 지연 생성.
+    private RelicPartEffectHandler _parts;
+    /// <summary>유물 파츠 효과 허브(지연 생성). 드래프트 획득 후 SyncFromLoadout로 활성화한다.</summary>
+    public RelicPartEffectHandler Parts => _parts ??= new RelicPartEffectHandler(_player);
+    /// <summary>파츠 허브(미생성 시 null). 신호 팬아웃 지점에서 불필요한 생성 없이 참조.</summary>
+    public RelicPartEffectHandler PartsOrNull => _parts;
 
     // 중앙(CENTER) 공명 — 활성 속성 효과의 value를 배수로 끌어올린다.
     // 효과들이 Entry.value를 직접 읽으므로, 24개 클래스를 건드리지 않고
@@ -55,6 +86,8 @@ public sealed class RuneEffectDispatcher : IBuffViewSource
         _player = player;
         QuestEvents.OnMonsterKilled += HandleKill;
         _subscribed = true;
+        ElementVfxPlayer.Warmup();   // 속성 이펙트 목록을 미리 읽는다 — 첫 이펙트가 버려지지 않게
+        ExtraHitCue.Warmup();        // 추가타 표시도(10-19 ⑭)
     }
 
     public IReadOnlyList<IRuneEffect> Active => _active;
@@ -178,7 +211,8 @@ public sealed class RuneEffectDispatcher : IBuffViewSource
 
     /// <summary>
     /// value에 공명 배수를 적용한 <b>사본</b>을 만든다(원본 불변 — 복리 누적 방지).
-    /// ⚠️ value만 곱한다. value2/value3는 지속시간·횟수·간격이 섞여 있어 일괄 배수가 위험하다.
+    /// ⚠️ value3는 절대 곱하지 않는다(지속시간·간격 전용).
+    /// value2는 <see cref="s_amplifyValue2"/>에 든 단계에서만 곱한다 — 거기선 효과 크기이기 때문이다.
     /// </summary>
     private RuneSynergyEntry Amplified(RuneSynergyEntry src)
     {
@@ -196,7 +230,7 @@ public sealed class RuneEffectDispatcher : IBuffViewSource
             effect_type  = src.effect_type,
             trigger      = src.trigger,
             value        = src.value * mult,         // ← 증폭 지점(중앙 공명 × 존핵)
-            value2       = src.value2,
+            value2       = s_amplifyValue2.Contains(src.effect_type) ? src.value2 * mult : src.value2,
             value3       = src.value3,
             max_stack    = src.max_stack,
             duration     = src.duration,
@@ -243,6 +277,7 @@ public sealed class RuneEffectDispatcher : IBuffViewSource
             QuestEvents.OnMonsterKilled -= HandleKill;
             _subscribed = false;
         }
+        _parts?.Detach();   // 파츠는 런 고정 — 런 종료(플레이어 파괴)에서만 회수.
         Clear();
     }
 
@@ -250,6 +285,7 @@ public sealed class RuneEffectDispatcher : IBuffViewSource
     {
         _resources.Tick(dt);
         for (int i = 0; i < _active.Count; i++) _active[i].Tick(dt, _player);
+        _parts?.Tick(dt);
     }
 
     // ── 버프창 수집(IBuffViewSource) ────────────────────────
@@ -273,6 +309,7 @@ public sealed class RuneEffectDispatcher : IBuffViewSource
     {
         _lastSkillTime = UnityEngine.Time.time;
         for (int i = 0; i < _active.Count; i++) _active[i].OnSkillUsed(_player);
+        _parts?.NotifySkillUsed();
     }
 
     /// <summary>최근 스킬 사용 후 window초 이내인지. "스킬 적중" 근사 판정(빙결 등)에 사용 — 스킬 실행 경로(ActSkillStateBase)에 연동.</summary>
@@ -284,7 +321,9 @@ public sealed class RuneEffectDispatcher : IBuffViewSource
     /// </summary>
     public void NotifyHit(in DamageReport report)
     {
-        if (_active.Count == 0 || report.Target == null) return;
+        if (report.Target == null) return;
+        bool hasParts = _parts != null && _parts.Active.Count > 0;
+        if (_active.Count == 0 && !hasParts) return;
 
         Vector3 dir = report.Attacker != null
             ? (report.Target.transform.position - report.Attacker.transform.position)
@@ -297,13 +336,18 @@ public sealed class RuneEffectDispatcher : IBuffViewSource
             attackDirection: dir,
             damage:          report.DamageDealt,
             isCritical:      report.IsCrit,
-            actionType:      default);
+            actionType:      report.ActionType,
+            isHeavy:         report.IsHeavy,
+            isRanged:        report.IsRanged);
 
+        // 치명 훅은 강타(발동 계수 ≥ 문턱)에도 — 빛 광채가 「치명 또는 강타」로 쌓여 대검 · 석궁 한 방 빌드도 받친다(10-14 A3)
+        bool critLike = info.IsCritical || report.IsHeavy;
         for (int i = 0; i < _active.Count; i++)
         {
             _active[i].OnHit(info, _player);
-            if (info.IsCritical) _active[i].OnCrit(info, _player);
+            if (critLike) _active[i].OnCrit(info, _player);
         }
+        if (hasParts) _parts.NotifyHit(info);
 
         // [가이드라인 비주얼] 룬 활성 중 치명타 표시(통지만)
         if (info.IsCritical && report.Target != null)
@@ -316,7 +360,9 @@ public sealed class RuneEffectDispatcher : IBuffViewSource
     /// </summary>
     public void NotifyDamaged(float damage, GameObject attacker)
     {
-        if (_active.Count == 0 || _player == null) return;
+        if (_player == null) return;
+        bool hasParts = _parts != null && _parts.Active.Count > 0;
+        if (_active.Count == 0 && !hasParts) return;
 
         Vector3 dir = attacker != null
             ? (_player.transform.position - attacker.transform.position)
@@ -332,12 +378,14 @@ public sealed class RuneEffectDispatcher : IBuffViewSource
             actionType:      default);
 
         for (int i = 0; i < _active.Count; i++) _active[i].OnDamaged(info, _player);
+        if (hasParts) _parts.NotifyDamaged(info);
     }
 
     // ── QuestEvents.OnMonsterKilled 라우팅 ──
     private void HandleKill(string codeName)
     {
         for (int i = 0; i < _active.Count; i++) _active[i].OnKill(_player);
+        // 파츠 처치 신호는 죽은 적 GameObject가 필요해 ItemEffectManager.OnKill(target)에서 별도 발화한다.
     }
 
 }

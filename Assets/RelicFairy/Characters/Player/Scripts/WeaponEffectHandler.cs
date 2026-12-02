@@ -3,9 +3,9 @@ using Cysharp.Threading.Tasks;
 
 public class WeaponEffectHandler
 {
-    // 강공 차지 원형 AoE 반경 배율 범위(차지레벨 0→1 보간). Phase1 상수 — 밸런싱 시 weaponData 승격 가능.
-    private const float HeavyChargeMinScale = 0.7f;
-    private const float HeavyChargeMaxScale = 1.8f;
+    // 속성 검(대검 R) 동안 타격 = 흰 섬광(색은 속성 점 타격이 낸다 · 10-26 사용자 「타격 이펙트 색상」)
+    private const string StrikeFlashKey = "SwordStrikeFlash";
+    private const float  StrikeFlashScale = 1.2f;
 
     private PlayerController _player;
 
@@ -29,7 +29,7 @@ public class WeaponEffectHandler
         if (abilitySteps == null || abilitySteps.Count == 0) return;
 
         var playerTransform = _player.transform;
-        var handTransform = _player.handTransform;
+        var handTransform = _player.HandTransform;
         if (handTransform == null) return;
 
         foreach (var s in abilitySteps)
@@ -70,11 +70,12 @@ public class WeaponEffectHandler
 
                 if (_player == null || effectObj == null) return;
 
-                // 강공(GroundHeavy)만 차지레벨로 원형 AoE 반경 스케일 — 스피어 콜라이더가 함께 커진다.
-                float chargeScale = actionType == WeaponActionType.GroundHeavy
-                    ? Mathf.Lerp(HeavyChargeMinScale, HeavyChargeMaxScale, _player.HeavyChargeLevel01)
-                    : 1f;
-                effectObj.transform.localScale = Vector3.one * e.scaleMultiplier * chargeScale;
+                // 대검 평타 범위(10-26 무기 개편) — 베기 이펙트를 키우면 그 안의 판정체도 같이 커진다(아래 SetBaseScale · 이펙트 = 판정)
+                bool basic = actionType == WeaponActionType.GroundLight || actionType == WeaponActionType.AirLight;
+                float reach = basic ? GreatswordReach.Basic(_player) : 1f;
+                effectObj.transform.localScale = Vector3.one * (e.scaleMultiplier * reach);
+                var element = basic ? GiantSwordBuff.ElementOf(_player) : null;
+                ElementSlashTint.Set(effectObj, element);   // 속성 검(대검 R) 동안 베기 = 속성 색 · 아니면 원래 색(풀 재사용 · 10-26 사용자 「검 이펙트 색상」)
 
                 // Local space → 소켓에 부착
                 if (e.space == WeaponAbilitySO.EffectSpace.Local)
@@ -86,8 +87,16 @@ public class WeaponEffectHandler
                 if (effectObj.TryGetComponent<BasicArrow>(out var arrow))
                 {
                     Vector3 fireDir;
-                    Vector3 firePos = playerTransform.position + playerTransform.forward * 1f + Vector3.up * 1f
-                                    + playerTransform.TransformDirection(e.positionOffset);
+
+                    // 조준 방향은 '명령된' 정면(AimForward)에서 온다. transform.forward는 회전이
+                    // FixedUpdate+보간을 거친 결과라 최대 한 물리 스텝 뒤처지고, 공격속도가 빠르면
+                    // 그 지연 안에 발사가 끼어 화살이 겨냥한 곳보다 이전 방향으로 나갔다.
+                    Vector3 aimForward = _player.AimForward;
+
+                    // 총구 위치도 같은 기준을 써야 한다 — 위치는 옛 방향, 방향은 새 방향이면
+                    // 화살이 몸 옆에서 비스듬히 튀어나온다.
+                    Vector3 firePos = playerTransform.position + aimForward * 1f + Vector3.up * 1f
+                                    + Quaternion.LookRotation(aimForward) * e.positionOffset;
 
                     if (!_player.IsGrounded())
                     {
@@ -97,8 +106,8 @@ public class WeaponEffectHandler
                     }
                     else
                     {
-                        // 지상: 수평 forward
-                        fireDir = playerTransform.forward;
+                        // 지상: 수평 조준 방향
+                        fireDir = aimForward;
                         fireDir.y = 0f;
                         fireDir.Normalize();
                     }
@@ -106,22 +115,27 @@ public class WeaponEffectHandler
                     effectObj.transform.position = firePos;
                     effectObj.transform.rotation = Quaternion.LookRotation(fireDir);
 
-                    float dmg = DamageFormula.Calculate(s.baseDamage, _player.RuntimeStats.AttackPower);
-                    arrow.Fire(fireDir, _player.gameObject, dmg);
+                    // 화살은 '원거리' 공격력으로 계산한다. 예전엔 AttackPower(= Max(근접,원거리))라
+                    // 근접 스탯이 더 높은 빌드에서 화살 데미지가 근접 스탯을 타고 올라갔다(활 빌드 오염).
+                    // 근접/콜라이더 경로(SetupColliderInstance·합쳐진 프리팹)와 동일하게 무기 종류로 스탯을 고른다.
+                    var arrowKind = _player.WeaponManager?.CurrentWeaponData?.weaponType.GetAttackStatKind()
+                                    ?? AttackStatKind.Ranged;
+                    float dmg = DamageFormula.Calculate(s.baseDamage, _player.RuntimeStats.GetEffectiveAttack(arrowKind));
+
+                    // 발사는 전부 단일 퍼널을 지난다 — 원거리 파츠·아이템·방버프가 여기서 한 번에 얹힌다.
+                    // (예전엔 부채꼴 15°·추가탄 ±8°/80ms가 각자 스폰 코드를 복제해 소스가 4갈래로 흩어져 있었다.)
+                    var req = ProjectileRequest.Create(
+                        e.payloadKey, firePos, fireDir, dmg, _player.gameObject,
+                        _player.WeaponManager != null ? _player.WeaponManager.CurrentSlotIndex : 0,
+                        e.scaleMultiplier);
+                    req.actionType = actionType;   // 무슨 행동으로 쐈는지 — 추가탄 · 스킬 피해 증가가 이걸로 가른다(10-08)
+
+                    CombatSpawner.SpawnProjectile(ref req, arrow, execution != null ? execution.RegisterEffect : null);
                     execution?.RegisterEffect(effectObj);
+                    Managers.Sound?.PlayEvent(SoundEvent.PlayerShot);   // 발사음(09-25) — 갈래가 여러 발이어도 한 번
 
-                    // 아이템 패시브: 고정 부채꼴 추가 투사체
-                    int bonusProjectile = _player.RuntimeStats.BonusProjectile;
-                    if (bonusProjectile > 0)
-                        SpawnFanShots(e, s, firePos, fireDir, dmg, bonusProjectile, execution);
-
-                    // 스킬 버프: 랜덤 spread 추가 투사체
-                    if (_player.ExtraShotCount > 0)
-                        SpawnExtraShots(e, s, firePos, fireDir, dmg, execution);
-
-                    // 공중 발사 시 짧은 체공
-                    if (!_player.IsGrounded())
-                        _player.StartAirHover();
+                    // 주 투사체 크기도 파츠(크기·위력) 반영 — 추가 갈래는 퍼널이 이미 적용한다.
+                    effectObj.transform.localScale = Vector3.one * (e.scaleMultiplier * req.sizeMult);
 
                     continue;
                 }
@@ -133,13 +147,13 @@ public class WeaponEffectHandler
                     continue;
                 }
 
+
                 // 소켓의 forward를 이동 방향으로 전달
                 Vector3 spawnForward = socketTransform.forward;
                 effectBehaviour.Initialize(e.behavior, playerTransform, e.lifeTimeMultiplier, spawnForward);
 
                 // 합쳐진 프리팹: 같은 오브젝트에 ColliderInstance가 있으면 데미지 주입
                 bool hasCI = effectObj.TryGetComponent<ColliderInstance>(out var embedded);
-                Debug.Log($"[EffectHandler] Effect spawned: {effectObj.name}, hasColliderInstance={hasCI}, collider={s.collider != null}");
                 if (hasCI)
                 {
                     if (s.collider != null)
@@ -150,19 +164,22 @@ public class WeaponEffectHandler
                         embedded.knockbackMultiplier = s.knockbackMultiplier;
                         embedded.owner = _player.gameObject;
                         embedded.actionType = actionType;
-                        embedded.hitEffectKey = s.hitEffectKey;
-                        embedded.hitEffectScale = s.hitEffectScale;
+                        embedded.hitEffectKey = element != null ? StrikeFlashKey : s.hitEffectKey;   // 속성 검 = 흰 섬광 + 속성 점 타격(GiantSwordBuff) — 파란 대검 타격 대신
+                        embedded.hitEffectScale = element != null ? StrikeFlashScale : s.hitEffectScale;
                         embedded.attackId = _player.Combo != null ? _player.Combo.CurrentComboStep : 0;
 
                         var wd = _player.WeaponManager?.CurrentWeaponData;
                         if (wd != null)
                         {
                             var kind = wd.weaponType.GetAttackStatKind();
-                            embedded.damage = DamageFormula.Calculate(s.baseDamage, _player.RuntimeStats.GetEffectiveAttack(kind));
+                            embedded.damage = DamageFormula.Calculate(s.baseDamage, _player.RuntimeStats.GetEffectiveAttack(kind)) * s.DamageScale;
                         }
                     }
+                    embedded.SetBaseScale(effectObj.transform.localScale);   // 단계 크기 배율이 판정 · 그림에 먹게(10-22)
                     embedded.Activate();
                     colliderHandledByCombined = true;
+                    // 따라 하는 분신이 자기 자리에서 같은 베기 · 같은 판정을 낸다(10-30 — 판정 크기 · 피해가 정해진 뒤에 적는다)
+                    if (basic) ShadowPartner.NoteSlash(_player, e.payloadKey, effectObj.transform, effectObj.TryGetComponent<Collider>(out var shape) ? shape : null, embedded.damage);
                 }
 
                 execution?.RegisterEffect(effectObj);
@@ -265,8 +282,8 @@ public class WeaponEffectHandler
         if (cam == null) return _player.transform.position + _player.transform.forward * 10f;
 
         Ray ray = cam.ScreenPointToRay(UnityEngine.Input.mousePosition);
-        if (Physics.Raycast(ray, out var hit, 200f))
-            return hit.point;
+        if (PlayerAim.TryFloorPoint(ray, 200f, Physics.DefaultRaycastLayers, _player.transform.position.y, out var point))   // 머리 위 천장은 건너뜀(10-26)
+            return point;
 
         // 레이캐스트 실패 시 Y=0 평면과 교차
         var plane = new Plane(Vector3.up, Vector3.zero);
@@ -285,7 +302,7 @@ public class WeaponEffectHandler
         if (weaponData != null)
         {
             var kind = weaponData.weaponType.GetAttackStatKind();
-            rawDamage = DamageFormula.Calculate(rawDamage, _player.RuntimeStats.GetEffectiveAttack(kind));
+            rawDamage = DamageFormula.Calculate(rawDamage, _player.RuntimeStats.GetEffectiveAttack(kind)) * s.DamageScale;
         }
 
         ci.damage              = rawDamage;
@@ -295,106 +312,14 @@ public class WeaponEffectHandler
         ci.actionType          = actionType;
         ci.payloadKey          = c.colliderPrefabKey;
         ci.duration            = c.duration;
-        ci.hitEffectKey        = s.hitEffectKey;
-        ci.hitEffectScale      = s.hitEffectScale;
+        bool tinted = (actionType == WeaponActionType.GroundLight || actionType == WeaponActionType.AirLight) && GiantSwordBuff.ElementOf(_player) != null;
+        ci.hitEffectKey        = tinted ? StrikeFlashKey : s.hitEffectKey;   // 속성 검 = 흰 섬광 + 속성 점 타격(GiantSwordBuff) — 파란 대검 타격 대신
+        ci.hitEffectScale      = tinted ? StrikeFlashScale : s.hitEffectScale;
         ci.attackId            = _player.Combo != null ? _player.Combo.CurrentComboStep : 0;
     }
 
-    /// <summary>
-    /// 아이템 패시브 BonusProjectile에 의한 고정 부채꼴 추가 투사체.
-    /// 원본 발사 방향을 기준으로 균등 간격으로 퍼짐.
-    /// +1: 좌/우 각 1발 (±angleStep)
-    /// +2: 좌/우 각 1발 + 중앙 1발은 이미 원본이므로 ±angleStep, ±angleStep*2 에서 2발
-    /// → 총 투사체 = 1(원본) + bonusCount
-    /// </summary>
-    private async void SpawnFanShots(
-        WeaponAbilitySO.EffectStep e,
-        WeaponAbilitySO.AbilityStep s,
-        Vector3 basePos, Vector3 baseDir, float dmg,
-        int bonusCount,
-        AbilityExecution execution)
-    {
-        const float angleStep = 15f;  // 투사체 간 각도 간격
+    // (제거됨) SpawnFanShots / SpawnExtraShots —
+    //   부채꼴 15°·추가탄 ±8°/80ms 하드코딩을 각자 들고 있던 중복 스폰 경로였다.
+    //   CombatSpawner의 count/spreadDeg로 흡수 — 투사체 증가 소스가 한 곳으로 모였다.
 
-        // 각도 배열 생성: +1이면 [-15, +15], +2이면 [-15, +15], +3이면 [-30, -15, +15, +30] ...
-        // 원본(0도)은 이미 발사됐으므로 제외
-        var angles = new System.Collections.Generic.List<float>();
-        for (int i = 1; i <= bonusCount; i++)
-        {
-            // 홀수번째: 좌, 짝수번째: 우 교대 배치
-            if (i % 2 == 1)
-                angles.Add(-angleStep * ((i + 1) / 2));
-            else
-                angles.Add(angleStep * (i / 2));
-        }
-
-        for (int i = 0; i < angles.Count; i++)
-        {
-            if (_player == null) return;
-
-            Vector3 dir = Quaternion.Euler(0f, angles[i], 0f) * baseDir;
-            // 부채꼴 위치 오프셋: 각도 방향으로 약간 벌림
-            Vector3 right = Vector3.Cross(Vector3.up, baseDir).normalized;
-            float lateralOffset = Mathf.Sin(angles[i] * Mathf.Deg2Rad) * 0.3f;
-            Vector3 spawnPos = basePos + right * lateralOffset;
-
-            var fanObj = await Managers.ObjectPooler.SpawnAsync(
-                e.payloadKey, ObjectPoolerManager.PoolType.Effect, spawnPos, Quaternion.LookRotation(dir));
-            if (fanObj == null || _player == null) return;
-
-            fanObj.transform.localScale = Vector3.one * e.scaleMultiplier;
-
-            if (fanObj.TryGetComponent<BasicArrow>(out var fanArrow))
-            {
-                fanArrow.Fire(dir, _player.gameObject, dmg);
-                execution?.RegisterEffect(fanObj);
-            }
-
-            if (fanObj.TryGetComponent<EffectBehaviour>(out var eb))
-                eb.Initialize(e.behavior, _player.transform, e.lifeTimeMultiplier);
-        }
-    }
-
-    /// <summary>ExtraShotCount 스킬 버프에 의한 랜덤 spread 추가 화살 발사</summary>
-    private async void SpawnExtraShots(
-        WeaponAbilitySO.EffectStep e,
-        WeaponAbilitySO.AbilityStep s,
-        Vector3 basePos, Vector3 baseDir, float dmg,
-        AbilityExecution execution)
-    {
-        int count = _player.ExtraShotCount;
-        for (int i = 0; i < count; i++)
-        {
-            try
-            {
-                await UniTask.Delay(80, cancellationToken: _player.gameObject.GetCancellationTokenOnDestroy());
-            }
-            catch (System.OperationCanceledException) { return; }
-
-            if (_player == null) return;
-
-            // 방향 + 위치 랜덤으로 여러발 나가는 느낌
-            float spread = Random.Range(-8f, 8f);
-            Vector3 dir = Quaternion.Euler(0f, spread, 0f) * baseDir;
-            Vector3 right = Vector3.Cross(Vector3.up, baseDir).normalized;
-            Vector3 spawnPos = basePos
-                + right * Random.Range(-0.4f, 0.4f)
-                + Vector3.up * Random.Range(-0.2f, 0.2f);
-
-            var extraObj = await Managers.ObjectPooler.SpawnAsync(
-                e.payloadKey, ObjectPoolerManager.PoolType.Effect, spawnPos, Quaternion.LookRotation(dir));
-            if (extraObj == null || _player == null) return;
-
-            extraObj.transform.localScale = Vector3.one * e.scaleMultiplier;
-
-            if (extraObj.TryGetComponent<BasicArrow>(out var extraArrow))
-            {
-                extraArrow.Fire(dir, _player.gameObject, dmg);
-                execution?.RegisterEffect(extraObj);
-            }
-
-            if (extraObj.TryGetComponent<EffectBehaviour>(out var eb))
-                eb.Initialize(e.behavior, _player.transform, e.lifeTimeMultiplier);
-        }
-    }
 }

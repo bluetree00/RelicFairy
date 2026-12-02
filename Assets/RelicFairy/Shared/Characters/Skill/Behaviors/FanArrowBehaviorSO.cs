@@ -13,6 +13,8 @@ using UnityEngine;
 [CreateAssetMenu(menuName = "Game/Skill/FanArrowBehavior")]
 public class FanArrowBehaviorSO : SkillBehaviorSO
 {
+    private const float RingRadius = 5f;   // 퍼짐 고리 반경(화살은 더 멀리 간다 — 방향 · 폭만 보인다, 10-08 A10)
+
     [Header("발사 설정")]
     public int arrowCount = 3;
     public float spreadAngle = 60f;
@@ -23,9 +25,15 @@ public class FanArrowBehaviorSO : SkillBehaviorSO
     [Header("발사 위치")]
     public float forwardOffset = 1f;
     public float upOffset = 1f;
+    [Tooltip("수평으로 날린다 — 정면 적 높이로 기울이지 않는다(관통하는 넓은 검기 · 10-23 무형참 9 m 0타)")]
+    public bool flyLevel = false;
 
     [Header("2단계: 관통")]
     public int pierceMaxCount = 5;
+    [Tooltip("관통이 붙는 스킬 단계(10-22 무형참 = 1 — 사용자 「검기가 제대로 적을 관통하면서 날아가게」)")]
+    public int pierceFromTier = 2;
+    [Tooltip("2단계부터 검기 크기(그림 · 판정 반경 함께) 배율 — 1이면 그대로")]
+    public float tier2SizeMult = 1f;
 
     [Header("3단계: 폭발")]
     public float explodeRadius = 2f;
@@ -37,6 +45,8 @@ public class FanArrowBehaviorSO : SkillBehaviorSO
     [Tooltip("비어있으면 기본 화살 메시 사용")]
     public string projectileEffectKey = "";
     public float projectileEffectScale = 1f;
+    [Tooltip("판정 반경(m) — 0이면 화살 기본(0.35). 검기처럼 넓은 그림은 그림 폭에 맞춘다(10-18 무형참)")]
+    public float projectileHitRadius = 0f;
 
     [Header("티어별 추가 이펙트")]
     [Tooltip("2단계: 발사 시 추가 머즐 이펙트")]
@@ -75,8 +85,8 @@ public class FanArrowBehaviorSO : SkillBehaviorSO
             ctx.RotateToMouse();
             ctx.SetMoveScale(0f);
 
-            // 무기 티어로 스킬 단계 결정 (1~3)
-            _skillTier = Mathf.Clamp(ctx.WeaponData?.tier ?? 1, 1, 3);
+            // 스킬 단계(1~3) — 강화/파츠에서 파생(SkillTierResolver)
+            _skillTier = ctx.SkillTier;
 
             _phase = Phase.WindUp;
             _timer = 0f;
@@ -85,7 +95,7 @@ public class FanArrowBehaviorSO : SkillBehaviorSO
 
         public void OnUpdate(SkillExecutionContext ctx)
         {
-            _timer += Time.deltaTime;
+            _timer += ctx.DeltaTime;   // 애니메이터와 같은 시계(슬로모 — 10-09)
             switch (_phase)
             {
                 case Phase.WindUp: UpdateWindUp(ctx); break;
@@ -119,6 +129,7 @@ public class FanArrowBehaviorSO : SkillBehaviorSO
 
         private void UpdateEnd(SkillExecutionContext ctx)
         {
+            ctx.EnterRecovery();   // 후딜 — 회피로 끊을 수 있다 · 스탠스 해제(10-08 A2 · A4)
             if (_timer >= _data.endDelay)
                 ctx.RequestEnd();
         }
@@ -131,6 +142,9 @@ public class FanArrowBehaviorSO : SkillBehaviorSO
 
             float dmg = ctx.CalculateDamage(_data.baseDamagePerArrow);
             float halfSpread = _data.spreadAngle * 0.5f;
+            Managers.Sound?.PlayEvent(SoundEvent.PlayerShot);   // 발사음(A6)
+            if (_data.arrowCount > 1)   // 갈래화살 퍼짐(A10) — 한 발 검기(무형참)는 고리 없음
+                SkillRangeRing.Fan(ctx.PlayerTransform.position, forward, RingRadius, _data.spreadAngle);
 
             // 머즐 이펙트
             if (!string.IsNullOrEmpty(_data.muzzleEffectKey))
@@ -172,15 +186,33 @@ public class FanArrowBehaviorSO : SkillBehaviorSO
 
             if (!obj.TryGetComponent<BasicArrow>(out var arrow)) return;
 
-            arrow.Fire(dir, ctx.Controller.gameObject, dmg);
+            // 기본공격과 같은 퍼널을 지난다 — 원거리 파츠(분열·관통·폭발·유도·거력)·아이템·방버프가
+            // 스킬 화살에도 얹힌다. 예전엔 여기서 Fire를 직접 불러 파츠가 스킬엔 안 닿았다.
+            var req = ProjectileRequest.Create(_data.arrowKey, pos, dir, dmg, ctx.Controller.gameObject, ctx.SourceSlot);
+            req.actionType = ctx.ActionType;   // 스킬 피해 증가가 붙도록 — 기본 공격으로 신고하면 안 된다
+            req.flyLevel = _data.flyLevel;
+            CombatSpawner.SpawnProjectile(ref req, arrow, extra => ApplySkillExtras(extra, req, dmg, tier));
+            obj.transform.localScale = Vector3.one * req.sizeMult;
+            ApplySkillExtras(obj, req, dmg, tier);
+        }
 
-            // 투사체 비주얼 이펙트
+        /// <summary>
+        /// 퍼널이 세팅한 화살(주 투사체·분열 갈래 모두)에 스킬 고유분을 얹는다.
+        /// 파츠와 축이 겹치는 항목(관통·폭발)은 큰 쪽을 쓴다 — 중복 적용이 아니라 합류.
+        /// </summary>
+        private void ApplySkillExtras(GameObject obj, in ProjectileRequest req, float dmg, int tier)
+        {
+            if (obj == null || !obj.TryGetComponent<BasicArrow>(out var arrow)) return;
+
+            // 투사체 비주얼 이펙트 — 2단계부터 크기 배율(그림 · 판정 함께)
+            float size = tier >= 2 ? Mathf.Max(0.1f, _data.tier2SizeMult) : 1f;
             if (!string.IsNullOrEmpty(_data.projectileEffectKey))
-                arrow.SetVisualEffect(_data.projectileEffectKey, _data.projectileEffectScale);
+                arrow.SetVisualEffect(_data.projectileEffectKey, _data.projectileEffectScale * size);
+            if (_data.projectileHitRadius > 0f) arrow.SetHitRadius(_data.projectileHitRadius * size);
 
-            // 2단계 이상: 관통
-            if (tier >= 2)
-                arrow.SetPierce(_data.pierceMaxCount);
+            // 관통(무형참은 1단계부터)
+            if (tier >= _data.pierceFromTier)
+                arrow.SetPierce(Mathf.Max(_data.pierceMaxCount, req.pierce));
 
             // 3단계: 관통 + 폭발 + 추가 히트 이펙트
             if (tier >= 3)
@@ -189,8 +221,8 @@ public class FanArrowBehaviorSO : SkillBehaviorSO
                     ? _data.tier3ExtraHitKey : _data.explodeEffectKey;
                 float hitScale = !string.IsNullOrEmpty(_data.tier3ExtraHitKey)
                     ? _data.tier3ExtraHitScale : _data.explodeEffectScale;
-                arrow.SetExplosion(_data.explodeRadius, dmg * _data.explodeDamageRatio,
-                    hitKey, hitScale);
+                arrow.SetExplosion(Mathf.Max(_data.explodeRadius, req.explodeRadius),
+                    dmg * req.damageMult * _data.explodeDamageRatio, hitKey, hitScale);
             }
         }
 
@@ -211,7 +243,8 @@ public class FanArrowBehaviorSO : SkillBehaviorSO
                 }
             }
 
-            ctx.Animator.CrossFade(animName, 0.05f);
+            // 검기가 나가는 순간(fireDelay)에 클립의 휘두름이 닿게 — 예전엔 처음부터 틀어 검기가 휘두름보다 0.2초 먼저 나갔다(10-22 실측 67)
+            SkillAnimSync.CrossFadeToContact(ctx.Animator, animName, _data.fireDelay, 0.05f);
         }
 
         private static async void SpawnEffect(SkillExecutionContext ctx, string key, Vector3 pos, float scale, float lifetime)
@@ -224,16 +257,11 @@ public class FanArrowBehaviorSO : SkillBehaviorSO
             DespawnAfter(obj, lifetime);
         }
 
-        private static async void DespawnAfter(GameObject obj, float delay)
+        /// <summary>수명을 그 인스턴스에 맡긴다(<see cref="PooledVfxLifetime"/>) — 여기서 타이머를 들면 그 사이 풀로 돌아가 다른 데서 다시 쓰인 이펙트를 옛 타이머가 껐다(10-29 풀 점검 4).</summary>
+        private static void DespawnAfter(GameObject obj, float delay)
         {
-            try
-            {
-                await UniTask.Delay(
-                    (int)(delay * 1000), cancellationToken: obj.GetCancellationTokenOnDestroy());
-                if (obj != null && obj.activeInHierarchy)
-                    Managers.ObjectPooler.Despawn(obj);
-            }
-            catch (System.OperationCanceledException) { }
+            if (!obj.TryGetComponent<PooledVfxLifetime>(out var life)) life = obj.AddComponent<PooledVfxLifetime>();
+            life.SetLife(delay);
         }
     }
 }

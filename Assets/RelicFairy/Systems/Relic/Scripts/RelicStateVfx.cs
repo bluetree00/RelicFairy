@@ -13,6 +13,11 @@ using INab.CommonVFX;
 /// </summary>
 public sealed class RelicStateVfx : MonoBehaviour
 {
+#if UNITY_EDITOR
+    /// <summary>실측 99 J — 일회성 이펙트의 반복 재생을 그대로 둔다(옛 동작 · 「검기가 한 번 더」 재현).</summary>
+    public static bool ProbeKeepLoop;
+#endif
+
     private readonly Dictionary<string, string>     _keys      = new();  // stateKey → addressable key
     private readonly Dictionary<string, GameObject> _instances = new();  // stateKey → 스폰 인스턴스
     private readonly Dictionary<string, bool>       _desired   = new();  // 로드 레이스 대비 최종 원하는 상태
@@ -43,10 +48,21 @@ public sealed class RelicStateVfx : MonoBehaviour
     /// scale은 프리팹 원본 크기에 곱하는 배율(1이면 원본). 이펙트가 실제 판정 범위보다 커 보이면 여기서 줄인다.
     /// forward를 주면 그 방향을 바라보게 회전(전방 참격 등). Vector3.zero면 회전 없음.
     /// </summary>
-    public static void PlayOneShot(string addressableKey, Vector3 pos, float scale = 1f, Vector3 forward = default)
+    /// <param name="prewarm">파티클을 이 시간만큼 미리 진행시킨 상태로 켠다(초). 지연 버스트가 있는 이펙트의 클라이맥스를 앞당길 때.</param>
+    public static void PlayOneShot(string addressableKey, Vector3 pos, float scale = 1f, Vector3 forward = default, float prewarm = 0f)
     {
         if (!string.IsNullOrEmpty(addressableKey))
-            PlayOneShotAsync(addressableKey, pos, scale, forward).Forget();
+            PlayOneShotAsync(addressableKey, pos, Vector3.one * scale, forward, prewarm).Forget();
+    }
+
+    /// <summary>
+    /// 축마다 따로 키운다 — <paramref name="scale"/> = 로컬 (옆, 위, 앞) 배율(앞 = <paramref name="forward"/>).
+    /// 검기처럼 판정이 「길이 × 반폭」인 그림을 그 모양에 맞출 때(고르게 키우면 긴 검기는 옆이 판정의 2배였다 · 10-18 ⑯).
+    /// </summary>
+    public static void PlayOneShot(string addressableKey, Vector3 pos, Vector3 scale, Vector3 forward)
+    {
+        if (!string.IsNullOrEmpty(addressableKey))
+            PlayOneShotAsync(addressableKey, pos, scale, forward, 0f).Forget();
     }
 
     private async UniTaskVoid EnsureAsync(string stateKey)
@@ -102,7 +118,7 @@ public sealed class RelicStateVfx : MonoBehaviour
             if (binders[i].Target == null) binders[i].Target = transform;
     }
 
-    private static async UniTaskVoid PlayOneShotAsync(string key, Vector3 pos, float scale, Vector3 forward)
+    private static async UniTaskVoid PlayOneShotAsync(string key, Vector3 pos, Vector3 scale, Vector3 forward, float prewarm)
     {
         GameObject go = null;
         try { go = await Managers.AddressableManager.InstantiateAsync(key, null, true); }
@@ -113,11 +129,38 @@ public sealed class RelicStateVfx : MonoBehaviour
         t.position = pos;
 
         // 프리팹 원본 스케일에 배율을 곱한다(원본을 훼손하지 않고 크기만 조절).
-        if (scale > 0f && !Mathf.Approximately(scale, 1f))
-            t.localScale = Vector3.Scale(t.localScale, Vector3.one * scale);
+        if (scale.x > 0f && scale.y > 0f && scale.z > 0f && scale != Vector3.one)
+            t.localScale = Vector3.Scale(t.localScale, scale);
 
         if (forward.sqrMagnitude > 0.0001f)
             t.rotation = Quaternion.LookRotation(forward.normalized, Vector3.up);
+
+        // 한 번만 재생한다 — 팩 프리팹의 반복(looping)을 이 인스턴스에서 끈다(원본은 그대로). 검기(Hovl Slash wave)는 2초 주기 반복이라
+        // 3초 뒤 지우기 전 2초째에 같은 검기가 한 번 더 터졌다(10-29 사용자 「카타나 추가 검기가 가끔 한 번 더」 · 피해는 코드 판정이라 한 번).
+        bool once = true;
+#if UNITY_EDITOR
+        once = !ProbeKeepLoop;
+#endif
+        if (once)
+        {
+            foreach (var ps in go.GetComponentsInChildren<ParticleSystem>(true))
+            {
+                var main = ps.main;
+                main.loop = false;
+            }
+        }
+        PlayerFxCalm.LowerSorting(go);                  // 보스 예고 아래로 · 예고가 떠 있으면 옅게(10-30) — 이 인스턴스는 3초 뒤 지운다
+        PlayerFxCalm.ScaleAlpha(go, PlayerFxCalm.Alpha);
+
+        if (prewarm > 0f)
+        {
+            // 시스템마다 따로 돌린다 — 자식까지 한 번에 돌리면 각자의 startDelay가 뭉개진다.
+            foreach (var ps in go.GetComponentsInChildren<ParticleSystem>(true))
+            {
+                ps.Simulate(prewarm, false, true);
+                ps.Play(false);
+            }
+        }
 
         Destroy(go, 3f);
     }

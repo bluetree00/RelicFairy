@@ -83,8 +83,9 @@ public static class EffectDescriptionFormatter
         string triggerText = TriggerLabel(trigger);
         Color color = isRisk ? RiskColor : NormalColor;
 
-        return new EffectDisplay(meta.Label, valueText, triggerText, meta.Category, meta.Unit,
-                                 meta.IconKey, color, isRisk, meta.IsFallback, description);
+        // 11-02 Q11 — 라벨 · 조건 · 차트 설명 원문을 지금 언어로(표에 없으면 한글 그대로)
+        return new EffectDisplay(Loc.T(meta.Label), valueText, Loc.T(triggerText), meta.Category, meta.Unit,
+                                 meta.IconKey, color, isRisk, meta.IsFallback, Loc.T(description));
     }
 
     // ── 룸 버프(HUD) — StatType 기반 ─────────────────────────────
@@ -95,14 +96,31 @@ public static class EffectDescriptionFormatter
     /// </summary>
     public static string FormatStatBuff(StatType type, float value, bool isPercent, int roomsRemaining)
     {
-        string label = StatTypeLabel(type);
+        string label = Loc.T(StatTypeLabel(type));
         string valueStr = isPercent ? FormatValue(EffectUnit.Ratio, value) : FormatValue(EffectUnit.Flat, value);
-        string remain = roomsRemaining > 0 ? $" [{roomsRemaining}방]" : "";
+        string remain = roomsRemaining > 0 ? Loc.F(" [{0}방]", roomsRemaining) : "";
         return $"{label} {valueStr}{remain}";
     }
 
     /// <summary>룸 버프(StatType) → 한글 라벨. 버프 뷰모델(BuffViewItem)이 라벨/수치 분리 생성에 사용.</summary>
-    public static string StatLabel(StatType type) => StatTypeLabel(type);
+    public static string StatLabel(StatType type) => Loc.T(StatTypeLabel(type));
+
+    /// <summary>
+    /// 스탯 버프 값 한 토막 — 퍼센트 버프는 비율(0.06 = +6%), 치명 확률은 %p, 치명 피해 · 스킬 쿨감은 비율 스탯이라 %로.
+    /// 예전엔 isPercent만 보고 「치명타 피해 +0.15」 「스킬 쿨다운 감소 +0.08」처럼 적었다(09-29).
+    /// </summary>
+    public static string StatValueText(StatType type, float value, bool isPercent)
+    {
+        if (isPercent) return FormatValue(EffectUnit.Ratio, value);
+        switch (type)
+        {
+            case StatType.CritChance:             return $"{(value >= 0f ? "+" : "")}{value.ToString("0.#", CultureInfo.InvariantCulture)}%p";
+            case StatType.CritDamage:
+            case StatType.SkillCooldownReduction:
+            case StatType.ActiveItemCooldownReduction: return FormatValue(EffectUnit.Ratio, value);
+            default:                              return FormatValue(EffectUnit.Flat, value);
+        }
+    }
 
     /// <summary>
     /// 상태이상 statusId(GuidelineVisual.StatusApplied 어휘) → 아이콘 키(EffectIconRegistry 어휘).
@@ -112,13 +130,24 @@ public static class EffectDescriptionFormatter
     {
         switch (statusId)
         {
-            case "ignite": case "burn":                       return "fire";
+            case "ignite": case "burn": case "item_burn":     return "fire";
+            // 출혈 — 전용 키(핏방울). 예전엔 피해계 「dmg」를 빌렸는데 그 키는 「모든 피해」 같은 아이템 효과도 써서 그림을 줄 수 없었다(10-02).
+            case "bleed":                                     return "bleed";
             case "frost":  case "freeze": case "shatter":     return "freeze";
             case "poison": case "item_poison":
-            case "poison_atk": case "vulnerable":             return "poison";
-            case "shock":  case "static":                     return "lightning";
-            case "stun":   case "petrify":                    return "stun";
+            case "poison_atk":                                return "weaken";       // 약화 — 독 그림을 빌리던 것을 나눔(10-02)
+            case "vulnerable":                                return "vulnerable";   // 취약(받는 피해 증가)
+            case "poise_break":                               return "vulnerable";   // 정예 포이즈 깨짐 — 받는 피해 +25%(10-11)
+            case "form_crush":                                return "vulnerable";   // 대검 형 「짓누름」 — 받는 피해 +6% · 2초(10-12 D4)
+            case "ice_zone_slow":                             return "slow";         // 얼음 장판 둔화 — 그림 없던 칸
+            case "shock":  case "static": case "shocked":     return "lightning";
+            case "stun":   case "petrify": case "bind":       return "stun";   // bind = 전설 포박 · 구속(10-14)
             case "brand":  case "item_mark": case "cov_curse": return "dark";
+            // 유물 성장 v2 — 태양흔(가웨인) · 흑점(일식) · 배신의 낙인(랜슬롯). 전용 아이콘은 구현 계획 4(아트)
+            case RelicMarkStatus.SunmarkId:                   return "light";
+            case RelicMarkStatus.BlackspotId:                 return "dark";
+            // 배신의 낙인 — 흑색(f7 10-02). 「bleed」는 피의 광란 · 부패가 같은 적에 출혈을 걸어 같은 그림 둘이 된다 · 「dark」(흑점)는 가웨인 전용이라 한 런에 안 겹친다.
+            case RelicMarkStatus.BrandId:                     return "dark";
             default:                                           return "unknown";
         }
     }
@@ -130,24 +159,36 @@ public static class EffectDescriptionFormatter
     /// 실제 UI가 쓸 수 없었다 — 표시 레이어인 여기로 끌어올려 라벨/아이콘의 단일 출처로 만든다.
     /// 미등록 id는 원문을 그대로 노출한다(빠진 게 있으면 화면에서 바로 티가 나도록).
     /// </summary>
-    public static string LabelForStatus(string statusId)
+    public static string LabelForStatus(string statusId) => Loc.T(StatusLabelKo(statusId));   // 11-02 Q11
+
+    private static string StatusLabelKo(string statusId)
     {
         switch (statusId)
         {
             case "ignite":                    return "점화";
-            case "burn":                      return "화상";
+            case "burn": case "item_burn":    return "화상";   // item_burn = 불 속성 룬의 적중 화상(「스며드는 화염의 룬」, 10-11)
             case "frost":                     return "서리";
             case "freeze":                    return "빙결";
             case "shatter":                   return "분쇄";
+            case "bleed":                     return "출혈";
             case "poison": case "item_poison": return "중독";
             case "poison_atk":                return "약화";
             case "vulnerable":                return "취약";
+            case "poise_break":               return "휘청";
+            case "form_crush":                return "짓누름";
+            case "ice_zone_slow":             return "둔화";   // 얼음 장판 — 예전엔 원문 id가 그대로 떴다
             case "item_mark":                 return "표식";
             case "shock": case "static":      return "감전";
+            // 전기 3단계 시너지가 거는 받는 피해 증폭(10-01). 서약 통화 「감전」(shock)과 다른 것이라 이름을 가른다.
+            case "shocked":                   return "감전 취약";
             case "stun":                      return "기절";
             case "petrify":                   return "석화";
+            case "bind":                      return "속박";
             case "brand":                     return "낙인";
             case "cov_curse":                 return "저주";
+            case RelicMarkStatus.SunmarkId:   return "태양흔";
+            case RelicMarkStatus.BlackspotId: return "흑점";
+            case RelicMarkStatus.BrandId:     return "배신의 낙인";
             default:                          return statusId;
         }
     }
@@ -198,10 +239,13 @@ public static class EffectDescriptionFormatter
                 return $"{sign}{Mathf.RoundToInt(value).ToString(ci)}";
 
             case EffectUnit.Duration:
-                return $"{value.ToString("0.#", ci)}초";
+                return Loc.F("{0}초", value.ToString("0.#", ci));
 
             case EffectUnit.Chance:
-                return $"{(value * 100f).ToString("0.#", ci)}% 확률";
+                return Loc.F("{0}% 확률", (value * 100f).ToString("0.#", ci));
+
+            case EffectUnit.Percent:
+                return $"{sign}{value.ToString("0.#", ci)}%";
 
             case EffectUnit.Auto:
             default:
@@ -229,7 +273,8 @@ public static class EffectDescriptionFormatter
                 return true;
         }
         // 확률/지속/표기없음은 음수여도 해로움으로 단정하지 않음(부호가 페널티를 뜻하지 않을 수 있음).
-        if (unit == EffectUnit.Ratio || unit == EffectUnit.Flat || unit == EffectUnit.FlatInt || unit == EffectUnit.Auto)
+        if (unit == EffectUnit.Ratio || unit == EffectUnit.Flat || unit == EffectUnit.FlatInt || unit == EffectUnit.Auto
+            || unit == EffectUnit.Percent)
             return value < 0f;
         return false;
     }
@@ -276,6 +321,22 @@ public static class EffectDescriptionFormatter
             case "SingleEnemy":        return "단일 적 시";
             case "FirstAttackInRoom":  return "방 첫 공격 시";
             case "WhileSkillCooldown": return "스킬 쿨다운 중";
+
+            // ── 발동 계열(09-29) — TriggerBurstEffect · 창 발동 ──
+            case "AfterDash":          return "대시 후";
+            case "AfterCrit":          return "치명타 후";
+            case "AfterKill":          return "처치 후";
+            case "WithRangedWeapon":   return "원거리 무기";
+            case "OnDash":             return "대시 끝";
+            case "AfterDashHit":       return "대시 후 첫 적중";
+            case "OnPerfectDodge":     return "저스트 회피";
+            case "OnCritCount":        return "치명타 누적";
+            case "OnSkillHit":         return "스킬 적중";
+            case "OnSkillChain":       return "스킬 연속";
+            case "OnSkillUse":         return "스킬 사용";
+            case "OnMultiKill":        return "연속 처치";
+            case "OnExecute":          return "처형";
+            case "OnRangedHit":        return "원거리 명중";
 
             default:              return trigger; // 미지 트리거는 원문 노출(정보 손실 방지)
         }

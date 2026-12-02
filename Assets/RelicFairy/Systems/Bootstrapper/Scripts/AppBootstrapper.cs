@@ -1,8 +1,7 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Threading;
 using UnityEngine;
-using UnityEngine.Audio;
 using UnityEngine.SceneManagement;
 using Cysharp.Threading.Tasks;
 using BackEnd;
@@ -38,10 +37,12 @@ public sealed class AppBootstrapper : MonoBehaviour
     private bool _uiRootEnsured;
 
     [Header("Steam Login")]
-    [SerializeField] private bool useSteamLogin = false;
+    [SerializeField] private bool useSteamLogin = true;   // 11-06 기본 켬 — Steam이 꺼졌거나 실패하면 기기 ID 로그인으로(Start 6)
 
     [Header("Auto Login (Device ID)")]
     [SerializeField] private bool useAutoLogin = true;
+    [Tooltip("뒤끝이 로그인 콜백을 이 시간 안에 안 주면 로그인 실패와 같은 폴백 경로(Addressables → Lobby)로 넘어간다.")]
+    [SerializeField] private float autoLoginTimeoutSec = 10f;
 
     [Header("Asset Unload (실험적 — 기본 off)")]
     [Tooltip("챕터 전환 시 스코프 에셋 언로드 활성화. ⚠ Memory Profiler로 '사용 중 핸들 미해제(분홍텍스처/NRE 없음)' 검증 후에만 켤 것.")]
@@ -84,6 +85,9 @@ public sealed class AppBootstrapper : MonoBehaviour
         rpm?.ClearLocalRun(rpm.ActiveSlotIndex);
         CurrentRun = null;
         Loadout.Clear();
+        // 원거리 파츠도 런 스코프 — ESC 책 「로비로」는 세션 EndRun을 거치지 않아 여기서도 비운다(10-19 ⑧ · 거점 활에 지난 런 파츠가 남았다)
+        RangedPartsState.Current = new RangedPartsState();
+        RangedPartsState.ApplyTestCarry();
 
         // HUD teardown. @UIRoot는 DontDestroyOnLoad라 씬 전환으로 OnDestroy가 오지 않는다 —
         // 여기서 끊지 않으면 보스 체력바·서약 목록·골드가 이전 런 값 그대로 허브에 남는다.
@@ -107,6 +111,9 @@ public sealed class AppBootstrapper : MonoBehaviour
 
     private static void HandleRunEnded(EndRunResult result)
     {
+        // 계승 파츠는 <b>여기서 동기로</b> 확정한다 — 아래 저장은 비동기라,
+        // 그 사이에 EndRun()이 Loadout.Clear()를 부르면 고를 대상이 사라진다.
+        // 「파츠 영구 계승」 캡처는 10-02 제단 재설계로 없어졌다(유물 성장 v2 — 힘은 런 안에서만).
         HandleRunEndedAsync(result).Forget();
     }
 
@@ -143,6 +150,16 @@ public sealed class AppBootstrapper : MonoBehaviour
     {
         Managers.Sound?.StopBgm();
 
+        // 층계 회랑이 미리 불러 둔 씬 — 로딩 화면 없이 켠다(SceneTransitionManager와 같은 규칙).
+        var pre = ScenePreloader.Take(scene.ToString());
+        if (pre != null)
+        {
+            await UniTask.WaitUntil(() => pre.progress >= 0.9f);
+            pre.allowSceneActivation = true;
+            await UniTask.WaitUntil(() => pre.isDone);
+            return;
+        }
+
         var loading = UI_SceneLoading.Instance;
         if (loading != null) await loading.ShowAsync();
 
@@ -154,18 +171,19 @@ public sealed class AppBootstrapper : MonoBehaviour
         while (op.progress < 0.9f)
         {
             display = Mathf.MoveTowards(display, op.progress / 0.9f, Time.unscaledDeltaTime * speed);
-            loading?.SetProgress(display);
+            loading?.SetProgress(display * UI_SceneLoading.LoadShare);
             await UniTask.Yield(PlayerLoopTiming.Update);
         }
         // 표시 진행도를 1까지 천천히 채운 뒤 씬 활성화
         while (display < 1f)
         {
             display = Mathf.MoveTowards(display, 1f, Time.unscaledDeltaTime * speed);
-            loading?.SetProgress(display);
+            loading?.SetProgress(display * UI_SceneLoading.LoadShare);
             await UniTask.Yield(PlayerLoopTiming.Update);
         }
         op.allowSceneActivation = true;
         await UniTask.WaitUntil(() => op.isDone);
+        loading?.CreepUntilReadyAsync().Forget();   // 씬 준비(NotifySceneReady)까지 90 → 99%
     }
 
     public void NotifySceneReady()
@@ -187,6 +205,8 @@ public sealed class AppBootstrapper : MonoBehaviour
             // 여기만 초회를 재현하는 경로다. 사망/클리어 복귀는 ClearLocalRun(세이브만)을 탄다.
             var rpm = RunProgressManager.Instance;
             rpm?.ResetSlot(rpm.ActiveSlotIndex);
+            // 로드아웃도 비운다 — 안 비우면 직전 슬롯의 유물 · 무기 · 시작 파츠가 새 슬롯 거점에 따라와 해금 조건을 건너뛰었다(10-09 출시 점검)
+            Loadout.Clear();
             // "새 게임"은 처음부터다 — 인트로 완료 플래그와 대사 진행도(방문 횟수·복귀 사유)를 함께 초기화한다.
             // 이게 없으면 이전 플레이의 카운트가 남아 첫 진입부터 반복(_R*) 대사가 나온다.
             // (이어하기는 이 경로를 타지 않으므로 영향 없음)
@@ -288,6 +308,9 @@ public sealed class AppBootstrapper : MonoBehaviour
         var rpm = RunProgressManager.Instance;
         if (rpm == null) return;
 
+        // 다른 슬롯의 로드아웃이 남지 않게 — 세이브에 유물 · 무기 키가 비거나 로드가 실패하면 직전 값이 그대로 쓰였다(10-09 출시 점검)
+        Loadout.Clear();
+
         // PR1: 진행 중 런은 로컬 파일이 권위(뒤끝 USER_RUN_PROGRESS 아님). 선택 슬롯에서 로드.
         int slot = rpm.ActiveSlotIndex;
         var save = rpm.HasLocalRun(slot) ? rpm.LoadLocalRun(slot) : null;
@@ -357,7 +380,8 @@ public sealed class AppBootstrapper : MonoBehaviour
             }
         }
 
-        // 유물(Relic) 로드 — 휴면 경로(보통 null). 실패해도 복원은 계속.
+        // 유물(Relic) 로드 — 주소 = 유물 SO 이름(Characters 그룹 · RelicClassAddressSetup, 10-08). 실패해도 복원은 계속.
+        // 예전엔 주소가 없어 늘 실패했고 @GameRun의 debugDefaultRelic(가웨인)으로 바뀌었다(랜슬롯 런이 가웨인으로 이어짐).
         if (!string.IsNullOrEmpty(save.relicKey))
         {
             try
@@ -371,6 +395,10 @@ public sealed class AppBootstrapper : MonoBehaviour
                 Debug.LogWarning($"[AppBootstrapper] RestoreRun: Relic 로드 예외: {e.Message}");
             }
         }
+
+        // 유물 파츠(보스 클리어 특전) 복원 — 반드시 유물 뒤다. SetRelic이 파츠를 비우기 때문.
+        // 플레이어에 실제로 붙는 것은 GameRunBootstrapper가 OnPlayerBound에서 하는 재활성화다.
+        Loadout.RestoreRelicParts(save.relicPartIds, save.relicMemoryExtra);
 
         var session = new GameRunSession();
         await session.RestoreFromSaveAsync(save, LoadTextAsset);
@@ -386,8 +414,20 @@ public sealed class AppBootstrapper : MonoBehaviour
         var w0 = ws0 != null ? WeaponData.FromSO(ws0) : null;
         var w1 = ws1 != null ? WeaponData.FromSO(ws1) : null;
         // 강화/승급 복원 — 씬 진입 시 ApplyServerOverride가 RecomputeEnhancedStats()로 유효값을 재계산한다.
-        if (w0 != null) { w0.enhanceLevel = Mathf.Max(0, save.weapon0EnhanceLevel); w0.legendId = save.weapon0LegendId; w0.evolutionStage = Mathf.Max(0, save.weapon0EvolutionStage); w0.RecomputeEnhancedStats(); }
-        if (w1 != null) { w1.enhanceLevel = Mathf.Max(0, save.weapon1EnhanceLevel); w1.legendId = save.weapon1LegendId; w1.evolutionStage = Mathf.Max(0, save.weapon1EvolutionStage); w1.RecomputeEnhancedStats(); }
+        if (w0 != null) { w0.enhanceLevel = Mathf.Max(0, save.weapon0EnhanceLevel); w0.legendId = save.weapon0LegendId; w0.evolutionStage = Mathf.Max(0, save.weapon0EvolutionStage); w0.engravings = save.weapon0Engravings ?? ""; w0.RecomputeEnhancedStats(); }
+        if (w1 != null) { w1.enhanceLevel = Mathf.Max(0, save.weapon1EnhanceLevel); w1.legendId = save.weapon1LegendId; w1.evolutionStage = Mathf.Max(0, save.weapon1EvolutionStage); w1.engravings = save.weapon1Engravings ?? ""; w1.RecomputeEnhancedStats(); }
+        // 형 — 형이 있는 무기는 최소 1(옛 세이브에 칸이 없으면 0으로 와도 깨어난 채로).
+        if (w0 != null) { w0.formTier = w0.form != null ? Mathf.Clamp(save.weapon0FormTier, 1, 3) : 0; w0.formVariants = save.weapon0FormVariants ?? ""; w0.SanitizeFormVariants(); }
+        if (w1 != null) { w1.formTier = w1.form != null ? Mathf.Clamp(save.weapon1FormTier, 1, 3) : 0; w1.formVariants = save.weapon1FormVariants ?? ""; w1.SanitizeFormVariants(); }
+        // 근접 강화 증강(10-15) — 옛 세이브(칸 없음 = null)는 지금 단계까지 받은 것으로(소급 지급 방지) · 새 세이브는 받은 단계 그대로(고르기 전에 껐으면 다음 강화에서 다시 열린다)
+        if (w0 != null) { w0.augments = save.weapon0Augments ?? ""; w0.highestEnhanceReached = save.weapon0Augments == null ? w0.enhanceLevel : save.weapon0AugmentHighest; w0.augmentSilverStreak = save.weapon0AugmentSilverStreak; w0.augmentAfterEvolve = save.weapon0AugmentAfterEvolve; }
+        if (w1 != null) { w1.augments = save.weapon1Augments ?? ""; w1.highestEnhanceReached = save.weapon1Augments == null ? w1.enhanceLevel : save.weapon1AugmentHighest; w1.augmentSilverStreak = save.weapon1AugmentSilverStreak; w1.augmentAfterEvolve = save.weapon1AugmentAfterEvolve; }
+        if (w0 != null) w0.reforgeLog = save.weapon0ReforgeLog ?? "";   // 10-19 재련 기록
+        if (w1 != null) w1.reforgeLog = save.weapon1ReforgeLog ?? "";
+        w0?.SanitizeAugments();   // 걷은 증강(10-26 무기 개편) — 세이브에서 채운 뒤에(먼저 부르면 빈 칸을 거른다 · 10-26 검토)
+        w1?.SanitizeAugments();
+        MeleeAugmentDraft.ResetForRun(Mathf.Max(0, MeleeAugmentDraft.RerollsPerRun + MemoryAltarService.Level(MemoryAltarCatalog.LibReroll)
+                                                   - save.meleeAugmentRerollsUsed));   // 제단 「다시 뽑기」(10-29)
         if (w0 != null || w1 != null)
         {
             // 저장된 현재 슬롯 복원(미설정 시 0). SpawnPlayerAsync가 SwitchToSlotAsync로 적용.
@@ -458,6 +498,13 @@ public sealed class AppBootstrapper : MonoBehaviour
 
         Instance = this;
         DontDestroyOnLoad(gameObject);
+
+        // 11-06 Steam 클라우드 — 진행 세이브 폴더가 Steam 계정마다 갈린다(SaveRoot). 세이브를 처음 만지는 RunProgressManager보다 먼저 켠다
+        // (Start 6-0에서 켜면 그 전에 읽은 세이브가 계정 폴더 밖을 봤다). Steam이 꺼져 있으면 오류만 남기고 persistentDataPath 그대로.
+        if (SteamManager.Instance == null)
+            new GameObject("@SteamManager").AddComponent<SteamManager>();
+
+        LegendaryRuntime.EnsureExists();
 
         // RunProgressManager (이어하기 저장) — 뒤끝 로그인 전부터 인스턴스 준비
         if (RunProgressManager.Instance == null)
@@ -561,32 +608,35 @@ public sealed class AppBootstrapper : MonoBehaviour
                 Debug.LogWarning("[AppBootstrapper] UIRootBootstrapper not found. UIManager will use legacy root.");
         }
 
-        // 6) (선택) Steam 로그인 → Lobby로 직행
-        if (useSteamLogin)
+        // 6-0) Steam API는 로그인 방식과 따로 늘 켠다 — 로그인은 기기 ID(뒤끝)여도 오버레이 · Steam 기능엔 API 초기화가 필요하다.
+        //      예전엔 Steam 로그인일 때만 만들어 릴리스에서 SteamAPI.Init이 한 번도 불리지 않았다(10-09 출시 점검).
+        //      Steam이 꺼져 있으면 SteamManager가 오류만 남기고 게임은 그대로 간다.
+        if (SteamManager.Instance == null)
+            new GameObject("@SteamManager").AddComponent<SteamManager>();
+
+        // 6) Steam 계정 로그인(11-06 기본 켬) — 뒤끝 계정이 Steam 계정을 따라가 PC를 바꿔도 한 사람 = 한 기록(예전 기기 ID는 PC마다 새 계정 · 랭킹이 갈렸다).
+        //    Steam이 꺼졌거나 실패하면 아래 기기 ID 로그인으로 — 게임은 늘 켜진다(예전 Steam 길은 실패하면 「시작할 수 없습니다」로 멈췄고 메타도 안 읽었다).
+        bool steamOk = false;
+        if (useSteamLogin && SteamManager.Initialized)
         {
-            var steamGo = new GameObject("@SteamManager");
-            steamGo.AddComponent<SteamManager>();
-
-            bool steamOk = await SteamLoginService.LoginAsync();
-            if (!steamOk)
-            {
-                Debug.LogError("[AppBootstrapper] Steam 로그인 실패. 게임을 시작할 수 없습니다.");
-                return;
-            }
-
-            await UniTask.WhenAll(
-                Managers.ItemData.InitializeAsync(),
-                Managers.RuneData.InitializeAsync(),
-                Managers.RelicStatData.InitializeAsync(),
-                Managers.RelicParts.InitializeAsync()
-            );
-            startScene = Define.Scene.Lobby;
+            steamOk = await SteamLoginService.LoginAsync();
+            if (!steamOk) Debug.LogWarning("[AppBootstrapper] Steam 로그인 실패 → 기기 ID 로그인으로");
         }
 
-        // 6-b) 디바이스 ID 자동 로그인 (Login 씬 제거 — 성공/실패 모두 Lobby로)
-        if (useAutoLogin && !useSteamLogin)
+        // 6-b) 디바이스 ID 자동 로그인 (Login 씬 제거 — 성공/실패 모두 Lobby로) · Steam으로 들어왔으면 건너뛰고 같은 마무리
+        if (steamOk || useAutoLogin)
         {
-            bool autoOk = await DeviceAutoLoginAsync();
+            bool autoOk = steamOk;
+            if (!steamOk)
+            {
+                // 콜백이 끝내 안 오면 여기서 멈춰 IsReady에 못 간다 — 시간을 넘기면 실패로 보고 아래 폴백 경로로.
+                // (늦게 온 콜백은 TrySetResult라 무해. 그 판은 오프라인 데이터로 돈다.)
+                var (timedOut, loginOk) = await DeviceAutoLoginAsync()
+                    .TimeoutWithoutException(TimeSpan.FromSeconds(autoLoginTimeoutSec), DelayType.Realtime);
+                if (timedOut)
+                    Debug.LogWarning($"[AppBootstrapper] 자동 로그인 {autoLoginTimeoutSec:0}초 응답 없음 → 실패로 처리");
+                autoOk = !timedOut && loginOk;
+            }
             if (autoOk)
             {
                 IsAutoLoggedIn = true;
@@ -596,9 +646,11 @@ public sealed class AppBootstrapper : MonoBehaviour
                     Managers.RuneData.InitializeAsync(),
                     Managers.RelicStatData.InitializeAsync(),
                     Managers.RelicParts.InitializeAsync(),
+                    Managers.WeaponParts.InitializeAsync(),   // 원거리 파츠 정적 정의
                     BackendGameData.Instance.LoadAsync()
                 );
-                Debug.Log("[AppBootstrapper] 자동 로그인 성공");
+                Debug.Log(steamOk ? "[AppBootstrapper] 자동 로그인 성공(Steam 계정)" : "[AppBootstrapper] 자동 로그인 성공");
+                RankingService.SyncNicknameAsync().Forget();   // 11-05 랭킹 이름 = 스팀 이름(기록을 올리기 전에도 · 이름을 바꾸면 다음 실행 때)
             }
             else
             {
@@ -608,7 +660,8 @@ public sealed class AppBootstrapper : MonoBehaviour
                     Managers.ItemData.InitializeAsync(),
                     Managers.RuneData.InitializeAsync(),
                     Managers.RelicStatData.InitializeAsync(),
-                    Managers.RelicParts.InitializeAsync()
+                    Managers.RelicParts.InitializeAsync(),
+                    Managers.WeaponParts.InitializeAsync()    // 원거리 파츠 정적 정의
                 );
             }
             if (startScene == Define.Scene.Logo)
@@ -621,7 +674,9 @@ public sealed class AppBootstrapper : MonoBehaviour
         // 룬 등급 아트 라이브러리 사전 로드(로컬 Addressable, 로그인 무관). 실패해도 색상 폴백.
         RuneArt.PreloadAsync().Forget();
         UISkin.PreloadAsync().Forget();   // 화면별 아트 스킨(정제소 등) — 미등록이면 색 폴백
+        EffectIconRegistry.PreloadAsync().Forget();   // 효과/상품 아이콘 — 미등록이면 플레이스홀더
         ShopBuffTable.PreloadAsync().Forget();   // 상점 판매 버프 표(SHOP_BUFF_DATA.csv)
+        Loc.PreloadAsync().Forget();             // 11-02 Q11 문자열 표(STRINGS — 없으면 한글만)
 
         // 7) (선택) Flow 시작 (SceneTransitionManager 바인딩 필수)
         if (startFlow)
@@ -693,6 +748,10 @@ public sealed class AppBootstrapper : MonoBehaviour
                 break;
 
             case GameFlowState.Lobby:
+                // 10-19 — 거점에서 ESC 「로비로」면 런이 없어 EndRun(→ UnbindHud)을 안 탄다. HUD(@UIRoot · DDOL)가 로비에 남았다.
+                // 다음 씬(거점 · 런)이 스스로 숨김을 푼다(BaseCampBootstrapper · GameRunBootstrapper).
+                UIRootBootstrapper.Instance?.UnbindHud();
+                UIRootBootstrapper.Instance?.SetHudStartRoomSuppressed(true);
                 Managers.UI.ShowMenuUI<UI_Lobby>();
                 NotifySceneReady();
                 break;
@@ -774,18 +833,11 @@ public sealed class AppBootstrapper : MonoBehaviour
             Debug.LogWarning($"[AppBootstrapper] SoundEventTable 로드 실패: {e.Message}");
         }
 
-        try
-        {
-            var mixer = await addr.TryLoadAssetAsync<AudioMixer>("GameAudioMixer");
-            if (mixer != null)
-                Managers.Sound?.SetMixer(mixer);
-            else
-                Debug.Log("[AppBootstrapper] GameAudioMixer 없음 — 믹서 비활성(폴백 볼륨 사용)");
-        }
-        catch (Exception e)
-        {
-            Debug.LogWarning($"[AppBootstrapper] GameAudioMixer 로드 실패: {e.Message}");
-        }
+        // 믹서는 SoundManager.Init이 Resources/GameAudioMixer로 잡는다(정본 하나). 예전 Addressables 조회는 키가 없어 늘 null이라
+        // 「믹서 없음」 거짓 경보만 찍었다(10-12 지움). 실제 상태만 한 줄 남긴다.
+        Debug.Log(Managers.Sound != null && Managers.Sound.HasMixer
+            ? "[AppBootstrapper] 믹서 연결됨(Resources/GameAudioMixer)"
+            : "[AppBootstrapper] 믹서 없음 — 폴백 볼륨(곱셈) 사용");
     }
 
     private async UniTask InitQuestManagerAsync()
@@ -793,21 +845,31 @@ public sealed class AppBootstrapper : MonoBehaviour
         var addr = Managers.AddressableManager;
         if (addr == null) return;
 
-        QuestDatabase questDb = null;
-        QuestDatabase achievementDb = null;
+        // 라벨로 폴더째 모은다. 예전엔 QuestDatabase 에셋 두 개의 <b>손 목록</b>을 읽었는데,
+        // CSV로 항목을 늘린 뒤 「Rebuild Database」를 빼먹으면 그 목록이 낡은 채 남아
+        // 업적 21개 중 3개만 등록되는 사고가 났다. 라벨은 에셋에 붙어 다녀 그 단계가 사라진다.
+        var quests       = await addr.LoadAssetsByLabelAsync<Quest>(QuestLabels.Quest);
+        var achievements = await addr.LoadAssetsByLabelAsync<Achievement>(QuestLabels.Achievement);
 
-        try { questDb       = await addr.TryLoadAssetAsync<QuestDatabase>("QuestDatabase"); }
-        catch (Exception e) { Debug.LogWarning($"[AppBootstrapper] QuestDatabase 로드 실패: {e.Message}"); }
+        // Quest 라벨에는 파생형(Achievement)이 섞일 수 있다 — 정확히 그 타입만 남긴다.
+        var pureQuests = new List<Quest>();
+        foreach (var q in quests)
+            if (q != null && q.GetType() == typeof(Quest)) pureQuests.Add(q);
 
-        try { achievementDb = await addr.TryLoadAssetAsync<QuestDatabase>("AchievementDatabase"); }
-        catch (Exception e) { Debug.LogWarning($"[AppBootstrapper] AchievementDatabase 로드 실패: {e.Message}"); }
+        var achievementList = new List<Quest>();
+        foreach (var a in achievements)
+            if (a != null) achievementList.Add(a);
 
-        Debug.Log($"[AppBootstrapper] Quest DB 로드 결과 — QuestDatabase={(questDb != null)}, AchievementDatabase={(achievementDb != null)}");
+        Debug.Log($"[AppBootstrapper] 퀘스트 라벨 로드 — 퀘스트 {pureQuests.Count} · 업적 {achievementList.Count}");
 
-        if (questDb != null || achievementDb != null)
-            Managers.Quest.Initialize(questDb, achievementDb);
+        if (pureQuests.Count > 0 || achievementList.Count > 0)
+        {
+            Managers.Quest.Initialize(pureQuests, achievementList);
+            SteamAchievements.Bind(Managers.Quest);   // 11-06 Steam 도전과제 — 달성 · 받기 · 슬롯 읽기에 붙고 지금 슬롯 따라잡기
+        }
         else
-            Debug.Log("[AppBootstrapper] QuestDatabase 없음 — Quest 시스템 대기 상태 유지");
+            Debug.LogWarning($"[AppBootstrapper] 라벨 '{QuestLabels.Quest}'/'{QuestLabels.Achievement}'에 걸린 에셋이 없습니다 — " +
+                             "메뉴 「RelicFairy/Gameplay/Quest/Generate From CSV」로 생성·라벨링하세요.");
     }
 
     private async UniTask EnsureUIRootAsync()

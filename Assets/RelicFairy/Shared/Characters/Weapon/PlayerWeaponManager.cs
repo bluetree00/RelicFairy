@@ -22,6 +22,7 @@ public class PlayerWeaponManager : MonoBehaviour, IWeaponProvider
 {
     public const int Slot0 = 0;
     public const int Slot1 = 1;
+    private const float WeaponOutSeconds = 0.3f;   // 손에서 빠지는 무기 디졸브 — 들어오는 무기(0.4초)와 짝(10-12 디졸브 ②)
 
     public int SlotCount => 2;
 
@@ -41,6 +42,7 @@ public class PlayerWeaponManager : MonoBehaviour, IWeaponProvider
 
     private int currentSlotIndex = -1;
     private bool _isSwitching = false;
+    private int  _equipBusy;   // 장착 중(Acquire*) — 그동안 SwitchToSlotAsync는 무시(10-14)
 
     /// <summary>슬롯 0 무기 데이터</summary>
     public WeaponData Weapon0Data => slots[Slot0]?.runtimeData;
@@ -121,13 +123,18 @@ public class PlayerWeaponManager : MonoBehaviour, IWeaponProvider
         if (_owner == null) return null;
         bool useLeft = data != null
             && (data.weaponType == WeaponType.Bow || data.weaponType == WeaponType.Crossbow)
-            && _owner.handTransformLeft != null;
-        return useLeft ? _owner.handTransformLeft : _owner.handTransform;
+            && _owner.HandTransformLeft != null;
+        return useLeft ? _owner.HandTransformLeft : _owner.HandTransform;
     }
 
-    // 활/석궁은 전용 왼손 소켓이 없어 모델이 마운트에 거꾸로 붙는다(발사 방향은 정상). 장착 시 Y 180° 보정.
-    // 게임에서 보며 이 값만 조정. 0이면 보정 없음.
-    private const float RangedMountYawCorrection = 180f;
+    // 활/석궁 장착 방향 보정(도, Y축). <b>0 = 보정 없음이 정상</b>이다.
+    //
+    // 예전엔 왼손 전용 소켓이 없어 활이 손 본(hand_l)에 직접 붙었고, 본 축과 모델 축이 어긋나
+    // 거꾸로/틀어져 보였다. 그걸 여기서 Y 180°로 눌러 놨는데, yaw 하나로는 pitch·roll을 못 잡는다.
+    //
+    // 이제 프리팹에 <b>WeaponMountLeft</b> 소켓(hand_l 자식)이 있고 방향은 그 소켓이 소유한다.
+    // 각도가 어긋나면 <b>코드가 아니라 프리팹의 소켓을 회전</b>시킬 것 — 조정점이 둘이면 서로를 상쇄한다.
+    private const float RangedMountYawCorrection = 0f;
 
     /// <summary>활/석궁 인스턴스의 장착 방향을 보정한다. 생성 직후 1회만 호출(재장착/전환 시 중복 360° 방지).</summary>
     private static void ApplyMountOrientation(GameObject instance, WeaponData data)
@@ -181,7 +188,9 @@ public class PlayerWeaponManager : MonoBehaviour, IWeaponProvider
         {
             int targetSlot = GetFirstEmptySlotIndex();
             if (targetSlot < 0) targetSlot = Slot0;
-            await EquipToSlotAsync(targetSlot, runtimeData, setActive: true);
+            _equipBusy++;
+            try { await EquipToSlotAsync(targetSlot, runtimeData, setActive: true); }
+            finally { _equipBusy--; }
         }
     }
 
@@ -190,18 +199,24 @@ public class PlayerWeaponManager : MonoBehaviour, IWeaponProvider
     // 각 스테이션(무형검=Slot0, 원거리=Slot1 등)이 획득 순서와 무관하게
     // 자기 슬롯에 독립적으로 장착하기 위한 진입점. 다른 슬롯/스테이션을 참조하지 않는다.
     // ----------------------
-    public async UniTask AcquireWeaponToSlotAsync(WeaponData runtimeData, int slotIndex, bool setActive = true)
+    /// <param name="playAppear">기본 디졸브 등장을 재생할지. 호출측이 고유 등장 연출(안개 페이드 등)을 쓰면 false.</param>
+    /// <param name="beforeShow">인스턴스가 켜지기 <b>직전</b>에 한 번 호출 — 첫 프레임 전에 투명하게 만드는 등 준비용.</param>
+    public async UniTask AcquireWeaponToSlotAsync(WeaponData runtimeData, int slotIndex, bool setActive = true,
+                                                  bool playAppear = true, Action<GameObject> beforeShow = null)
     {
         if (runtimeData == null || slotIndex < 0 || slotIndex >= SlotCount) return;
 
         _owned.Add(runtimeData);
-        await EquipToSlotAsync(slotIndex, runtimeData, setActive);
+        _equipBusy++;
+        try { await EquipToSlotAsync(slotIndex, runtimeData, setActive, playAppear, beforeShow); }
+        finally { _equipBusy--; }
     }
 
     // ----------------------
     // 슬롯 장착 (기존 장비는 비활성화)
     // ----------------------
-    private async UniTask EquipToSlotAsync(int slotIndex, WeaponData runtimeData, bool setActive = false)
+    private async UniTask EquipToSlotAsync(int slotIndex, WeaponData runtimeData, bool setActive = false,
+                                           bool playAppear = true, Action<GameObject> beforeShow = null)
     {
         if (slotIndex < 0 || slotIndex >= SlotCount || runtimeData == null) return;
 
@@ -214,7 +229,7 @@ public class PlayerWeaponManager : MonoBehaviour, IWeaponProvider
         if (setActive && currentSlotIndex >= 0 && currentSlotIndex != slotIndex)
         {
             var cur = slots[currentSlotIndex];
-            if (cur.instance != null) cur.instance.SetActive(false);
+            HideOutgoing(cur.instance);
         }
 
         // 슬롯에 데이터 등록
@@ -229,11 +244,11 @@ public class PlayerWeaponManager : MonoBehaviour, IWeaponProvider
                 bool useLeftHand = runtimeData.weaponType == WeaponType.Bow
                                 || runtimeData.weaponType == WeaponType.Crossbow;
                 Transform mountPoint = _owner != null
-                    ? (useLeftHand && _owner.handTransformLeft != null
-                        ? _owner.handTransformLeft
-                        : _owner.handTransform)
+                    ? (useLeftHand && _owner.HandTransformLeft != null
+                        ? _owner.HandTransformLeft
+                        : _owner.HandTransform)
                     : null;
-                Debug.Log($"[WeaponManager] Mount: type={runtimeData.weaponType}, useLeft={useLeftHand}, leftHand={_owner?.handTransformLeft?.name ?? "null"}, mount={mountPoint?.name ?? "null"}");
+                Debug.Log($"[WeaponManager] Mount: type={runtimeData.weaponType}, useLeft={useLeftHand}, leftHand={_owner?.HandTransformLeft?.name ?? "null"}, mount={mountPoint?.name ?? "null"}");
                 var instHandle = Addressables.InstantiateAsync(runtimeData.weaponPrefabKey, mountPoint);
                 await instHandle.Task;
                 if (instHandle.Status == AsyncOperationStatus.Succeeded && instHandle.Result != null)
@@ -257,10 +272,11 @@ public class PlayerWeaponManager : MonoBehaviour, IWeaponProvider
         {
             var parent = ResolveHandTransform(runtimeData);
             slot.instance.transform.SetParent(parent, false);
+            beforeShow?.Invoke(slot.instance);   // 켜기 전 — 첫 프레임에 통째로 보이는 팝을 막을 마지막 기회
             slot.instance.SetActive(setActive);
 
-            // 등장 연출
-            if (setActive)
+            // 등장 연출 — 호출측이 고유 연출을 쓰면(무형검 안개 넘겨받기) 기본 디졸브는 생략
+            if (setActive && playAppear)
                 DissolveEffect.PlayAppear(slot.instance, 0.4f);
         }
 
@@ -275,12 +291,28 @@ public class PlayerWeaponManager : MonoBehaviour, IWeaponProvider
         Debug.Log($"[WeaponManager] Equipped {runtimeData.displayName} to slot {slotIndex} (active={setActive})");
     }
 
+    /// <summary>
+    /// 손에서 빠지는 무기 — 툭 꺼지지 않게 0.3초 디졸브로 사라진 뒤 끈다(10-12 디졸브 ②).
+    /// 사라지는 동안 그 무기가 다시 들어오면 등장 디졸브가 이 퇴장을 되돌린다(완료 콜백 없음 · 켠 채로).
+    /// 다 사라져 끌 때도 그새 다시 손에 든 무기면 끄지 않는다. 시간이 멈춘 창(재련소 등)에서는 디졸브도 멈췄다가 창을 닫으면 이어진다.
+    /// </summary>
+    private void HideOutgoing(GameObject instance)
+    {
+        if (instance == null || !instance.activeSelf) return;
+        DissolveEffect.PlayDisappear(instance, WeaponOutSeconds, () =>
+        {
+            if (instance != null && instance != CurrentWeaponInstance) instance.SetActive(false);
+        });
+    }
+
     // ----------------------
     // 슬롯 전환
     // ----------------------
     public async UniTask SwitchToSlotAsync(int slotIndex)
     {
-        if (_isSwitching) return;
+        // 장착(무기 불러오기 · 몇 프레임) 도중엔 바꾸지 않는다(10-14) — 그 칸 인스턴스가 아직 없어 바꾸기가 하나 더 만들고,
+        // 늦게 끝난 쪽이 칸을 덮어 다른 하나가 손에 남았다(근접이 보이는데 HUD는 원거리).
+        if (_isSwitching || _equipBusy > 0) return;
         _isSwitching = true;
 
         try
@@ -299,7 +331,7 @@ public class PlayerWeaponManager : MonoBehaviour, IWeaponProvider
             if (currentSlotIndex >= 0)
             {
                 var cur = slots[currentSlotIndex];
-                if (cur.instance != null) cur.instance.SetActive(false);
+                HideOutgoing(cur.instance);
             }
 
             // 타겟 인스턴스 없으면 생성
@@ -405,109 +437,15 @@ public class PlayerWeaponManager : MonoBehaviour, IWeaponProvider
     }
 
     // ----------------------
-    // 장비 획득 처리 (픽업 등 외부 호출)
-    // - HandlePickupAsync에서도 풀 초기화를 수행하도록 추가
+    // 장비 획득 처리 — 시작방 모루(WeaponForgeAltar) 경로
     // ----------------------
-    public async UniTask HandlePickupAsync(WeaponData runtimeData, WorldWeaponDisplay source = null)
-    {
-        if (runtimeData == null)
-        {
-            source?.CancelPickup();
-            return;
-        }
-
-        ApplyServerOverride(runtimeData);
-
-        int emptySlot = GetFirstEmptySlotIndex();
-
-        if (emptySlot >= 0)
-        {
-            // 빈 슬롯 있음: 바로 장착
-            _owned.Add(runtimeData);
-            source?.ConfirmPickup();
-            await EquipToSlotAsync(emptySlot, runtimeData, setActive: true);
-            return;
-        }
-
-        // 슬롯 2개 모두 차 있음 → 양쪽 비교 팝업
-        int? chosenSlot = await ShowReplacePromptAsync(runtimeData);
-        if (chosenSlot.HasValue)
-        {
-            _owned.Add(runtimeData);
-            source?.ConfirmPickup();
-            var replaced = await ReplaceSlotAsync(chosenSlot.Value, runtimeData);
-            if (replaced != null) Debug.Log($"Replaced {replaced.displayName}");
-        }
-        else
-        {
-            // 버리기: 월드 아이템 복원
-            source?.CancelPickup();
-            Debug.Log($"Pickup cancelled: {runtimeData.displayName}");
-        }
-    }
-
-    /// <summary>
+        /// <summary>
     /// 무기 획득 + 교체 팝업 통합 진입점.
     /// 빈 슬롯 있으면 자동 장착 → true.
     /// 꽉 차면 교체 팝업 띄우고 사용자 선택 시 교체 → true.
     /// 사용자가 버리기/취소 시 false (호출자가 환불 처리).
     /// </summary>
-    public async UniTask<bool> TryAcquireWeaponWithReplaceAsync(string weaponSOKey, CancellationToken ct = default)
-    {
-        if (string.IsNullOrEmpty(weaponSOKey)) return false;
-
-        AsyncOperationHandle<WeaponSO> handle = default;
-        try
-        {
-            handle = Addressables.LoadAssetAsync<WeaponSO>(weaponSOKey);
-            await handle.Task.AsUniTask().AttachExternalCancellation(ct);
-
-            if (handle.Status != AsyncOperationStatus.Succeeded || handle.Result == null)
-                return false;
-
-            var runtime = WeaponData.FromSO(handle.Result);
-            // 차트 마스터 정책: weaponSOKey == weapon_id 컨벤션을 따라 차트 stats 덮어쓰기
-            ApplyServerOverrideIfAvailable(runtime, weaponSOKey);
-
-            await PreloadWeaponClipsAsync(runtime, ct);
-            ct.ThrowIfCancellationRequested();
-
-            int emptySlot = GetFirstEmptySlotIndex();
-            if (emptySlot >= 0)
-            {
-                _owned.Add(runtime);
-                await EquipToSlotAsync(emptySlot, runtime, setActive: true);
-                return true;
-            }
-
-            // 꽉 참 → 교체 팝업
-            int? chosenSlot = await ShowReplacePromptAsync(runtime);
-            ct.ThrowIfCancellationRequested();
-
-            if (!chosenSlot.HasValue)
-            {
-                Debug.Log($"[PlayerWeaponManager] 무기 획득 취소(버리기): {runtime.displayName}");
-                return false;
-            }
-
-            _owned.Add(runtime);
-            var replaced = await ReplaceSlotAsync(chosenSlot.Value, runtime);
-            if (replaced != null) Debug.Log($"[PlayerWeaponManager] Replaced {replaced.displayName}");
-            return true;
-        }
-        catch (OperationCanceledException)
-        {
-            Debug.Log("[PlayerWeaponManager] TryAcquireWeaponWithReplaceAsync 취소됨");
-            return false;
-        }
-        catch (Exception ex)
-        {
-            Debug.LogWarning($"[PlayerWeaponManager] TryAcquireWeaponWithReplaceAsync 실패: {ex.Message}");
-            return false;
-        }
-    }
-
-    private static async UniTask PreloadWeaponClipsAsync(WeaponData data, CancellationToken ct)
+        private static async UniTask PreloadWeaponClipsAsync(WeaponData data, CancellationToken ct)
     {
         var animSet = data?.animationSet;
         if (animSet == null || !Managers.AnimationResources.IsInitialized) return;
@@ -523,84 +461,10 @@ public class PlayerWeaponManager : MonoBehaviour, IWeaponProvider
             await Managers.AnimationResources.PreloadClipsAsync(keys).AttachExternalCancellation(ct);
     }
 
-    private async UniTask<int?> ShowReplacePromptAsync(WeaponData newWeapon)
-    {
-        var popup = await Managers.UI.ShowPopupUIAndGetAsync<UI_WeaponReplacePopup>();
-        if (popup == null)
-        {
-            Debug.LogWarning("[PlayerWeaponManager] UI_WeaponReplacePopup 로드 실패, 자동 교체");
-            return Slot0;
-        }
-
-        popup.Setup(slots[Slot0].runtimeData, slots[Slot1].runtimeData, newWeapon);
-        return await popup.WaitForChoiceAsync();
-    }
-
-    // ----------------------
-    // 슬롯 교체
-    // ----------------------
-    public async UniTask<WeaponData> ReplaceSlotAsync(int slotIndex, WeaponData newRuntime)
-    {
-        if (_isSwitching) return null;
-        _isSwitching = true;
-
-        try
-        {
-            if (slotIndex < 0 || slotIndex >= SlotCount) return null;
-            var slot = slots[slotIndex];
-            var old = slot.runtimeData;
-
-            // ---------- 1) 버린 무기를 월드에 드랍 ----------
-            if (old != null && _owner != null)
-            {
-                var dropPos = _owner.transform.position + _owner.transform.right * 1.5f;
-                WorldWeaponDisplay.SpawnFromData(old, dropPos);
-            }
-            _owned.Remove(old);
-
-            // ---------- 2) 기존 인스턴스 정리 (Addressables 인스턴스는 ReleaseInstance 호출) ----------
-            if (slot.instance != null)
-            {
-                try
-                {
-                    if (slot.isAddressablesInstance)
-                    {
-                        Addressables.ReleaseInstance(slot.instance);
-                    }
-                    else
-                    {
-                        // 런타임 생성된 일반 인스턴스이면 파괴
-                        UnityEngine.Object.Destroy(slot.instance);
-                    }
-                }
-                catch (Exception ex)
-                {
-                    Debug.LogWarning($"[PlayerWeaponManager] Failed to release/ destroy old weapon instance: {ex.Message}");
-                }
-                finally
-                {
-                    slot.instance = null;
-                    slot.isAddressablesInstance = false;
-                }
-            }
-
-            // ---------- 3) 슬롯 데이터 교체 ----------
-            slot.runtimeData = newRuntime;
-
-            // ---------- 4) 새 장비를 즉시 장착(활성화)하고 애니메이션/이벤트 트리거 발생시키기 ----------
-            // EquipToSlotAsync 내부에서 instance 생성 및 SetCurrentSlotInternalAsync 호출됨
-            await EquipToSlotAsync(slotIndex, newRuntime, true);
-
-            return old;
-        }
-        finally
-        {
-            _isSwitching = false;
-        }
-    }
-
-
-    // ----------------------
+        // [폐기 2026-09-15] 바닥 무기 줍기 갈래 제거 — HandlePickupAsync·TryAcquireWeaponWithReplaceAsync·
+    //   ShowReplacePromptAsync·ReplaceSlotAsync를 걷어냈다. 진입이던 WP(무기 픽업) 토큰이 실전 맵에 0건이고,
+    //   상점 무기 판매도 데이터가 없어 도달 불가였다. 무기 장착은 EquipToSlotAsync(모루 경로)만 남는다.
+        // ----------------------
     // 진화 (파생 분기) — 제자리 교체
     // ----------------------
 
@@ -608,8 +472,7 @@ public class PlayerWeaponManager : MonoBehaviour, IWeaponProvider
     /// 현재 장착 무기를 진화시킨다. 분기의 target WeaponSO로 <b>통째 교체</b>된다
     /// (외형·무브셋·스킬·아이콘·이름·타입·스탯 전부).
     ///
-    /// ReplaceSlotAsync와 다른 점 — <b>기존 무기를 월드에 떨어뜨리지 않는다.</b>
-    /// 진화는 '교체'가 아니라 '변신'이므로 원본은 사라진다.
+    /// 진화는 '교체'가 아니라 '변신'이므로 원본은 사라진다(월드에 떨어뜨리지 않는다).
     ///
     /// 강화 레벨(enhanceLevel)은 <b>계승</b>하고, 승급(legendId)은 진화가 대체하므로 초기화한다.
     /// </summary>
@@ -640,6 +503,14 @@ public class PlayerWeaponManager : MonoBehaviour, IWeaponProvider
             //    승급(legendId)은 진화가 대체하므로 넘기지 않는다(빈 값 유지).
             evolved.enhanceLevel   = current.enhanceLevel;
             evolved.evolutionStage = current.evolutionStage + 1;   // 상한이 한 구간 열린다(마스터리 시작)
+            evolved.engravings     = current.engravings;            // 각인도 계승 — id가 스킬 전용이라 다른 스킬에선 무해하다
+            evolved.formTier       = evolved.form != null ? Mathf.Max(1, current.formTier) : 0;   // 형이 깨어난다(무형검 0 → 1)
+            evolved.formVariants   = current.formVariants;
+            evolved.augments              = MeleeAugmentCatalog.ConvertForEvolution(current, evolved);   // 근접 강화 증강 계승 — 무형검 전용은 새 갈래 전용으로(10-15)
+            evolved.highestEnhanceReached = current.highestEnhanceReached;
+            evolved.augmentSilverStreak   = current.augmentSilverStreak;
+            evolved.augmentAfterEvolve    = true;                            // 진화 직후 첫 강화 = 금 이상
+            evolved.reforgeLog            = current.reforgeLog;              // 재련 기록도 이어진다(10-19)
             evolved.RecomputeEnhancedStats();
 
             // 3) 새 무브셋 클립 프리로드 — 안 하면 진화 직후 첫 공격이 빈 클립으로 나간다.

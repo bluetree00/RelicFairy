@@ -16,11 +16,14 @@ MonoBehaviour:
   _vfxScale: 1
   _vfxOffset: {x: 0, y: 0, z: 0}
   _vfxFollowTransform: 0
-  weight: 0.060905427
+  weight: 1
   effectPrefab: {fileID: 0}
   playerStatusEffect: {fileID: 0}
   patternTag: 
   breakOverride: -1
+  followUp: {fileID: 11400000, guid: 295c167eb8b9f9748a02ff1674b1bb6b, type: 2}
+  followUpLateOnly: 0
+  followUpCooldown: 10
   maxRange: 8
   warningDuration: 0.3
   strikeAnimDuration: 0.8

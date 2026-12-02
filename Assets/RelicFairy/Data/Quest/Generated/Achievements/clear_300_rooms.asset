@@ -1,0 +1,35 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a8a1113414e229c4a84e61fb122944f0, type: 3}
+  m_Name: clear_300_rooms
+  m_EditorClassIdentifier: Assembly-CSharp::Achievement
+  category: {fileID: 11400000, guid: fef76b25d615ec241a33a98214aee78b, type: 2}
+  icon: {fileID: 21300000, guid: 37480d40ff895604d9a1c90b616e7150, type: 3}
+  codeName: clear_300_rooms
+  displayName: "\uC2EC\uC5F0\uC758 \uC9C0\uB3C4"
+  description: "\uBC29 300\uAC1C \uD074\uB9AC\uC5B4"
+  taskGroups:
+  - tasks:
+    - {fileID: 11400000, guid: 088c41745ce05ea43b0a2a2dc64cca72, type: 2}
+  rewards:
+  - {fileID: 11400000, guid: e2cb02e5191819e458bfa9c183dbc9e5, type: 2}
+  useAutoCompletion: 0
+  isCancelable: 0
+  isSavable: 1
+  acceptionConditions: []
+  cancelConditions: []
+  afterQuest: {fileID: 0}
+  acceptFeedbackType: 0
+  acceptFeedbackId: 
+  completeFeedbackType: 0
+  completeFeedbackId: 
+  timeLimit: 0

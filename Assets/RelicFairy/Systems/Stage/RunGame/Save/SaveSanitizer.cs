@@ -38,7 +38,8 @@ public static class SaveSanitizer
         d.runEssence      = ClampMin(d.runEssence,      0, ref changed);
         d.fuelEnhanceMaterial = ClampMin(d.fuelEnhanceMaterial, 0, ref changed);
         d.fuelRuneOre         = ClampMin(d.fuelRuneOre,         0, ref changed);
-        d.potionCapacity      = ClampMin(d.potionCapacity, PlayerRunState.DefaultPotionCapacity, ref changed);
+        // 0 이하 = 구 세이브(미기록) → 기본값. 기본보다 적은 칸(악몽 「어스름」 2칸)은 정상값이라 끌어올리지 않는다.
+        if (d.potionCapacity <= 0) { d.potionCapacity = PlayerRunState.DefaultPotionCapacity; changed = true; }
         d.potionCount         = Mathf.Clamp(d.potionCount, 0, d.potionCapacity);
         d.maxHp           = ClampMin(d.maxHp,           MinMaxHp, ref changed);
         // currentHp: [0, maxHp] — 0(사망 상태)도 허용해 정상값을 끌어올리지 않는다.
@@ -55,6 +56,12 @@ public static class SaveSanitizer
         d.visitCount       = ClampMin(d.visitCount,       0, ref changed);
         d.shopUsed         = ClampMin(d.shopUsed,         0, ref changed);
         d.eventUsed        = ClampMin(d.eventUsed,        0, ref changed);
+        d.crucibleUsed     = ClampMin(d.crucibleUsed,     0, ref changed);
+        d.refineryUsed     = ClampMin(d.refineryUsed,     0, ref changed);
+        d.shopMiss         = ClampMin(d.shopMiss,         0, ref changed);
+        d.eventMiss        = ClampMin(d.eventMiss,        0, ref changed);
+        d.crucibleMiss     = ClampMin(d.crucibleMiss,     0, ref changed);
+        d.refineryMiss     = ClampMin(d.refineryMiss,     0, ref changed);
 
         d.weaponCurrentSlot = ClampRange(d.weaponCurrentSlot, MinWeaponSlot, MaxWeaponSlot, ref changed);
 
@@ -63,12 +70,15 @@ public static class SaveSanitizer
         d.weapon1EnhanceLevel = ClampMin(d.weapon1EnhanceLevel, 0, ref changed);
         d.weapon0EvolutionStage = ClampMin(d.weapon0EvolutionStage, 0, ref changed);
         d.weapon1EvolutionStage = ClampMin(d.weapon1EvolutionStage, 0, ref changed);
+        d.weapon0FormTier = ClampRange(d.weapon0FormTier, 0, 3, ref changed);
+        d.weapon1FormTier = ClampRange(d.weapon1FormTier, 0, 3, ref changed);
 
         // 재련소 RNG 소비 수: ≥0. 음수면 스트림 진행이 깨져 save-scum이 뚫린다.
         d.crucibleRollIndex = ClampMin(d.crucibleRollIndex, 0, ref changed);
 
-        // masterSeed·heading·anchorToggle·currentRoomKind/Mirror·seqPhase 등 절차생성
+        // masterSeed·chapterSeed·heading·anchorToggle·currentRoomKind/Mirror·seqPhase 등 절차생성
         // 내부 상태는 클램프하지 않는다(시드 정합성/복원 무결성 보존, 과도 개입 금지).
+        // chapterSeed는 0이 "구버전 세이브(미기록)" 신호라 0을 교정해서도 안 된다 — 복원 시 재계산된다.
 
         // JSON 문자열 필드: 파싱 실패 시에만 빈 값 폴백(크래시 방지). 내용은 강제 수정 안 함.
         d.itemsJson              = SafeJson<ItemListWrapper>(d.itemsJson, ref changed);
@@ -110,7 +120,13 @@ public static class SaveSanitizer
 
         d.abyssEssence = ClampMin(d.abyssEssence, 0, ref changed);
 
-        // 각성 레벨: ≥0만. 상한은 차트(GetMaxLevel) 구동이라 여기서 강제하지 않는다(과도 개입 방지).
+        // 기억의 제단 — 해금/기록 CSV. 구세이브에는 필드 자체가 없어 null로 들어올 수 있다.
+        // 내용은 검증하지 않는다 — 모르는 노드 id는 조회에서 그냥 안 맞을 뿐이고,
+        // 여기서 지우면 이름이 바뀐 노드의 해금이 통째로 날아간다(거부·삭제 금지 원칙).
+        if (d.unlockedIds == null) { d.unlockedIds = ""; changed = true; }
+        if (d.records     == null) { d.records     = ""; changed = true; }
+
+        // [레거시] 각성 레벨: ≥0만. 환급 전 세이브를 위해 남긴다.
         d.awakeningLevelSword  = ClampMin(d.awakeningLevelSword,  0, ref changed);
         d.awakeningLevelShield = ClampMin(d.awakeningLevelShield, 0, ref changed);
         d.awakeningLevelHeart  = ClampMin(d.awakeningLevelHeart,  0, ref changed);

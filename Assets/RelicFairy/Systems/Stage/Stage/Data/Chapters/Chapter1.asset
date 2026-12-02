@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Chapter1
   m_EditorClassIdentifier: Assembly-CSharp::ChapterDataSO
   chapterId: 1
-  chapterName: "\uC78A\uD600\uC9C4 \uC232"
+  chapterName: "\uD669\uD63C\uC758 \uC232"
   description: "\uAE30\uC5B5\uD558\uC9C0 \uC54A\uB294 \uACE0\uB300\uC758 \uC232"
   mapBackground: {fileID: 0}
   mapBackgroundTint: {r: 1, g: 1, b: 1, a: 1}
@@ -26,8 +26,6 @@ MonoBehaviour:
   monsterCountScale: 1
   monsterPoolTag: 1
   bossSpawnTable: {fileID: 11400000, guid: 13e7a1c52fd66da43b8085f4a51b97a4, type: 2}
-  goldMultiplier: 1
-  itemDropMultiplier: 1
   zoneLayoutKey: chapter_1_zone_layout
   middleLayers: 5
   peakLayer: 4

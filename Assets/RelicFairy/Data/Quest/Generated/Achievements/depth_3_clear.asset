@@ -1,0 +1,35 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a8a1113414e229c4a84e61fb122944f0, type: 3}
+  m_Name: depth_3_clear
+  m_EditorClassIdentifier: Assembly-CSharp::Achievement
+  category: {fileID: 11400000, guid: fef76b25d615ec241a33a98214aee78b, type: 2}
+  icon: {fileID: 21300000, guid: 43376f61d496196448f66a5e2a86d05e, type: 3}
+  codeName: depth_3_clear
+  displayName: "\uC2EC\uC5F0\uC758 \uC0C1\uC8FC\uC790"
+  description: "\uC2EC\uC5F0 \uAE4A\uC774 3 \uB3C4\uB2EC"
+  taskGroups:
+  - tasks:
+    - {fileID: 11400000, guid: e27b207ad9a3806418d524c260063793, type: 2}
+  rewards:
+  - {fileID: 11400000, guid: f89450639fd2aa341b6b102e7f6e7b3e, type: 2}
+  useAutoCompletion: 0
+  isCancelable: 0
+  isSavable: 1
+  acceptionConditions: []
+  cancelConditions: []
+  afterQuest: {fileID: 0}
+  acceptFeedbackType: 0
+  acceptFeedbackId: 
+  completeFeedbackType: 0
+  completeFeedbackId: 
+  timeLimit: 0

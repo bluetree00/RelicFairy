@@ -42,6 +42,8 @@ public class HolySlashBehaviorSO : SkillBehaviorSO
     public string dashEffectKey = "IasenDashLaser";
     public string dashTrailKey = "IasenDashFire";
     public string slashEffectKey = "IasenFinishFlash";
+    [Tooltip("마무리 이펙트 크기(10-22 B4: 주황 노바 → 붉은 베기 조각)")]
+    public float slashEffectScale = 1f;
     public string hitEffectKey = "SwordHitImpact";
     public float hitEffectScale = 0.4f;
 
@@ -76,6 +78,7 @@ public class HolySlashBehaviorSO : SkillBehaviorSO
         private float _timer;
         private int _skillTier;
         private int _extraHitIndex;
+        private int _extraHits;   // 추가 타격 수 — 발도 연속 증강(10-15)이 늘린다
         private Vector3 _dashStart, _dashEnd;
         private readonly List<IDamageable> _hitTargets = new();
         private readonly HashSet<GameObject> _hitObjects = new();
@@ -88,11 +91,13 @@ public class HolySlashBehaviorSO : SkillBehaviorSO
             ctx.RotateToMouse();
             ctx.SetMoveScale(0f);
 
-            _skillTier = Mathf.Clamp(ctx.WeaponData?.tier ?? 1, 1, 3);
+            _skillTier = ctx.SkillTier;
 
-            var dir = ctx.PlayerTransform.forward;
+            var dir = ctx.AimForward;   // 방금 요청한 회전(B1 — transform.forward는 옛 방향)
             _dashStart = ctx.PlayerTransform.position;
-            _dashEnd = _dashStart + dir * _data.dashDistance;
+            float dashDist = _data.dashDistance * (1f + MeleeAugments.ValueOn(ctx.WeaponData, MeleeAugmentCatalog.KatanaDraw) * 0.01f);   // 발도 연속 증강(10-15)
+            _extraHits = _data.extraHitCount + Mathf.RoundToInt(MeleeAugments.Value2On(ctx.WeaponData, MeleeAugmentCatalog.KatanaDraw));
+            _dashEnd = ctx.DashEndBeforeWall(_dashStart, dir, dashDist);   // 벽 앞에서 멈춘다(10-14 — 끝점 Lerp가 벽을 뚫었다)
 
             if (ctx.Rigidbody != null)
                 ctx.Rigidbody.linearVelocity = Vector3.zero;
@@ -108,12 +113,12 @@ public class HolySlashBehaviorSO : SkillBehaviorSO
 
             // 대시 라인 이펙트 (전 티어)
             if (!string.IsNullOrEmpty(_data.dashLineEffectKey))
-                SpawnDashLine(ctx, ctx.PlayerTransform.position + dir * (_data.dashDistance * 0.5f) + Vector3.up * 0.5f);
+                SpawnDashLine(ctx, Vector3.Lerp(_dashStart, _dashEnd, 0.5f) + Vector3.up * 0.5f);
 
             // 3단계: 대시 라인에 번개 이펙트 추가
             if (_skillTier >= 3 && !string.IsNullOrEmpty(_data.tier3DashLineExtraKey))
                 SpawnEffectScaled(ctx, _data.tier3DashLineExtraKey,
-                    ctx.PlayerTransform.position + dir * (_data.dashDistance * 0.5f) + Vector3.up * 0.5f,
+                    Vector3.Lerp(_dashStart, _dashEnd, 0.5f) + Vector3.up * 0.5f,
                     _data.tier3DashLineExtraScale, 2f);
 
             // 2단계 이상: 대시 머즐 이펙트
@@ -125,7 +130,7 @@ public class HolySlashBehaviorSO : SkillBehaviorSO
 
         public void OnUpdate(SkillExecutionContext ctx)
         {
-            _timer += Time.deltaTime;
+            _timer += ctx.DeltaTime;   // 애니메이터와 같은 시계(슬로모 — 10-09)
             switch (_phase)
             {
                 case Phase.Dash:     UpdateDash(ctx);     break;
@@ -138,6 +143,13 @@ public class HolySlashBehaviorSO : SkillBehaviorSO
         public void OnExit(SkillExecutionContext ctx)
         {
             ctx.SetMoveScale(1f);
+            // 돌진 중 대시로 끊겨도 이미 지나간 적에겐 돌진 피해가 들어간다 — 원래도 0.15초 안에 들어갈 피해(11-05 #18).
+            // 잔상 알림(ReportSkillDash)은 하지 않는다 — 돌진을 끊고 E 초기화를 노리는 악용 막기(11-02 Q32 ⑤)
+            if (_phase == Phase.Dash && _hitTargets.Count > 0 && ctx.Controller != null && ctx.RuntimeStats.Hp > 0)
+            {
+                ApplyDamageToAll(ctx, _data.baseDashDamage, finisher: false);
+                SpawnHitEffects(ctx);
+            }
             _hitTargets.Clear();
             _hitObjects.Clear();
 
@@ -155,7 +167,7 @@ public class HolySlashBehaviorSO : SkillBehaviorSO
             // ease-out: 1 - (1-t)^2 — 초반 가속 / 후반 감속 (자연스러운 일섬 느낌)
             float u = 1f - t;
             float eased = 1f - u * u;
-            Vector3 targetPos = Vector3.Lerp(_dashStart, _dashEnd, eased);
+            Vector3 targetPos = ctx.DashFollowGround(Vector3.Lerp(_dashStart, _dashEnd, eased));   // 경사로 · 계단을 따라(11-02 Q6)
 
             // Rigidbody.MovePosition 으로 적용 — Rigid.interpolation=Interpolate 와 함께
             // Cinemachine 카메라가 부드럽게 추적 (transform 직접 대입 시 보간 우회로 카메라 흔들림)
@@ -180,15 +192,20 @@ public class HolySlashBehaviorSO : SkillBehaviorSO
             if (t >= 1f)
             {
                 _timer = 0f;
+                // 일섬 전설 증강(10-24 W7) — 돌진이 실제로 끝난 순간 실제로 간 구간을 알린다. 시작에 예정 끝점을 알리면 회피로 바로 끊어도
+                // 예정 길 전체를 베고 처치하면 E가 초기화돼 E를 연달아 썼다(11-02 Q32 ⑤ · 베는 시각은 같다 — 도착 + 0.4초)
+                MeleeAugments.ReportSkillDash(ctx.WeaponData, ctx.Slot, _dashStart, ctx.PlayerTransform.position, 0f,
+                                              ctx.RuntimeStats.GetEffectiveAttack(AttackStatKind.Melee));
 
                 // 대시 완료 이펙트
                 SpawnEffect(ctx, _data.dashEffectKey,
                     ctx.PlayerTransform.position + Vector3.up * 0.5f, 1f);
-                SpawnEffect(ctx, _data.slashEffectKey,
-                    ctx.PlayerTransform.position + Vector3.up * 1f, 0.6f);
+                SpawnEffectScaled(ctx, _data.slashEffectKey,
+                    ctx.PlayerTransform.position + Vector3.up * 1f, _data.slashEffectScale, 0.6f);
+                Managers.Sound?.PlayEvent(SoundEvent.PlayerSwing);   // 베는 소리(A6 · C8 — 스킬 클립엔 이벤트가 없다)
 
-                // 대시 데미지 적용 (1단계)
-                ApplyDamageToAll(ctx, _data.baseDashDamage);
+                // 대시 데미지 적용 (1단계) — 뒤에 추가타가 없으면 이 타가 마무리(A5)
+                ApplyDamageToAll(ctx, _data.baseDashDamage, finisher: _skillTier < 2);
                 SpawnHitEffects(ctx);
 
                 // 티어별 분기
@@ -209,11 +226,12 @@ public class HolySlashBehaviorSO : SkillBehaviorSO
             if (_timer >= _data.extraHitDelay)
             {
                 _timer = 0f;
-                ApplyDamageToAll(ctx, _data.extraHitDamage);
+                // 2단계 마지막 추가타가 마무리(3단계는 뒤 폭발이 마무리) — A5
+                ApplyDamageToAll(ctx, _data.extraHitDamage, finisher: _skillTier < 3 && _extraHitIndex + 1 >= _extraHits);
                 SpawnHitEffects(ctx);
                 _extraHitIndex++;
 
-                if (_extraHitIndex >= _data.extraHitCount)
+                if (_extraHitIndex >= _extraHits)
                 {
                     _timer = 0f;
                     if (_skillTier >= 3)
@@ -263,6 +281,7 @@ public class HolySlashBehaviorSO : SkillBehaviorSO
 
         private void UpdateEnd(SkillExecutionContext ctx)
         {
+            ctx.EnterRecovery();   // 후딜 — 회피로 끊을 수 있다 · 스탠스 해제(10-08 A2 · A4)
             if (_timer >= _data.endDelay)
                 ctx.RequestEnd();
         }
@@ -275,16 +294,16 @@ public class HolySlashBehaviorSO : SkillBehaviorSO
                 if (col.gameObject == ctx.Controller.gameObject) continue;
                 if (alreadyHit != null && !alreadyHit.Add(col.gameObject)) continue;
                 if (col.TryGetComponent<IDamageable>(out var d))
-                    ctx.DealDamage(d, dmg, _data.knockbackMultiplier * 2f);
+                    ctx.DealDamage(d, dmg, _data.knockbackMultiplier * 2f, isFinisher: true);   // 마무리 폭발
             }
         }
 
-        private void ApplyDamageToAll(SkillExecutionContext ctx, float baseDmg)
+        private void ApplyDamageToAll(SkillExecutionContext ctx, float baseDmg, bool finisher = false)
         {
             if (_hitTargets.Count == 0) return;
             float dmg = ctx.CalculateDamage(baseDmg);
             foreach (var target in _hitTargets)
-                ctx.DealDamage(target, dmg, _data.knockbackMultiplier);
+                ctx.DealDamage(target, dmg, _data.knockbackMultiplier, finisher, skipHitVfx: true);   // 타격 이펙트는 아래에서 직접
         }
 
         private void SpawnHitEffects(SkillExecutionContext ctx)
@@ -296,7 +315,8 @@ public class HolySlashBehaviorSO : SkillBehaviorSO
                     Random.Range(-0.4f, 0.4f),
                     Random.Range(0.3f, 1.5f),
                     Random.Range(-0.4f, 0.4f));
-                SpawnEffect(ctx, _data.hitEffectKey, obj.transform.position + offset, _data.hitEffectScale);
+                // hitEffectScale이 수명 자리로 들어가 크기는 늘 1이었다(10-08 수정) — 크기로 넘기고 수명은 칼 타격 이펙트 길이(0.5초)
+                SpawnEffectScaled(ctx, _data.hitEffectKey, obj.transform.position + offset, _data.hitEffectScale, 0.5f);
 
                 // 2단계 이상: 추가 히트 이펙트
                 if (_skillTier >= 2 && !string.IsNullOrEmpty(_data.tier2ExtraHitKey))
@@ -319,7 +339,8 @@ public class HolySlashBehaviorSO : SkillBehaviorSO
                 if (mapping != null) animName = mapping.baseClipName;
             }
 
-            ctx.Animator.CrossFade(animName, 0.05f);
+            // 대시가 끝나는 순간(첫 판정)에 베기가 닿게 — 클립별 닿는 순간은 SkillAnimSync 표(10-22~ 뛰어들며 베기 Dodge_Attack_F).
+            SkillAnimSync.CrossFadeToContact(ctx.Animator, animName, _data.dashDuration, 0.05f);
         }
 
         private static async void SpawnEffect(SkillExecutionContext ctx, string key, Vector3 pos, float lifetime)
@@ -338,7 +359,7 @@ public class HolySlashBehaviorSO : SkillBehaviorSO
         {
             if (string.IsNullOrEmpty(_data.dashLineEffectKey)) return;
             var obj = await Managers.ObjectPooler.SpawnAsync(
-                _data.dashLineEffectKey, ObjectPoolerManager.PoolType.Effect, pos, ctx.PlayerTransform.rotation);
+                _data.dashLineEffectKey, ObjectPoolerManager.PoolType.Effect, pos, Quaternion.LookRotation(ctx.AimForward));   // 돌진 방향(10-13)
             if (obj == null) return;
             obj.transform.localScale = Vector3.one * _data.dashLineScale;
 
@@ -379,16 +400,11 @@ public class HolySlashBehaviorSO : SkillBehaviorSO
                 DespawnAfter(obj, lifetime);
         }
 
-        private static async void DespawnAfter(GameObject obj, float delay)
+        /// <summary>수명을 그 인스턴스에 맡긴다(<see cref="PooledVfxLifetime"/>) — 여기서 타이머를 들면 그 사이 풀로 돌아가 다른 데서 다시 쓰인 이펙트를 옛 타이머가 껐다(10-29 풀 점검 4).</summary>
+        private static void DespawnAfter(GameObject obj, float delay)
         {
-            try
-            {
-                await UniTask.Delay(
-                    (int)(delay * 1000), cancellationToken: obj.GetCancellationTokenOnDestroy());
-                if (obj != null && obj.activeInHierarchy)
-                    Managers.ObjectPooler.Despawn(obj);
-            }
-            catch (System.OperationCanceledException) { }
+            if (!obj.TryGetComponent<PooledVfxLifetime>(out var life)) life = obj.AddComponent<PooledVfxLifetime>();
+            life.SetLife(delay);
         }
     }
 }

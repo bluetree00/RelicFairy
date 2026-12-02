@@ -14,22 +14,29 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::MainWeaponSO
   weaponDisplayKey: T2_Crossbow_Display
   weaponPrefabKey: T2_Crossbow_Weapon
-  displayName: "강화된 석궁"
+  displayName: "\uAC15\uD654\uB41C \uC11D\uAD81"
+  tagline: 
+  uiThemeColor: {r: 0, g: 0, b: 0, a: 0}
   iconKey: T2_CrossbowIcon
-  icon: {fileID: 21300000, guid: 3498fcefa3e7e9046a22f82375ad2587, type: 3}
+  icon: {fileID: 21300000, guid: a6528212619352847aab2f7f0cae94da, type: 3}
   tier: 2
   rarity: 1
   baseAttack: 25
   baseDefense: 2
-  attackSpeed: 0.8
+  attackSpeed: 1
   attackRange: 8
   areaOfEffect: 0.5
+  critChance: 25
+  critDamage: 1.25
   groundEndCount: 2
   airEndCount: 2
   animationSet: {fileID: 11400000, guid: 13c9508a14118774a854c352a7399486, type: 2}
   abilitySet: {fileID: 11400000, guid: 1d00c30a7d27c9f45998d431e3ee7f75, type: 2}
+  trailVfxPrefab: {fileID: 0}
   weaponType: 6
-  skillQ: {fileID: 11400000, guid: f13606e204e18f64ea72e2d77f8d9ee1, type: 2}
+  evolution: {fileID: 0}
+  form: {fileID: 0}
+  skillQ: {fileID: 11400000, guid: f8ed2817829c9e448b483cd3c381c397, type: 2}
   skillE: {fileID: 11400000, guid: cdd3c33e1f408f94bb84c42b02776fa7, type: 2}
   holdThreshold: 2
   promoteMode: 2

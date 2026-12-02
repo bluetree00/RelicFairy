@@ -118,9 +118,9 @@ CapsuleCollider:
   m_Enabled: 1
   serializedVersion: 2
   m_Radius: 0.65
-  m_Height: 2.2
+  m_Height: 2.869865
   m_Direction: 1
-  m_Center: {x: 0, y: 1.1, z: 0}
+  m_Center: {x: 0, y: 1.2526468, z: 0.17694187}
 --- !u!1001 &7243408000188889010
 PrefabInstance:
   m_ObjectHideFlags: 0

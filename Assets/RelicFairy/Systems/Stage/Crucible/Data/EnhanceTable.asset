@@ -16,53 +16,98 @@ MonoBehaviour:
   - successRate: 1
     dropAmount: 0
     cost: 1
-  - successRate: 0.95
-    dropAmount: 1
+  - successRate: 1
+    dropAmount: 0
     cost: 1
-  - successRate: 0.85
-    dropAmount: 1
+  - successRate: 0.92
+    dropAmount: 0
+    cost: 1
+  - successRate: 0.92
+    dropAmount: 0
+    cost: 1
+  - successRate: 0.81
+    dropAmount: 0
+    cost: 1
+  - successRate: 0.81
+    dropAmount: 0
+    cost: 1
+  - successRate: 0.68
+    dropAmount: 0
     cost: 2
-  - successRate: 0.7
-    dropAmount: 1
+  - successRate: 0.68
+    dropAmount: 0
+    cost: 1
+  - successRate: 0.58
+    dropAmount: 0
+    cost: 2
+  - successRate: 0.58
+    dropAmount: 0
+    cost: 2
+  - successRate: 0.5
+    dropAmount: 0
+    cost: 3
+  - successRate: 0.5
+    dropAmount: 0
     cost: 3
   - successRate: 0.55
-    dropAmount: 1
+    dropAmount: 0
+    cost: 3
+  - successRate: 0.55
+    dropAmount: 0
+    cost: 3
+  - successRate: 0.48
+    dropAmount: 0
     cost: 4
-  - successRate: 0.45
+  - successRate: 0.48
+    dropAmount: 0
+    cost: 3
+  - successRate: 0.44
+    dropAmount: 0
+    cost: 4
+  - successRate: 0.44
+    dropAmount: 0
+    cost: 4
+  - successRate: 0.4
+    dropAmount: 1
+    cost: 5
+  - successRate: 0.4
+    dropAmount: 1
+    cost: 5
+  - successRate: 0.35
     dropAmount: 1
     cost: 6
   - successRate: 0.35
-    dropAmount: 2
+    dropAmount: 1
+    cost: 6
+  - successRate: 0.3
+    dropAmount: 1
     cost: 8
-  - successRate: 0.28
-    dropAmount: 2
-    cost: 10
-  - successRate: 0.2
-    dropAmount: 2
-    cost: 13
-  - successRate: 0.15
-    dropAmount: 2
-    cost: 16
+  - successRate: 0.3
+    dropAmount: 1
+    cost: 7
+  - successRate: 0.16
+    dropAmount: 3
+    cost: 15
+  - successRate: 0.16
+    dropAmount: 3
+    cost: 15
   - successRate: 0.12
-    dropAmount: 2
-    cost: 20
-  - successRate: 0.1
     dropAmount: 3
-    cost: 25
-  - successRate: 0.08
+    cost: 19
+  - successRate: 0.12
     dropAmount: 3
-    cost: 30
-  - successRate: 0.06
+    cost: 19
+  - successRate: 0.11
     dropAmount: 3
-    cost: 38
-  - successRate: 0.05
+    cost: 23
+  - successRate: 0.11
     dropAmount: 3
-    cost: 46
-  _attackPctPerLevel: 0.08
-  _maxCommon: 6
-  _maxRare: 9
-  _maxEpic: 12
-  _maxLegendary: 15
+    cost: 23
+  _attackPctPerLevel: 0.04
+  _maxCommon: 12
+  _maxRare: 18
+  _maxEpic: 24
+  _maxLegendary: 30
   _legends:
   - legendId: excalibur
     displayName: "엑스칼리버"

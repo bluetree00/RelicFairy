@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Threading;
 using Cysharp.Threading.Tasks;
 using RelicFairy.Monster;
@@ -10,7 +10,7 @@ using UnityEngine.SceneManagement;
 /// 보스방 입장 감지 + 연출 제어.
 ///
 /// 흐름: 플레이어가 입장 Trigger 통과
-///       → 배리어 닫힘 + BossSpawner.Trigger() 호출
+///       → 배리어 닫힘 + BossSpawner.Trigger() 호출 (+ lockInputOnEnter면 여기서 입력 차단)
 ///       → 보스가 플레이어를 감지(OnEntranceRequested 발행)
 ///       → 플레이어 입력 차단
 ///       → 카메라 클로즈업 팬(보스 방향) + 홀드 + 복귀
@@ -22,6 +22,11 @@ using UnityEngine.SceneManagement;
 /// </summary>
 public class BossRoomController : MonoBehaviour
 {
+    // ── Constants ────────────────────────────────────────────────
+    private const float LodPopTolerance = 0.1f;   // 바닥 조각의 먼 단계 모양이 LOD0과 윗면 · 자리가 이만큼 넘게 다르면 그 단계를 뺀다(11-11)
+    private const float FlatMaxHeight   = 1.2f;   // 바닥 같은 것 — 두께가 이 아래이고 넓이가 FlatMinArea 넘음
+    private const float FlatMinArea     = 0.5f;
+
     [Header("연결 컴포넌트")]
     [Tooltip("보스 소환을 담당하는 BossSpawner. waitForExternalTrigger=true 필수.")]
     [SerializeField] private BossSpawner bossSpawner;
@@ -58,12 +63,41 @@ public class BossRoomController : MonoBehaviour
     [Tooltip("true 시 콜라이더 자동 트리거를 무시하고, 외부(연출 디렉터)의 BeginBossFightExternally 호출로만 전투를 시작한다. 인트로 프롤로그용.")]
     [SerializeField] private bool externalTriggerOnly = false;
 
+    [Tooltip("true(기본): 입구를 통과하는 순간 입력을 잠근다.\n" +
+             "false: 입구에서는 배리어만 닫고, 보스가 플레이어를 감지(OnEntranceRequested)할 때 잠근다.\n" +
+             "입구가 보스 감지 반경 밖에 있는 넓은 아레나는 false여야 한다 — true면 감지 반경에 못 들어간 채 잠겨 영구 이동 불가.")]
+    [SerializeField] private bool lockInputOnEnter = true;
+
+    [Header("보스방 공용 연출 스위치 (끄면 일반 방과 같은 흐름)")]
+    [Tooltip("방 진입 안개 베일을 쓰지 않는다 — 조립 디졸브를 가리는 장치인데 커스텀 아레나엔 가릴 조립이 없다.")]
+    [SerializeField] private bool suppressEntryFogVeil = false;
+    [Tooltip("방 입장 대사(BossRoom_ChN_Enter)를 대사창 대신 걸으면서 듣는 자막으로 띄운다.")]
+    [SerializeField] private bool entryDialogueAsBark = false;
+    [Tooltip("입구를 지나는 순간부터 방을 나갈 때까지 전투 자동 줌아웃(CombatCameraFraming)을 멈춘다 — 보스가 자기 구도를 쓴다.")]
+    [SerializeField] private bool suppressCombatFraming = false;
+
     // ── Private ──────────────────────────────────────────────────
     private bool             _triggered;
     private bool             _unbeatable;
     private bool             _playerPassing;
     private Transform        _playerTransform;
     private PlayerController _playerController;
+
+    // ── Properties ───────────────────────────────────────────────
+    public bool SuppressEntryFogVeil => suppressEntryFogVeil;
+    /// <summary>등장 연출이 끝나 조작이 돌아왔는가 — 외부 연출(인트로)이 전투 대사·HUD를 이 뒤로 미룬다.</summary>
+    public bool IsCombatReady { get; private set; }
+    /// <summary>등장 클로즈업에 띄울 이름 — 비우면 보스 자신의 인카운터 대사(인트로는 「타락한 모르드레드」).</summary>
+    public string EntranceTitle { get; set; }
+    public bool EntryDialogueAsBark  => entryDialogueAsBark;
+
+    // ── Lifecycle ────────────────────────────────────────────────
+    private void Awake() => SteadyFloorLods(transform.parent != null ? transform.parent : transform);
+
+    private void OnDestroy()
+    {
+        GameCameraController.Instance?.SetCombatFramingSuppressed(this, false);
+    }
 
     // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
     // Trigger
@@ -93,13 +127,16 @@ public class BossRoomController : MonoBehaviour
     {
         _playerTransform  = player.transform;
         _playerController = player;
-        player.SetInputEnabled(false);
+        if (lockInputOnEnter) { player.SetInputEnabled(false); player.CancelActions(); }   // 하던 공격 · 스킬도 끊는다 — 입력만 끄면 진행 중 동작이 보스를 때려 등장이 깨졌다(11-05 #1)
+        if (suppressCombatFraming)
+            GameCameraController.Instance?.SetCombatFramingSuppressed(this, true);
 
         var bossBgmKey = SceneManager.GetActiveScene().name switch
         {
-            "GameScene_Ch1" => "Ch1_Boss",
-            "GameScene_Ch2" => "Ch2_Boss",
-            "GameScene_Ch3" => "Ch3_Boss",
+            "GameScene_Ch1" => SoundKey.Bgm.BossFight(1),   // 12-03 챕터 곡 — Ch4도 제 보스 곡
+            "GameScene_Ch2" => SoundKey.Bgm.BossFight(2),
+            "GameScene_Ch3" => SoundKey.Bgm.BossFight(3),
+            "GameScene_Ch4" => SoundKey.Bgm.BossFight(4),
             _               => (string)null,
         };
         if (bossBgmKey != null) Managers.Sound.CrossfadeBgmAsync(bossBgmKey).Forget();
@@ -148,6 +185,7 @@ public class BossRoomController : MonoBehaviour
         if (boss is not IBossEntrance entrance)
         {
             _playerController?.SetInputEnabled(true);
+            IsCombatReady = true;
             ShowNonEntranceEncounterBark(boss); // 등장 연출 없는 보스도 인카운터 대사는 띄움
             return;
         }
@@ -159,6 +197,7 @@ public class BossRoomController : MonoBehaviour
             entrance.OnCombatReady -= combatReadyHandler;
             if (this == null) return;
             _playerController?.SetInputEnabled(true);
+            IsCombatReady = true;
         };
         entrance.OnCombatReady += combatReadyHandler;
 
@@ -169,6 +208,7 @@ public class BossRoomController : MonoBehaviour
             entrance.OnEntranceRequested -= entranceHandler;
             if (this == null) return;
             _playerController?.SetInputEnabled(false);
+            _playerController?.CancelActions();   // 하던 공격 · 스킬도 끊는다(11-05 #1)
             DoCameraAndTriggerAsync(entrance, destroyCancellationToken).Forget();
         };
         entrance.OnEntranceRequested += entranceHandler;
@@ -238,6 +278,58 @@ public class BossRoomController : MonoBehaviour
             try { await UniTask.Delay(TimeSpan.FromSeconds(holdDuration), cancellationToken: ct); }
             catch (OperationCanceledException) { }
         }
+    }
+
+    // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    // 바닥 LOD
+    // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+    /// <summary>
+    /// 바닥 조각의 먼 LOD 단계가 가까운 단계와 모양이 크게 다르면(윗면 · 자리 0.1 m 넘게) 그 단계를 빼고 앞 단계가 그 거리까지 맡게 한다 —
+    /// 카메라가 움직일 때마다 바닥이 솟았다 꺼졌다 했다(11-11 사용자 「Ch3 보스방 바닥 타일이 튀어나오거나 들어간다」: 단 둘레 SM_TrimConcrete의 L5 · L6이
+    /// 윗면 0.10~0.23 m 높고 0.12~0.31 m 비껴 있었다 — 자리(TRS)는 정상, 팩의 단순화 메시 자체 차이). 꺼지는 거리(맨 끝 전환 높이)는 그대로.
+    /// </summary>
+    private static void SteadyFloorLods(Transform root)
+    {
+        int fixedGroups = 0;
+        foreach (var g in root.GetComponentsInChildren<LODGroup>())
+        {
+            var lods = g.GetLODs();
+            if (lods.Length < 2 || !TryBounds(lods[0], out Bounds b0)) continue;
+            if (b0.size.y > FlatMaxHeight || b0.size.x * b0.size.z < FlatMinArea) continue;
+
+            var keep = new System.Collections.Generic.List<LOD>(lods.Length) { lods[0] };
+            for (int i = 1; i < lods.Length; i++)
+            {
+                bool pops = TryBounds(lods[i], out Bounds bi)
+                            && (Mathf.Abs(bi.max.y - b0.max.y) > LodPopTolerance
+                                || new Vector2(bi.center.x - b0.center.x, bi.center.z - b0.center.z).magnitude > LodPopTolerance);
+                if (!pops) { keep.Add(lods[i]); continue; }
+                var prev = keep[keep.Count - 1];
+                prev.screenRelativeTransitionHeight = lods[i].screenRelativeTransitionHeight;   // 앞 단계가 이 단계의 거리까지
+                keep[keep.Count - 1] = prev;
+                foreach (var r in lods[i].renderers)
+                    if (r != null && System.Array.IndexOf(prev.renderers, r) < 0) r.enabled = false;   // LODGroup 밖이 되면 늘 그려진다
+            }
+            if (keep.Count == lods.Length) continue;
+            g.SetLODs(keep.ToArray());
+            fixedGroups++;
+        }
+        if (fixedGroups > 0) Debug.Log($"[BossRoom] 먼 단계 모양이 어긋난 바닥 {fixedGroups}개 — 앞 단계가 맡게 함({root.name})");
+    }
+
+    private static bool TryBounds(LOD lod, out Bounds b)
+    {
+        b = default;
+        bool any = false;
+        if (lod.renderers == null) return false;
+        foreach (var r in lod.renderers)
+        {
+            if (r == null) continue;
+            if (!any) { b = r.bounds; any = true; }
+            else b.Encapsulate(r.bounds);
+        }
+        return any;
     }
 
     // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━

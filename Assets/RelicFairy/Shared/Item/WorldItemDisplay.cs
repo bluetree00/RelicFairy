@@ -24,6 +24,7 @@ public class WorldItemDisplay : MonoBehaviour
 
     // ── 비공개 필드 ─────────────────────────────────────────
     private const float VfxAudioVolume = 0.15f;
+    private const float DroppedLootScale = 1f;   // 버린 룬의 등급 기둥 — 방 보상(× 1.8)보다 작게
     private const float PromptOffsetY = 1.4f;
 
     private RuntimeItemData _runtimeData;
@@ -34,6 +35,7 @@ public class WorldItemDisplay : MonoBehaviour
     private GameObject _promptGo;
     private TextMeshPro _promptText;
     private GameObject _vfxInstance;
+    private GameObject _lootFx;   // 런 공용 등급 기둥(설정이 없을 때) — 풀 인스턴스라 OnDestroy에서 돌려준다
     private float _spawnTime;
 
     // ── Lifecycle ───────────────────────────────────────────
@@ -55,6 +57,9 @@ public class WorldItemDisplay : MonoBehaviour
 
     private void Update()
     {
+        // 시작 때 카메라가 아직 없었으면 다시 잡는다(없으면 라벨이 영영 안 돈다).
+        if (_camTransform == null && Camera.main != null) _camTransform = Camera.main.transform;
+
         // 텍스트 빌보드
         if (_worldText != null && _camTransform != null)
             _worldText.transform.rotation = _camTransform.rotation;
@@ -63,6 +68,7 @@ public class WorldItemDisplay : MonoBehaviour
             _promptGo.transform.rotation = _camTransform.rotation;
 
         if (_pickedUp || !_playerInRange) return;
+        if (UIInputGate.Blocked) return;
 
         if (Input.GetKeyDown(KeyCode.F))
             TryPickup();
@@ -71,6 +77,7 @@ public class WorldItemDisplay : MonoBehaviour
     private void OnDestroy()
     {
         if (_promptGo != null) Destroy(_promptGo);
+        RunFx.Stop(ref _lootFx, 0.2f);
     }
 
     // ── Public Methods ──────────────────────────────────────
@@ -150,7 +157,18 @@ public class WorldItemDisplay : MonoBehaviour
         var col = GetComponent<Collider>();
         if (col != null) col.enabled = false;
 
-        run?.ItemInventory.AddToStaging(_runtimeData);
+        // 보관함 만차면 <b>월드에 그대로 남긴다</b>. 반환값을 버리면 아래에서 ConfirmPickup이
+        // 오브젝트를 파괴하는데 "획득" 알림은 그대로 떠, 플레이어는 받은 줄 알고 잃는다.
+        // (프로젝트 규약 — 팝업/상점 경로는 이미 같은 이유로 실패를 처리한다.)
+        if (run?.ItemInventory != null && !run.ItemInventory.AddToStaging(_runtimeData))
+        {
+            _pickedUp = false;
+            if (col != null) col.enabled = true;
+            RefreshPrompt();
+            ItemEffectVfxHelper.ShowNotice(
+                Loc.F("<color=#FFCC44>보관함 가득 참</color> ({0}칸) — 자리를 비우고 다시 주우세요", RunItemInventory.StagingCapacity));
+            return;
+        }
 
         // 아이템 효과: OnItemPickup hook
         run?.EffectManager?.OnItemPickup(_runtimeData);
@@ -172,16 +190,9 @@ public class WorldItemDisplay : MonoBehaviour
         var hud = UnityEngine.Object.FindFirstObjectByType<HudPresenter>(FindObjectsInactive.Include);
         if (hud == null || _runtimeData == null) return;
 
-        string color = _runtimeData.rarity switch
-        {
-            ItemRarity.Rare => "#00FFFF",
-            ItemRarity.Epic => "#CC66FF",
-            _               => "#FFFFFF",
-        };
-
         // 효과 요약
         var sb = new System.Text.StringBuilder();
-        sb.Append($"<color={color}>{_runtimeData.displayName}</color> 획득!");
+        sb.Append(Loc.F("<color=#{0}>{1}</color> 획득!", RarityColorTable.GetHex(_runtimeData.rarity), Loc.T(_runtimeData.displayName)));
 
         foreach (var eff in _runtimeData.effects)
         {
@@ -201,7 +212,18 @@ public class WorldItemDisplay : MonoBehaviour
     {
         if (_runtimeData == null) return;
 
-        string vfxKey = ResolveVfxKey(_runtimeData.rarity);
+        // 설정이 없으면(인벤토리에서 버린 룬 등) 런 공용 보상 등급 기둥을 쓴다 — 예전 기본 키(VFX_Item_Common/Rare/Epic)는
+        // Addressables에 없어 버린 룬이 안 보이고 콜라이더만 남았다(10-11 이펙트 톤 2차 D-5).
+        if (vfxConfig == null)
+        {
+            try { await RunFx.LoadAsync(); }
+            catch (System.Exception e) { Debug.LogWarning($"[WorldItemDisplay] 런 공용 이펙트 목록 로드 실패: {e.Message}"); }
+            if (this == null || _pickedUp || _lootFx != null) return;
+            _lootFx = RunFx.PlayLoop(LootSlot(_runtimeData.rarity), transform.position, DroppedLootScale, Color.clear);
+            return;
+        }
+
+        string vfxKey = vfxConfig.GetDisplayVfxKey(_runtimeData.rarity);
 
         if (!string.IsNullOrEmpty(vfxKey))
         {
@@ -226,19 +248,13 @@ public class WorldItemDisplay : MonoBehaviour
         // VFX 로드 실패 시 빈 오브젝트 (시각 없음, 콜라이더만 남음)
     }
 
-    private string ResolveVfxKey(ItemRarity rarity)
+    private static RunFxSlot LootSlot(ItemRarity rarity) => rarity switch
     {
-        if (vfxConfig != null)
-            return vfxConfig.GetDisplayVfxKey(rarity);
-
-        return rarity switch
-        {
-            ItemRarity.Common => "VFX_Item_Common",
-            ItemRarity.Rare   => "VFX_Item_Rare",
-            ItemRarity.Epic   => "VFX_Item_Epic",
-            _                 => "VFX_Item_Common",
-        };
-    }
+        ItemRarity.Legendary => RunFxSlot.LootLegendary,
+        ItemRarity.Epic      => RunFxSlot.LootEpic,
+        ItemRarity.Rare      => RunFxSlot.LootRare,
+        _                    => RunFxSlot.LootCommon,
+    };
 
     private static void ReduceAudioVolume(GameObject vfx)
     {
@@ -271,23 +287,15 @@ public class WorldItemDisplay : MonoBehaviour
         _worldText.text = _runtimeData.displayName;
         _worldText.fontSize = textSize;
         _worldText.alignment = TextAlignmentOptions.Center;
-        _worldText.color = GetRarityColor(_runtimeData.rarity);
+        _worldText.color = RarityColorTable.Get(_runtimeData.rarity);
         _worldText.textWrappingMode = TextWrappingModes.NoWrap;
-        _worldText.sortingOrder = 10;
+        _worldText.sortingOrder = UISortingOrder.WorldLabel;
 
-        TMPOutlineHelper.ApplyDefault(_worldText);
+        TMPOutlineHelper.ApplySoftShadow(_worldText);
 
         if (_camTransform != null)
             _worldText.transform.rotation = _camTransform.rotation;
     }
-
-    private static Color GetRarityColor(ItemRarity rarity) => rarity switch
-    {
-        ItemRarity.Common => Color.white,
-        ItemRarity.Rare   => Color.cyan,
-        ItemRarity.Epic   => new Color(0.8f, 0.4f, 1f),
-        _                 => Color.white,
-    };
 
     // ── 월드 프롬프트 ([F] 얻기) ────────────────────────────
 
@@ -317,9 +325,9 @@ public class WorldItemDisplay : MonoBehaviour
         _promptText.alignment = TextAlignmentOptions.Center;
         _promptText.color = Color.white;
         _promptText.textWrappingMode = TextWrappingModes.NoWrap;
-        _promptText.sortingOrder = 11;
+        _promptText.sortingOrder = UISortingOrder.WorldPrompt;
 
-        TMPOutlineHelper.ApplyDefault(_promptText);
+        TMPOutlineHelper.ApplySoftShadow(_promptText);
 
         _promptGo.SetActive(false);
     }
@@ -334,6 +342,6 @@ public class WorldItemDisplay : MonoBehaviour
 
         _promptText.text = owned
             ? "<color=#888888>이미 보유 중</color>"
-            : "<color=#FFD700>[F]</color> 얻기";
+            : Loc.F("<color={0}>[F]</color> 얻기", UIPalette.GoldHex);
     }
 }

@@ -90,6 +90,7 @@ public class StartRoomGate : MonoBehaviour
     // 봉인 석문(Gothic) — 스타트 방 모드에서 준비되면 위로 올라가며 열림. 절차 방 게이트와 일관.
     private Transform       _sealDoor;
     private const float     SealDoorMeshW = 7f;
+    private const float     MaxDoorStretch = 1.6f;   // 문짝 가로 늘림 상한 — 넘으면 문 무늬가 눈에 띄게 퍼진다
     private const float     SealDoorMeshH = 11.5f;
 
     private bool _startCorridorBuilt;
@@ -97,8 +98,16 @@ public class StartRoomGate : MonoBehaviour
     private BlockPalette _injectedCorridorPalette;
     private int          _injectedCorridorWallLayers;
     private bool _gateRevealStarted;   // 열림 연출 1회 가드
+    private bool _sealOpening;         // 11-02 봉인문 열기 1회 가드 — F 넘김이 바로 열고, 늦게 오는 예약 열기는 건너뛴다
+    private const float SkipGrace = 0.4f;   // 서약을 확정한 F가 바로 넘김으로 읽히지 않게
     private bool _covenantDone;        // 시작방 서약 제단 완료 여부(통과 조건)
     private bool _sealDoorPrefabWarned;
+
+    /// <summary>
+    /// 서약을 새겨야 문이 열리는가 — 기본은 그렇다. 다만 이 대기방에서 서약을 더 맺을 수 없으면(칸이 가득 참 · 악몽 「부서진 맹세」)
+    /// 조건을 푼다. 예전엔 「새겼다」 신호만 기다려 문이 영영 안 열렸다(10-02: 기본 3칸으로 Ch4 첫 진입 · 성소에서 이미 맺음 · 악몽 Ch3).
+    /// </summary>
+    private bool CovenantRequiredNow => requireCovenantForGate && !WorldCovenantAltar.AssembleBlockedHere;
 
     // ── Init ──────────────────────────────────────────────────────
 
@@ -131,6 +140,19 @@ public class StartRoomGate : MonoBehaviour
         ResizeGate();
     }
 
+    /// <summary>
+    /// 대기방 문 개구부의 실제 폭(벽 사이 Floor 칸 수 × 칸 크기) — 10-16 사용자 「문보다 입구 프레임이 커서 어색해」.
+    /// 예전엔 기본 5 m라 더 넓은 개구부에서 문 · 통로가 좁아 옆으로 허공이 보였다. 문 · 통로 · 통과 판정 · 문틀이 이 폭을 쓴다.
+    /// 석문 · 통로 · 문틀은 첫 Update 뒤에 서므로 생성 직후(CreateStartRoomGates) 부르면 된다.
+    /// </summary>
+    public void ConfigureOpening(float width)
+    {
+        if (width <= 0.01f) return;
+        _gateWidth = width;
+        ResizeTriggerCollider();
+        ResizeGate();
+    }
+
     /// <summary>존 클리어(또는 비전투 존 진입) 시 ZoneProgressionService가 호출. 게이트 활성화.</summary>
     public void EnableGate()
     {
@@ -156,7 +178,12 @@ public class StartRoomGate : MonoBehaviour
         EnsureStartCorridor();     // 게이트 너머 복도+방 보장(최초 1회)
 
         bool ready = IsLoadoutReady();
-        if (ready == _gateOpen) return;
+        if (ready == _gateOpen)
+        {
+            // 서약을 맺을 수 없는 대기방 — 그 사실이 늦게 확정돼도(악몽 규칙 · 서약 복원 순서) 문을 연다. 연출은 1회만 돈다.
+            if (ready && !_covenantDone && !CovenantRequiredNow) TriggerGateReveal();
+            return;
+        }
         _gateOpen = ready;
         if (portalActive != null) portalActive.SetActive(ready);
 
@@ -164,7 +191,7 @@ public class StartRoomGate : MonoBehaviour
         // 서약 불필요 모드: 기존처럼 로드아웃 준비되면 바로 연출.
         if (ready)
         {
-            if (!requireCovenantForGate) TriggerGateReveal();
+            if (!CovenantRequiredNow) TriggerGateReveal();
         }
         else
         {
@@ -200,12 +227,17 @@ public class StartRoomGate : MonoBehaviour
     }
 
     // ── 봉인 석문 (스타트 방 모드) ──────────────────────────────────
-    private Vector3 SealDoorClosedPos => new Vector3(-_gateWidth * 0.5f, 0f, -0.25f); // 개구부 덮음(코너 피벗 중앙정렬)
+    private Vector3 _sealDoorClosedPos;   // 닫힌 자리 — 문을 세운 방식에 따라 다르다(SealDoorFit = 개구부 중앙 · 옛 규약 = 코너 피벗)
+    private Transform[] _sealHinges;      // 젖힘 문(10-06 · 나무문 팔레트) 경첩 — null이면 위로 걷힌다
+    private bool        _sealDissolve;    // 디졸브 문(10-06) — 열릴 때 사라진다
 
     private void EnsureSealDoor()
     {
         if (_sealDoor != null) return;
-        var prefab = GameRunBootstrapper.Instance != null ? GameRunBootstrapper.Instance.GateSealDoorPrefab : null;
+        // 챕터 팔레트의 봉인 문 우선(10-06) — 전투방 출구 문과 같은 문이 대기방 출구에도 선다. 없으면 전역 기본.
+        var prefab = _injectedCorridorPalette != null && _injectedCorridorPalette.SealDoorPrefab != null
+            ? _injectedCorridorPalette.SealDoorPrefab
+            : GameRunBootstrapper.Instance != null ? GameRunBootstrapper.Instance.GateSealDoorPrefab : null;
         if (prefab == null)
         {
             // 석문이 없으면 개구부가 그대로 보여 '문이 처음부터 열린' 것처럼 보인다 — 원인 추적용 1회 경고.
@@ -216,11 +248,32 @@ public class StartRoomGate : MonoBehaviour
             }
             return;
         }
-        var door = Instantiate(prefab, transform);
-        door.name = "StartSealDoor";
-        door.transform.localRotation = Quaternion.identity;
-        door.transform.localScale    = new Vector3(_gateWidth / SealDoorMeshW, _gateHeight / SealDoorMeshH, 1f);
-        door.transform.localPosition = SealDoorClosedPos; // 닫힘으로 시작
+        // 실제 문 모델로 세운다(SealDoorFit) — 예전엔 벽 조각을 개구부 크기로 가로 · 세로 따로 늘려 얇은 판이 됐다(사용자 10-02).
+        // 게이트 원점은 개구부 바닥 가운데라, 문 뿌리를 개구부 중앙 높이에 둔다.
+        var door = new GameObject("StartSealDoor");
+        door.transform.SetParent(transform, false);
+        if (SealDoorFit.Place(door.transform, prefab, _gateWidth, _gateHeight, out var fit, out _))
+        {
+            _sealDoorClosedPos = new Vector3(0f, _gateHeight * 0.5f, 0f);
+            if (_injectedCorridorPalette != null && _injectedCorridorPalette.SealDoorMotion == SealDoorMotion.Swing)
+                _sealHinges = SealDoorFit.BuildHinges(door.transform);
+            _sealDissolve = _injectedCorridorPalette != null && _injectedCorridorPalette.SealDoorMotion == SealDoorMotion.Dissolve;
+            // 문짝은 높이에 맞춘 균등 배율이라 개구부보다 좁으면 양옆에 틈이 남아 문틀만 커 보였다(10-16) — 가로만 늘려 채운다.
+            // 젖힘 문은 경첩을 돌릴 때 늘린 부모 때문에 문짝이 찌그러지므로 그대로 둔다.
+            if (_sealHinges == null && fit.size.x > 0.01f && fit.size.x < _gateWidth * 0.98f)
+                door.transform.localScale = new Vector3(Mathf.Min(_gateWidth / fit.size.x, MaxDoorStretch), 1f, 1f);
+        }
+        else
+        {
+            // 메시가 없는 특수 프리팹 — 옛 규약(코너 피벗 7×11.5)
+            Destroy(door);
+            door = Instantiate(prefab, transform);
+            door.name = "StartSealDoor";
+            door.transform.localRotation = Quaternion.identity;
+            door.transform.localScale    = new Vector3(_gateWidth / SealDoorMeshW, _gateHeight / SealDoorMeshH, 1f);
+            _sealDoorClosedPos = new Vector3(-_gateWidth * 0.5f, 0f, -0.25f);
+        }
+        door.transform.localPosition = _sealDoorClosedPos; // 닫힘으로 시작
         SetSealDoorLayer(door, 8);
         foreach (var col in door.GetComponentsInChildren<Collider>()) Destroy(col); // 콜라이더 불필요(게이트가 차단) — 비용 절감
         _sealDoor = door.transform;
@@ -233,14 +286,28 @@ public class StartRoomGate : MonoBehaviour
 
     private void SetSealDoorClosed()
     {
-        if (_sealDoor != null) _sealDoor.localPosition = SealDoorClosedPos;
+        if (_sealDoor != null) _sealDoor.localPosition = _sealDoorClosedPos;
+        SealDoorFit.SetSwing(_sealHinges, 1f, 0f);
+        if (_sealDoor != null && _sealDissolve && !_sealDoor.gameObject.activeSelf) _sealDoor.gameObject.SetActive(true);   // 재질은 열 때 되돌려 둠
     }
 
     private async UniTaskVoid OpenSealDoorAsync()
     {
-        if (_sealDoor == null) return;
-        Vector3 closed = SealDoorClosedPos;
+        if (_sealDoor == null || _sealOpening) return;
+        _sealOpening = true;
+        Vector3 closed = _sealDoorClosedPos;
         Vector3 open   = closed + Vector3.up * _gateHeight;
+        // 나무문은 바깥(플레이어 반대쪽)으로 젖혀 열린다(10-06) — 바깥은 지금 플레이어 자리로 정한다
+        var   pt      = Managers.Player != null ? Managers.Player.PlayerTransform : null;
+        float outward = pt != null && Vector3.Dot(transform.forward, transform.position - pt.position) < 0f ? -1f : 1f;
+
+        // 디졸브 문(10-06) — 먼지 없이 사라지며 열린다
+        if (_sealDissolve)
+        {
+            Managers.Sound?.PlayEvent(SoundEvent.DoorOpen);
+            await SealDoorFit.DissolveOpenAsync(_sealDoor.gameObject, this.GetCancellationTokenOnDestroy());
+            return;
+        }
 
         // 열림 임팩트 — 먼지 + 문 열림 사운드
         var dust = GameRunBootstrapper.Instance != null ? GameRunBootstrapper.Instance.GateSealDustVfx : null;
@@ -258,10 +325,12 @@ public class StartRoomGate : MonoBehaviour
                 t += Time.deltaTime;
                 float k = Mathf.Clamp01(t / dur);
                 float e = 1f - (1f - k) * (1f - k); // ease-out
-                _sealDoor.localPosition = Vector3.Lerp(closed, open, e);
+                if (_sealHinges != null) SealDoorFit.SetSwing(_sealHinges, outward, e);
+                else _sealDoor.localPosition = Vector3.Lerp(closed, open, e);
                 await UniTask.Yield();
             }
-            _sealDoor.localPosition = open;
+            if (_sealHinges != null) SealDoorFit.SetSwing(_sealHinges, outward, 1f);
+            else _sealDoor.localPosition = open;
         }
         catch (System.OperationCanceledException) { }
     }
@@ -290,6 +359,8 @@ public class StartRoomGate : MonoBehaviour
     {
         if (_startCorridorBuilt) return;
         _startCorridorBuilt = true; // 팔레트 미지정이어도 매 프레임 재시도 방지(1회만)
+        EnsureGateFrame(create: true);   // 문틀(10-07) — 팔레트가 주입된 뒤라 여기서 세운다
+        CollectOverheadNextFrameAsync().Forget();   // 10-29 아래에서 복도까지 세운 뒤 모은다
 
         var palette    = _injectedCorridorPalette != null ? _injectedCorridorPalette : startCorridorPalette;
         int wallLayers = _injectedCorridorWallLayers > 0 ? _injectedCorridorWallLayers : startCorridorWallLayers;
@@ -301,6 +372,18 @@ public class StartRoomGate : MonoBehaviour
         MapBuilder.BuildDoorCorridor(
             palette, root, Vector3.zero, startCorridorEdge, widthCells,
             startCorridorLength, 1f, 0f, wallLayers);
+    }
+
+    /// <summary>
+    /// 10-29 사용자 「던전 입구 통로 천장이 안 흐려진다」 — 대기방(던전 입구)은 RoomRevealed가 없어 천장 · 문틀 상인방을 아무도 모으지 않았다.
+    /// 복도 · 문틀을 세운 다음 프레임에 이 구역(게이트의 부모)을 모은다. 런 안에서만(거점 시작방은 낮은 카메라라 그대로).
+    /// </summary>
+    private async UniTaskVoid CollectOverheadNextFrameAsync()
+    {
+        if (GameRunBootstrapper.Instance == null) return;
+        try { await UniTask.Yield(PlayerLoopTiming.LastPostLateUpdate, this.GetCancellationTokenOnDestroy()); }
+        catch (System.OperationCanceledException) { return; }
+        CameraOcclusionFader.CollectArea(transform.parent != null ? transform.parent.gameObject : gameObject);
     }
 
     /// <summary>
@@ -324,9 +407,13 @@ public class StartRoomGate : MonoBehaviour
         // 연출 내내 입력 잠금 — 연출 도중 플레이어가 게이트로 걸어가 다이브가 조기 발동/카메라 충돌하는 것 방지.
         // finally에서 반드시 해제(폴백·취소 포함).
         if (pc != null) FreezePlayer(pc);
+        // 11-02 Q16 F로 넘기기 — 이 연출(기다림 · 카메라)만 끊는다. 문은 바로 열고 카메라는 아래 연출의 finally가 게임 카메라로 되돌린다.
+        var skip = System.Threading.CancellationTokenSource.CreateLinkedTokenSource(ct);
+        var hint = ShowSkipHint();
+        WatchSkipAsync(skip, hint).Forget();
         try
         {
-            await UniTask.Delay(System.TimeSpan.FromSeconds(gateRevealDelay), cancellationToken: ct);
+            await UniTask.Delay(System.TimeSpan.FromSeconds(gateRevealDelay), cancellationToken: skip.Token);
 
             var cam = GameCameraController.Instance;
             if (cam == null || player == null)
@@ -346,14 +433,69 @@ public class StartRoomGate : MonoBehaviour
 
             await cam.PlayOnboardingRevealAsync(
                 target, worldOffset, gateRevealLookHeight,
-                gateRevealDurations.x, gateRevealDurations.y, gateRevealDurations.z, player, ct);
+                gateRevealDurations.x, gateRevealDurations.y, gateRevealDurations.z, player, skip.Token);
         }
         catch (System.OperationCanceledException) { }
         finally
         {
+            bool skipped = skip.IsCancellationRequested && !ct.IsCancellationRequested;
+            skip.Cancel();   // 넘김 감시를 멈춘다
+            if (hint != null) Destroy(hint);
+            if (skipped) OpenSealDoorAsync().Forget();   // 넘겼다 — 문은 바로(가드가 늦게 오는 예약 열기를 막는다)
             if (pc != null) UnfreezePlayer();
         }
     }
+
+    /// <summary>11-02 Q16 연출 중 F — 서약을 확정한 키가 바로 읽히지 않게 <see cref="SkipGrace"/> 뒤부터.</summary>
+    private static async UniTaskVoid WatchSkipAsync(System.Threading.CancellationTokenSource skip, GameObject hint)
+    {
+        var token = skip.Token;
+        try
+        {
+            await UniTask.Delay(System.TimeSpan.FromSeconds(SkipGrace), DelayType.UnscaledDeltaTime, cancellationToken: token);
+            while (!token.IsCancellationRequested)
+            {
+                // 창(시작 선물 · 대사 등)이 입력을 막는 동안엔 안내를 숨기고 F도 받지 않는다 — 그 F는 창의 것(11-02 실측)
+                bool blocked = UIInputGate.Blocked;
+                if (hint != null && hint.activeSelf == blocked) hint.SetActive(!blocked);
+                if (!blocked && Input.GetKeyDown(KeyCode.F)) { skip.Cancel(); return; }
+                await UniTask.Yield(PlayerLoopTiming.Update, token);
+            }
+        }
+        catch (System.OperationCanceledException) { }
+    }
+
+    /// <summary>11-02 Q16 오른쪽 아래 작은 「[F] 넘기기」(얇은 글꼴) — 연출이 끝나면 걷는다.</summary>
+    private static GameObject ShowSkipHint()
+    {
+        var go = new GameObject("GateRevealSkipHint");
+        var canvas = go.AddComponent<Canvas>();
+        canvas.renderMode   = RenderMode.ScreenSpaceOverlay;
+        canvas.sortingOrder = UISortingOrder.Cinematic;
+        var scaler = go.AddComponent<CanvasScaler>();
+        scaler.uiScaleMode         = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+        scaler.referenceResolution = new Vector2(1920f, 1080f);
+        scaler.matchWidthOrHeight  = 0.5f;
+
+        var textGO = new GameObject("Text", typeof(RectTransform));
+        textGO.transform.SetParent(go.transform, false);
+        var rt = (RectTransform)textGO.transform;
+        rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(1f, 0f);
+        rt.anchoredPosition = new Vector2(-64f, 56f);
+        rt.sizeDelta = new Vector2(360f, 48f);
+        var tmp = textGO.AddComponent<TextMeshProUGUI>();
+        var thin = ThinFont();
+        if (thin != null) tmp.font = thin;
+        tmp.fontSize  = 26f;
+        tmp.alignment = TextAlignmentOptions.BottomRight;
+        tmp.color     = new Color(0.95f, 0.93f, 0.88f, 0.85f);
+        tmp.text      = "<color=#E8C77A>[F]</color> 넘기기";
+        tmp.raycastTarget = false;
+        return go;
+    }
+
+    /// <summary>얇은 본문체 — 공용 길(<see cref="UICodeOverlay.ThinFont"/> · 11-05 흐린 16pt 가변 글꼴 대신 톤 Light 90pt).</summary>
+    private static TMP_FontAsset ThinFont() => UICodeOverlay.ThinFont();
 
     /// <summary>DoorEdge → 게이트 로컬 기준 통로가 뻗는 방향(BuildDoorCorridor의 outward와 동일 규약).</summary>
     private static Vector3 CorridorLocalDir(DoorEdge edge) => edge switch
@@ -411,6 +553,78 @@ public class StartRoomGate : MonoBehaviour
             lintel.localPosition = new Vector3(0f, _gateHeight + ps.y * 0.5f, 0f);
             lintel.localScale    = new Vector3(_gateWidth, ps.y, ps.z);
         }
+
+        EnsureGateFrame(create: false);   // 이미 선 문틀만 크기에 다시 맞춘다(Awake는 팔레트 주입 전이다)
+    }
+
+    // 문틀(10-07) — 전투방 출구와 같은 팔레트 문틀. 프리팹은 20×12 m 개구부 기준 · 피벗 = 개구부 가운데(RunFlowController.SpawnGateFrame과 같은 규약).
+    private const float FrameRefW = 20f;
+    private const float FrameRefH = 12f;
+    private const float LintelClearance = 1.04f;                                    // 상인방 아랫면 = 문 꼭대기 × 이 값
+    private const float GateTorchIntensity = 2.5f;                                  // 방 벽 횃불과 같은 줄(HDRP 원본 51.7 — 10-06 입구 과노출)
+    private static readonly Color GateTorchColor = new Color(1f, 0.72f, 0.45f);
+    private readonly List<(Transform torch, Vector3 pos, Vector3 scale)> _frameTorches = new();   // 문틀 횃불 원래 자리 · 크기(배율을 바꿔도 겹쳐 쌓이지 않게)
+
+    /// <summary>
+    /// 대기방 문에 팔레트 문틀을 세운다(사용자 10-07 「대기방 입구도 신경써야 해」 — 회색 캡슐 기둥 · 큐브 상인방이 그대로 보였다).
+    /// <paramref name="create"/> = 없으면 세운다(주입 뒤 첫 Update) · false면 이미 선 문틀만 크기에 맞춘다(ResizeGate).
+    /// 문틀이 서면 원시 도형 기둥 · 상인방은 렌더러만 끈다(위치 · 충돌은 그대로). 팔레트에 문틀이 없으면 지금처럼 둔다.
+    /// </summary>
+    private void EnsureGateFrame(bool create)
+    {
+        var frame = transform.Find("GateFrame");
+        if (frame == null)
+        {
+            if (!create) return;
+            var palette     = _injectedCorridorPalette != null ? _injectedCorridorPalette : startCorridorPalette;
+            var framePrefab = palette != null ? palette.GateFramePrefab : null;
+            if (framePrefab == null) return;
+            var go = Instantiate(framePrefab, transform);
+            go.name = "GateFrame";
+            foreach (var torch in go.GetComponentsInChildren<Light>(true))
+            {
+                torch.intensity = Mathf.Min(torch.intensity, GateTorchIntensity);
+                torch.color     = GateTorchColor;
+            }
+            foreach (var col in go.GetComponentsInChildren<Collider>()) Destroy(col);   // 통과 판정은 게이트 트리거가 맡는다
+            frame = go.transform;
+            _frameTorches.Clear();
+            foreach (var name in new[] { "Torch_L", "Torch_R" })
+                if (frame.Find(name) is Transform torch) _frameTorches.Add((torch, torch.localPosition, torch.localScale));
+        }
+        frame.localRotation = Quaternion.identity;
+
+        // 가로 기준 배율(전투방 문틀과 같은 규약)만 쓰면 대기방 개구부(세로가 긴 6.5×5 m)에선 상인방이
+        // 문 꼭대기가 아니라 문 허리(약 4 m)를 지나고 문틀이 바닥에서 0.55 m 떠 있었다(10-07 실측).
+        // → 상인방 아랫면이 문 위에 오도록 배율을 키우고 문틀 바닥을 개구부 바닥에 붙인다. 기둥은 벽 속으로 들어가 안 보인다.
+        float kw = Mathf.Min(_gateWidth / FrameRefW, _gateHeight / FrameRefH);
+        float k  = kw;
+        var lintel = frame.Find("Lintel");
+        if (lintel != null)
+        {
+            frame.localPosition = Vector3.zero;
+            frame.localScale    = Vector3.one;
+            float bottom = float.MaxValue;
+            foreach (var r in lintel.GetComponentsInChildren<Renderer>())
+                bottom = Mathf.Min(bottom, frame.InverseTransformPoint(r.bounds.min).y);
+            float fromFloor = bottom + FrameRefH * 0.5f;   // 배율 1 · 문틀 바닥 기준 상인방 아랫면 높이
+            if (bottom < float.MaxValue && fromFloor > 0.01f) k = Mathf.Max(kw, _gateHeight * LintelClearance / fromFloor);
+        }
+        frame.localScale    = new Vector3(k, k, k);
+        frame.localPosition = new Vector3(0f, FrameRefH * 0.5f * k, 0f);   // 문틀 바닥 = 개구부 바닥(피벗은 문틀 가운데)
+
+        // 횃불은 가로 기준 배율의 자리 · 크기 그대로 — 키운 문틀을 따라 벽 속으로 들어가거나 커지지 않게(바닥 높이는 그대로).
+        float tk = kw / k;
+        foreach (var (torch, pos, scale) in _frameTorches)
+        {
+            if (torch == null) continue;
+            torch.localPosition = new Vector3(pos.x * tk, pos.y, pos.z * tk);
+            torch.localScale    = scale * tk;
+        }
+
+        foreach (var name in new[] { "Pillar_L", "Pillar_R", "Lintel" })
+            if (transform.Find(name) is Transform t)
+                foreach (var r in t.GetComponentsInChildren<Renderer>()) r.enabled = false;
     }
 
     private void ApplyCategoryColor()
@@ -475,7 +689,7 @@ public class StartRoomGate : MonoBehaviour
                 return;
             }
             // 서약 제단을 완료해야 문이 열리고 통과 가능(문이 닫힌 채 지나가는 것 방지).
-            if (requireCovenantForGate && !_covenantDone)
+            if (CovenantRequiredNow && !_covenantDone)
             {
                 if (notReadyIndicator != null) notReadyIndicator.SetActive(true);
                 Debug.LogWarning("[StartRoomGate] 서약 미완료 — 게이트 통과 불가");
@@ -563,7 +777,7 @@ public class StartRoomGate : MonoBehaviour
     {
         var bootstrapper = GameRunBootstrapper.Instance;
 
-        // [서약 폐기] 사전제작 서약 예약(PlayerLoadout.ReservedCovenants) 적용을 폐기.
+        // [서약 폐기] 사전제작 서약 예약(구 PlayerLoadout 서약 예약 API) 적용을 폐기 — 해당 API도 삭제됨.
         // 서약 획득은 챕터 시작 대기방의 조립 서약 제단(WorldCovenantAltar)으로 일원화됨.
 
         // 플레이어 이동 복구
@@ -573,7 +787,7 @@ public class StartRoomGate : MonoBehaviour
         if (bootstrapper != null)
             await bootstrapper.StartProcGenRunAsync();
 
-        UIRootBootstrapper.Instance?.SetHudStartRoomSuppressed(false);
+        UIRootBootstrapper.Instance?.RevealHudAsync(0.6f).Forget();
     }
 
     // ── Player freeze helpers ─────────────────────────────────────

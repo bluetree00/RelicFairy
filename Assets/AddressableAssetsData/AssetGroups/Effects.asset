@@ -15,46 +15,6 @@ MonoBehaviour:
   m_GroupName: Effects
   m_GUID: 9312e00a4bcb9af4bb0b7e7c943aa1c8
   m_SerializeEntries:
-  - m_GUID: 63e8dd4e6545e2541b0b3fc31c548509
-    m_Address: ProcGatePortal
-    m_ReadOnly: 0
-    m_SerializedLabels: []
-    FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: 7729da45929289440920f837ba94356b
-    m_Address: vfx_gawain_noon
-    m_ReadOnly: 0
-    m_SerializedLabels: []
-    FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: ae002e2c60220eb40b2e208979e6af87
-    m_Address: vfx_gawain_noon_sun
-    m_ReadOnly: 0
-    m_SerializedLabels: []
-    FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: f6dec892bf19f7641bf928b5799acd28
-    m_Address: vfx_gawain_meteor_fall
-    m_ReadOnly: 0
-    m_SerializedLabels: []
-    FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: 41c6cf460272cbc42bac60a67095f27b
-    m_Address: vfx_gawain_solar_impact
-    m_ReadOnly: 0
-    m_SerializedLabels: []
-    FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: 20cd848ce0a9abd429dd593fb90179bf
-    m_Address: vfx_lancelot_frenzy
-    m_ReadOnly: 0
-    m_SerializedLabels: []
-    FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: 198865771bd44f0408d1f9021987908c
-    m_Address: vfx_lancelot_cursed
-    m_ReadOnly: 0
-    m_SerializedLabels: []
-    FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: 61227a6b4f61dda42b934defae1450db
-    m_Address: vfx_lancelot_judgment
-    m_ReadOnly: 0
-    m_SerializedLabels: []
-    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 026db729cc472d143869e7605498ec72
     m_Address: KatanaDashMuzzle
     m_ReadOnly: 0
@@ -62,6 +22,11 @@ MonoBehaviour:
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 052066e230b9bf94c862cd214264425d
     m_Address: SlashLine
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 058c6c6f7bee2fc45a91fbdb528a9035
+    m_Address: PhantomDanceFinish
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
@@ -80,6 +45,11 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 0cb3807c7fb4e1845b97e66f3996f66c
+    m_Address: RangedPartsExplosion
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 1584d28db5567d043bb9167c8a9052ae
     m_Address: VFX_Burn
     m_ReadOnly: 0
@@ -95,6 +65,16 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 1977fc844cb969a44866c4dcd32996d1
+    m_Address: MonsterDeathBurst
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 198865771bd44f0408d1f9021987908c
+    m_Address: vfx_lancelot_cursed
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 1be2572052efd584296895036cceb277
     m_Address: BowQMuzzleFlash
     m_ReadOnly: 0
@@ -102,6 +82,11 @@ MonoBehaviour:
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 1c3dac94110955943a4e5707f432c392
     m_Address: KnifeHit
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 20cd848ce0a9abd429dd593fb90179bf
+    m_Address: vfx_lancelot_frenzy
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
@@ -140,6 +125,11 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 3060c710bea5b02458ff81b0f7bfe3c5
+    m_Address: DungeonSpaceSet
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 33921697d23d94e49b30e02de1aee7e2
     m_Address: VFX_Wet
     m_ReadOnly: 0
@@ -170,6 +160,21 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 413e42b5ba160154bb95ad2c894bcff7
+    m_Address: ElementVfxRegistry
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 41c6cf460272cbc42bac60a67095f27b
+    m_Address: vfx_gawain_solar_impact
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 45844c2f40560304f91d70f1d34d1d54
+    m_Address: KatanaDelayedCut
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 469bcc0c68b19764388994d3f0b7f301
     m_Address: GreatswordSlash
     m_ReadOnly: 0
@@ -185,6 +190,11 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 565d5c7e890524194b9ab00c631edaf0
+    m_Address: GreatswordGroundCrack
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 5740ae2e014a8b14886dad7e67951070
     m_Address: NovaOrangeHit
     m_ReadOnly: 0
@@ -197,6 +207,16 @@ MonoBehaviour:
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 6028b5b4fbbf45e45a362de709aa2e18
     m_Address: IasenLaserTrail
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 61227a6b4f61dda42b934defae1450db
+    m_Address: vfx_lancelot_judgment
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 63e8dd4e6545e2541b0b3fc31c548509
+    m_Address: ProcGatePortal
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
@@ -220,6 +240,16 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 6e37f362b49b90549898b339f0cd3101
+    m_Address: Run/StairwaySet
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 6ef35fa36e3a65043b2d800600204bdd
+    m_Address: GreatswordHitImpact
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 74c549d1b06b6b140a1fd9536eea637f
     m_Address: BasicSlashBlue
     m_ReadOnly: 0
@@ -235,6 +265,16 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 7729da45929289440920f837ba94356b
+    m_Address: vfx_gawain_noon
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 79087d5297e6a6646841e30ff21f351d
+    m_Address: Run/Drops/CurrencyVisualSet
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 7da8ecb735d1f8441886770867e8e631
     m_Address: GreatswordEFinish
     m_ReadOnly: 0
@@ -242,6 +282,11 @@ MonoBehaviour:
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 7f11cfb7c95c8df45beb2209791430c4
     m_Address: IasenFinishFlash
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 7fb53264924cccf40957d50cddfdc266
+    m_Address: NamelessBeam
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
@@ -261,6 +306,11 @@ MonoBehaviour:
     m_SerializedLabels:
     - default
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 88dd9c4a8854b804186fda4318305ba0
+    m_Address: NamelessCut
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 90b685dd555e0c848806f1fb6209e1e9
     m_Address: BowEProjectile
     m_ReadOnly: 0
@@ -276,11 +326,6 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: 413e42b5ba160154bb95ad2c894bcff7
-    m_Address: ElementVfxRegistry
-    m_ReadOnly: 0
-    m_SerializedLabels: []
-    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: a2ab56839e1c9504ea9d141e95d0b16b
     m_Address: DieEffect_01
     m_ReadOnly: 0
@@ -289,6 +334,16 @@ MonoBehaviour:
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: a73108d561dbdf34ba462e73e97ed541
     m_Address: KatanaLightningBurst
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: aa7f91c6190ce6540a0b18ab3483498d
+    m_Address: NamelessBeamMuzzle
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: ae002e2c60220eb40b2e208979e6af87
+    m_Address: vfx_gawain_noon_sun
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
@@ -327,8 +382,23 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: c0a10ec29a7e09647a6e47bd3474d280
+    m_Address: Run/Fx/RunFxSet
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: cab22952fbb160641be425b713d28514
     m_Address: HitSpark
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: caec623dd0dc32042b8a7be0b3e5d1af
+    m_Address: vfx_form_windcut
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: cd5def2bb4f6b4e4ab15ba0b6f35b29d
+    m_Address: GawainSolarHit
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
@@ -342,6 +412,11 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: d4be339cf2250de4696c7b598a6d3fa9
+    m_Address: NamelessBeamHit
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: d6042f989cc140942a980eadd962e2db
     m_Address: OrangeExplosion
     m_ReadOnly: 0
@@ -352,11 +427,26 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: df21b8a649ddcc845b93de8025fd4923
+    m_Address: CovenantVfxSet
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: df8384e9e946c054099e3b4a01b82abc
     m_Address: FrontAttackHit
     m_ReadOnly: 0
     m_SerializedLabels:
     - default
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: df8bef245b1373047a1e1320f5ed6ac2
+    m_Address: HolySlashFinish
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: dfb11343e1f738848a39590c5e36c883
+    m_Address: NamelessIasenFinish
+    m_ReadOnly: 0
+    m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: e23741b3f14f27e46a31d8d542a2033e
     m_Address: BowChargeEffect
@@ -365,6 +455,11 @@ MonoBehaviour:
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: e23b7d274b5414540ae6eedee155727c
     m_Address: VFX_Poison
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: e2d56be574ad63c4c8cf543eb99feb78
+    m_Address: vfx_form_windcut_red
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
@@ -380,7 +475,7 @@ MonoBehaviour:
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: ec3f674830402cc45bce805cf6493db7
-    m_Address: GreatswordImpact
+    m_Address: SwordStrikeFlash
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
@@ -391,6 +486,11 @@ MonoBehaviour:
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: f5507a8c6a22c404ab324980c4e8a11b
     m_Address: GreatswordHit
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: f6dec892bf19f7641bf928b5799acd28
+    m_Address: vfx_gawain_meteor_fall
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0

@@ -10,6 +10,8 @@ public class DragonBreathSweepPatternSO : BossPatternSO
     [Header("Air Animation")]
     [SerializeField] private string _airChaseLeftStateName = "AirChaseLeft";
     [SerializeField] private string _airChaseRightStateName = "AirChaseRight";
+    [Tooltip("마무리(잔불·메테오 소멸 대기) 동안 아레나 안쪽 가장자리 상공에서 정지 비행하는 상태")]
+    [SerializeField] private string _hoverStateName = "URFlyStand";
 
     [Header("Flight")]
     [SerializeField] private float _hideHeight = 6f;
@@ -46,17 +48,23 @@ public class DragonBreathSweepPatternSO : BossPatternSO
     [SerializeField] private float _flameBreathBaseWidth = 5f;
     [SerializeField] private float _flameBreathScale = 1f;
     [SerializeField] private float _breathHorizReach = 0f;
+    [Tooltip("Effect_19 원본(배율 1)에서 눈에 보이는 불줄기 반폭(m) — 판정 반폭(경고 행 수 × 셀 ÷ 2)에 맞춰 가로만 늘리는 기준. 에디터에서 실측 후 조정")]
+    [SerializeField] private float _flameBreathVisualHalfWidth = 3.5f;
 
     [Header("Flame Tsunami")]
     [SerializeField] private GameObject _flameTsunamiPrefab;
     [SerializeField] private int _tsunamiColInterval = 3;
     [SerializeField] private float _tsunamiScale = 0.2f;
+    [Tooltip("Effect_51 원본(배율 1)의 불길 원 반경(m, 프리팹 Circle 12.5) — 잔불 가로를 판정 반폭까지 늘리는 기준")]
+    [SerializeField] private float _tsunamiVisualRadius = 12.5f;
     [Tooltip("바닥에 남는 불길 이펙트가 생성될 때 재생할 사운드")]
     [SerializeField] private AudioClip _residualFireSfx;
 
     [Header("Damage")]
     [SerializeField] private int _breathDamage = 20;
+    [SerializeField] private float _breathDamageMultiplier = 1.5f;
     [SerializeField] private int _tsunamiDamage = 10;
+    [SerializeField] private float _tsunamiDamageMultiplier = 0.5f;
     [SerializeField] private float _tsunamiDuration = 5f;
     [SerializeField] private float _tsunamiTickInterval = 1f;
     [Tooltip("브레스 파티클 도달 지연 보정: 기하학 계산이 비주얼보다 빨리 잡히는 경우 증가 (셀 단위)")]
@@ -101,6 +109,7 @@ public class DragonBreathSweepPatternSO : BossPatternSO
 
     public string AirChaseLeftStateName => _airChaseLeftStateName;
     public string AirChaseRightStateName => _airChaseRightStateName;
+    public string HoverStateName => _hoverStateName;
     public float HideHeight => _hideHeight;
     public float FlySpeed => _flySpeed;
     public int WarningRowCount => _warningRowCount;
@@ -122,12 +131,16 @@ public class DragonBreathSweepPatternSO : BossPatternSO
     public float BreathPreviewAngle     => _breathPreviewAngle;
     public float BreathHorizReach => _breathHorizReach;
     public float FlameBreathScale => _flameBreathScale;
+    public float FlameBreathVisualHalfWidth => _flameBreathVisualHalfWidth;
     public GameObject FlameTsunamiPrefab => _flameTsunamiPrefab;
     public int TsunamiColInterval => _tsunamiColInterval;
     public float TsunamiScale => _tsunamiScale;
+    public float TsunamiVisualRadius => _tsunamiVisualRadius;
     public AudioClip ResidualFireSfx => _residualFireSfx;
     public int BreathDamage => _breathDamage;
+    public float BreathDamageMultiplier => _breathDamageMultiplier;
     public int TsunamiDamage => _tsunamiDamage;
+    public float TsunamiDamageMultiplier => _tsunamiDamageMultiplier;
     public float TsunamiDuration => _tsunamiDuration;
     public float TsunamiTickInterval => _tsunamiTickInterval;
     public float TsunamiLagCells    => _tsunamiLagCells;
@@ -180,19 +193,23 @@ internal sealed class DragonBreathSweepState : FullLockState<DragonBreathSweepPa
         public float Timer;
         public float TickTimer;
         public int SweepIndex;
+        public GameObject   GuideGo;    // 판정 사각형 바닥 표시(10-08 점검)
+        public MeshRenderer GuideMr;
+        public Material     GuideMat;
     }
 
     private struct ScorchEntry
     {
-        public GameObject Go;
+        public GameObject  Go;
+        public MeshRenderer Mr;
+        public Material    OwnedMat; // null for BossEffectPool items
         public float Timer;
         public float MaxTimer;
     }
 
     private struct MeteorEntry
     {
-        public List<GameObject> WarnTiles;
-        public List<Material>   WarnMats;
+        public GameObject WarnCircle;   // 예고 원 = 판정 원(11-02 Q31 — 예전 정사각 3×3 · 5×5는 둥근 폭발 밖 모서리도 맞았다)
         public GameObject Projectile;
         public Vector3 LandPos;
         public float WarnTimer;
@@ -200,17 +217,18 @@ internal sealed class DragonBreathSweepState : FullLockState<DragonBreathSweepPa
         public bool  Falling;
         public bool  ImpactApplied;
         public bool  Landed;
-        public int   HalfR; // 경고/피격 범위 반경: 1=3×3, 2=5×5
+        public int   HalfR; // 경고/피격 범위 반경(칸): 1 · 2
     }
 
     private const float FlyThroughPadding   = 3f;
     private const float FlyToStartTolerance = 1.5f;
-    private const float FlyOffscreenPadding = 40f;
+    private const float InnerHoverMargin    = 4f;   // 마무리 정지 비행 — 아레나 가장자리에서 안쪽으로(m)
 
     private Phase _phase;
     private float _timer;
     private int   _sweepIndex;
     private int   _nextColIndex;
+    private bool  _breathHit;   // 이번 휩쓸기에 이미 맞음 — 진행 방향으로 달리면 이웃 열에서 또 맞았다(10-08 점검)
     private int   _totalCols;
 
     private float _beamLength;
@@ -223,7 +241,9 @@ internal sealed class DragonBreathSweepState : FullLockState<DragonBreathSweepPa
     private Vector3 _sweepDir   = Vector3.right;
     private Vector3 _sweepRight = Vector3.forward;
     private Vector3 _laneCenter;
+    private Vector3 _sweepRootPos;   // 휩쓸기 가상 경로(레인 기준, 벽 밖에서 시작 · 끝) — 판정은 이 위치로, 몸은 벽 안에 가둔 자리로(10-03)
 
+    private bool     _hovering;
     private bool     _animSlowActive;
     private Animator _savedAnimator;
     private int      _revealedTileCount;
@@ -232,10 +252,13 @@ internal sealed class DragonBreathSweepState : FullLockState<DragonBreathSweepPa
 
     private static Texture2D s_ScorchTex;
     private static Material  s_ScorchMat;
+    private static readonly Color TsunamiGuideColor = new Color(1f, 0.1f, 0.1f, 0.35f);   // 잔불 판정 칸 — 판정 색(PatternGuideHelper.Active)을 옅게(10-08 점검)
 
     private readonly List<Vector2Int>   _warnCells = new();
     private readonly List<GameObject>   _warnTiles = new();
     private readonly List<Material>     _warnMats  = new();
+    private readonly List<MeshRenderer> _warnMrs   = new();
+    private int _passedWarnCount;   // 앞에서부터 걷은 레인 예고 칸 수 — 불줄기가 다 지나간 칸(10-08 점검)
     private readonly List<TsunamiEntry> _tsunamis  = new();
     private readonly List<ScorchEntry>  _scorches  = new();
     private readonly List<MeteorEntry>  _meteors   = new();
@@ -244,6 +267,7 @@ internal sealed class DragonBreathSweepState : FullLockState<DragonBreathSweepPa
     private bool  _cameraReturned;
 
     private GameObject  _flameBreathGo;
+    private GameObject  _followLightGo;
     private Light       _followLight;
     private AudioSource _flameBreathAudioSource;
     private GameObject  _playerAuraInstance;
@@ -259,6 +283,7 @@ internal sealed class DragonBreathSweepState : FullLockState<DragonBreathSweepPa
         RestoreDragonSpeedDirect();
         CleanupWarn();
         CleanupFollowLight();
+        if (_followLightGo != null) { Object.Destroy(_followLightGo); _followLightGo = null; _followLight = null; }
         CleanupFlameBreath();
         CleanupAllTsunamis();
         CleanupAllScorches();
@@ -276,6 +301,7 @@ internal sealed class DragonBreathSweepState : FullLockState<DragonBreathSweepPa
     {
         _phase             = Phase.FlyToStart;
         _timer             = 0f;
+        _hovering          = false;
         _sweepIndex        = 0;
         _nextColIndex      = 0;
         _currentFlyAnim    = null;
@@ -288,7 +314,7 @@ internal sealed class DragonBreathSweepState : FullLockState<DragonBreathSweepPa
         _cameraReturned    = false;
         if (ctx.Agent != null) ctx.Agent.enabled = false;
         if ((ctx.Monster as IBoss)?.Blackboard is DragonBossBlackboard bb)
-            bb.LeapCooldown = Data.Cooldown;
+            bb.PassiveMeteorSuppressed = true;   // 휩쓸기 운석에 수동 운석까지 겹쳐 초당 20개 가까이 떨어졌다 — Exit에서 푼다(10-08 점검)
 
         if (Data.BreathHorizReach > 0f)
         {
@@ -325,6 +351,11 @@ internal sealed class DragonBreathSweepState : FullLockState<DragonBreathSweepPa
 
     public override void Exit(MonsterContext ctx)
     {
+        if ((ctx.Monster as IBoss)?.Blackboard is DragonBossBlackboard exitBb)
+        {
+            exitBb.LeapCooldown            = Data.Cooldown;
+            exitBb.PassiveMeteorSuppressed = false;
+        }
         RestoreDragonSpeed(ctx);
         CleanupWarn();
         CleanupFollowLight();
@@ -347,7 +378,7 @@ internal sealed class DragonBreathSweepState : FullLockState<DragonBreathSweepPa
         UpdateLivingTsunamis(ctx);
         UpdateLivingScorches();
 
-        Vector3 targetPos = GetSweepStartPosition(ctx);
+        Vector3 targetPos = KeepBodyInside(ctx, GetSweepStartPosition(ctx));
         Vector3 toTarget  = targetPos - ctx.Transform.position;
         toTarget.y = 0f;
 
@@ -377,7 +408,7 @@ internal sealed class DragonBreathSweepState : FullLockState<DragonBreathSweepPa
         // 도착 시점의 플레이어 위치로 레인 중심 재계산 → 비행 중 플레이어 이동 반영
         UpdateLaneCenterToPlayer(ctx);
 
-        ctx.Transform.SetPositionAndRotation(GetSweepStartPosition(ctx),
+        ctx.Transform.SetPositionAndRotation(KeepBodyInside(ctx, GetSweepStartPosition(ctx)),
             Quaternion.LookRotation(_sweepDir, Vector3.up));
         SpawnWarnTilesSorted(ctx);
         _revealedTileCount = 0;
@@ -402,7 +433,7 @@ internal sealed class DragonBreathSweepState : FullLockState<DragonBreathSweepPa
         PickSweepLine(ctx);
         // 2번째/3번째 sweep: 텔레포트 후 짧은 경고장판만 표시 (탑뷰·슬로우 없음)
         ctx.Transform.SetPositionAndRotation(
-            GetSweepStartPosition(ctx), Quaternion.LookRotation(_sweepDir, Vector3.up));
+            KeepBodyInside(ctx, GetSweepStartPosition(ctx)), Quaternion.LookRotation(_sweepDir, Vector3.up));
         SpawnWarnTilesSorted(ctx);
         _revealedTileCount = 0;
         _phase = Phase.Warning;
@@ -422,7 +453,7 @@ internal sealed class DragonBreathSweepState : FullLockState<DragonBreathSweepPa
         {
             if (_warnMats[_revealedTileCount] != null)
             {
-                Color fireBase = DragonBossVisualHelper.GetElementColor(DragonBossBlackboard.DragonElement.Fire);
+                Color fireBase = PatternGuideHelper.AttackFill;   // (10-23 가이드 색 통일)
                 _warnMats[_revealedTileCount].color = new Color(fireBase.r, fireBase.g, fireBase.b, Data.WarningColor.a);
             }
             _revealedTileCount++;
@@ -430,9 +461,10 @@ internal sealed class DragonBreathSweepState : FullLockState<DragonBreathSweepPa
 
         if (_timer < warnDur) return;
 
-        CleanupWarn();
+        // 레인 예고는 불줄기가 그 칸을 다 지날 때까지 남긴다(ClearPassedWarnTiles) — 예전엔 불을 뿜는 순간 통째로 꺼져 휩쓸기 내내 바닥이 비었다(10-08 점검)
+        _sweepRootPos = GetSweepStartPosition(ctx);
         ctx.Transform.SetPositionAndRotation(
-            GetSweepStartPosition(ctx), Quaternion.LookRotation(_sweepDir, Vector3.up));
+            KeepBodyInside(ctx, _sweepRootPos), Quaternion.LookRotation(_sweepDir, Vector3.up));
         PlayAnim(ctx, ResolveAirChaseAnim(ctx));
         CreateFollowLight(ctx);
         SpawnFlameBreath(ctx);
@@ -450,6 +482,7 @@ internal sealed class DragonBreathSweepState : FullLockState<DragonBreathSweepPa
             _meteorSpawnTimer = 0f;
         }
         _nextColIndex  = 0;
+        _breathHit     = false;
         _phase = Phase.Sweep;
         _timer = 0f;
     }
@@ -462,7 +495,7 @@ internal sealed class DragonBreathSweepState : FullLockState<DragonBreathSweepPa
         UpdateLivingTsunamis(ctx);
         UpdateLivingScorches();
 
-        float tipProj = Vector3.Dot(ctx.Transform.position - _laneCenter, _sweepDir) + _horizontalReach;
+        float tipProj = Vector3.Dot(_sweepRootPos - _laneCenter, _sweepDir) + _horizontalReach;
 
         // 첫 sweep 슬로우: 경고장판 1/5 지점 도달 시 드래곤 애니 속도만 복원 (카메라는 패턴 종료 시 복귀)
         if (_sweepIndex == 0 && _animSlowActive && tipProj >= _slowUntilProj)
@@ -474,6 +507,7 @@ internal sealed class DragonBreathSweepState : FullLockState<DragonBreathSweepPa
             if (tipProj < colProj + Data.TsunamiLagCells * DragonBossRoomContext.CellSize) break;
 
             ApplyBreathDamage(ctx, colProj);
+            ClearPassedWarnTiles(colProj);
 
             int interval = Mathf.Max(1, Data.TsunamiColInterval);
             if (_nextColIndex % interval == 0)
@@ -490,6 +524,7 @@ internal sealed class DragonBreathSweepState : FullLockState<DragonBreathSweepPa
 
         CleanupFlameBreath();
         CleanupFollowLight();
+        CleanupWarn();   // 마지막 열까지 지나 다 걷혔다 — 남은 목록만 비운다
         _sweepIndex++;
 
         if (_sweepIndex < Mathf.Max(1, Data.SweepCount))
@@ -506,7 +541,7 @@ internal sealed class DragonBreathSweepState : FullLockState<DragonBreathSweepPa
     {
         UpdateLivingTsunamis(ctx);
         UpdateLivingScorches();
-        MoveDragonOffscreen(ctx);
+        MoveDragonToInnerHover(ctx);
         // 잔불 + 공중 메테오가 모두 소멸할 때까지 대기
         if (_tsunamis.Count != 0 || _meteors.Count != 0) return;
 
@@ -540,13 +575,12 @@ internal sealed class DragonBreathSweepState : FullLockState<DragonBreathSweepPa
         _warnCells.Clear();
         float minProj         = float.PositiveInfinity;
         float maxProj         = float.NegativeInfinity;
-        float paddedHalfWidth = _halfLaneWidth + DragonBossRoomContext.CellSize * 0.5f;
-
+        // 칸 중심이 반폭 안인 칸만(판정과 같은 폭 — 위와 같다)
         foreach (var cell in DragonBossRoomContext.GetInteriorCells())
         {
             Vector3 delta = DragonBossRoomContext.CellToWorld(cell.x, cell.y, 0f) - _laneCenter;
             float   perp  = Mathf.Abs(Vector3.Dot(delta, _sweepRight));
-            if (perp > paddedHalfWidth) continue;
+            if (perp > _halfLaneWidth) continue;
 
             float proj = Vector3.Dot(delta, _sweepDir);
             minProj    = Mathf.Min(minProj, proj);
@@ -590,14 +624,13 @@ internal sealed class DragonBreathSweepState : FullLockState<DragonBreathSweepPa
         _warnCells.Clear();
         float minProj = float.PositiveInfinity;
         float maxProj = float.NegativeInfinity;
-        float paddedHalfWidth = _halfLaneWidth + DragonBossRoomContext.CellSize * 0.5f;
-
+        // 칸 중심이 반폭 안인 칸만 — 칸 끝이 반폭 + 반 칸(판정과 같은 폭)까지 덮는다(10-13 검증: 칸은 ±8.5, 판정은 ±7.5였다)
         foreach (var cell in DragonBossRoomContext.GetInteriorCells())
         {
             Vector3 world = DragonBossRoomContext.CellToWorld(cell.x, cell.y, 0f);
             Vector3 delta = world - _laneCenter;
             float perp = Mathf.Abs(Vector3.Dot(delta, _sweepRight));
-            if (perp > paddedHalfWidth) continue;
+            if (perp > _halfLaneWidth) continue;
 
             float proj = Vector3.Dot(delta, _sweepDir);
             minProj = Mathf.Min(minProj, proj);
@@ -632,28 +665,21 @@ internal sealed class DragonBreathSweepState : FullLockState<DragonBreathSweepPa
             return pa.CompareTo(pb);
         });
 
-        var shader = Shader.Find("Sprites/Default")
-                  ?? Shader.Find("Universal Render Pipeline/Particles/Unlit");
-
-        float fallbackY = ctx.Runtime.SpawnPosition.y;
+        // 바닥은 평탄하므로 레인 중심 1회만 레이캐스트 후 전 타일에 재사용
+        float floorY = GetFloorY(_laneCenter, ctx) + 0.05f;
+        Color fireBase = PatternGuideHelper.AttackFill;   // (10-23 가이드 색 통일) 예고 칸 — 불 색은 이펙트만
         foreach (var cell in _warnCells)
         {
             Vector3 pos = DragonBossRoomContext.CellToWorld(cell.x, cell.y, 0f);
-            pos.y = GetFloorY(pos, ctx) + 0.05f;
-            var go = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            pos.y = floorY;
+            var (go, mr, mat) = QuadTilePool.Rent();
             go.name = "BreathSweepWarn";
-            Object.Destroy(go.GetComponent<MeshCollider>());
             go.transform.SetPositionAndRotation(pos, Quaternion.Euler(90f, 0f, 0f));
             go.transform.localScale = Vector3.one;
-            var mr = go.GetComponent<MeshRenderer>();
-            mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            mr.receiveShadows    = false;
-            Color fireBase = DragonBossVisualHelper.GetElementColor(DragonBossBlackboard.DragonElement.Fire);
-            var mat = new Material(shader);
             mat.color = new Color(fireBase.r, fireBase.g, fireBase.b, 0f);
-            mr.material = mat;
             _warnTiles.Add(go);
             _warnMats.Add(mat);
+            _warnMrs.Add(mr);
         }
     }
 
@@ -661,16 +687,52 @@ internal sealed class DragonBreathSweepState : FullLockState<DragonBreathSweepPa
     {
         Vector3 target = _laneCenter + _sweepDir * _flyThroughEndProj;
         target.y = ctx.Runtime.SpawnPosition.y + Data.HideHeight;
-        ctx.Transform.position = Vector3.MoveTowards(
-            ctx.Transform.position, target, Data.FlySpeed * Time.deltaTime);
+        _sweepRootPos = Vector3.MoveTowards(_sweepRootPos, target, Data.FlySpeed * Time.deltaTime);
+        // 레인은 벽 밖(시작 −7 m · 끝 +3 m)까지 지나가지만 몸은 벽 안면 − 몸 반경 안에 머문다 —
+        // 그동안 불줄기가 가상 경로의 끝을 겨눈다(GetBreathRotation)(10-03 개선 1-3)
+        ctx.Transform.position = KeepBodyInside(ctx, _sweepRootPos);
     }
 
-    private void MoveDragonOffscreen(MonsterContext ctx)
+    // 마무리(잔불·메테오 소멸 대기) — 아레나 안쪽 가장자리 상공에서 플레이어를 보며 정지 비행한다.
+    // [09-26] 전에는 레인 끝 +40 m 화면 밖으로 날아가 기다려서, 이 몇 초 동안 칠 수단이 없었다
+    //         (보스 시뮬: 휩쓸기 중 화룡 거리 중앙 35 m · 근접 사거리 안 38%). 높이는 그대로라 원거리로 친다.
+    private void MoveDragonToInnerHover(MonsterContext ctx)
     {
-        Vector3 target = _laneCenter + _sweepDir * (_flyThroughEndProj + FlyOffscreenPadding);
+        Vector3 target = KeepBodyInside(ctx, ClampInsideArena(_laneCenter + _sweepDir * _sweepEndProj, InnerHoverMargin));
         target.y = ctx.Runtime.SpawnPosition.y + Data.HideHeight;
         ctx.Transform.position = Vector3.MoveTowards(
             ctx.Transform.position, target, Data.FlySpeed * Time.deltaTime);
+
+        if (ctx.Runtime.PlayerTarget != null)
+        {
+            Vector3 toPlayer = ctx.Runtime.PlayerTarget.position - ctx.Transform.position;
+            toPlayer.y = 0f;
+            if (toPlayer.sqrMagnitude > 0.01f)
+                ctx.Transform.rotation = Quaternion.Slerp(
+                    ctx.Transform.rotation,
+                    Quaternion.LookRotation(toPlayer.normalized, Vector3.up),
+                    Time.deltaTime * 5f);
+        }
+
+        if (!_hovering && (ctx.Transform.position - target).sqrMagnitude < 0.25f)
+        {
+            _hovering = true;
+            PlayAnim(ctx, Data.HoverStateName);
+        }
+    }
+
+    /// <summary>화룡 몸을 벽 안면 − 몸 반경 안으로(10-03 개선 1-3) — 휩쓸기는 일부러 벽 밖에서 시작 · 끝나 머리 · 날개가 벽 너머로 나갔다.</summary>
+    private static Vector3 KeepBodyInside(MonsterContext ctx, Vector3 p)
+        => DragonPatternFloorUtils.ClampInsideWalls(p, DragonPatternFloorUtils.BodyRadiusOf(ctx));
+
+    private static Vector3 ClampInsideArena(Vector3 p, float margin)
+    {
+        Vector3 c  = DragonBossRoomContext.WorldCenter;
+        float   hx = Mathf.Max(0f, (DragonBossRoomContext.Width  - 1) * 0.5f * DragonBossRoomContext.CellSize - margin);
+        float   hz = Mathf.Max(0f, (DragonBossRoomContext.Height - 1) * 0.5f * DragonBossRoomContext.CellSize - margin);
+        p.x = Mathf.Clamp(p.x, c.x - hx, c.x + hx);
+        p.z = Mathf.Clamp(p.z, c.z - hz, c.z + hz);
+        return p;
     }
 
     private float GetColumnProjection(int index)
@@ -686,15 +748,18 @@ internal sealed class DragonBreathSweepState : FullLockState<DragonBreathSweepPa
         _flameBreathGo = BossEffectPool.Spawn(
             Data.FlameBreathPrefab,
             ctx.Transform.position,
-            GetBreathRotation());
-        _flameBreathGo.transform.localScale = Vector3.one * Data.FlameBreathScale;
+            GetBreathRotation(ctx));
+        // 판정 반폭(7.5 m)보다 불줄기가 훨씬 가늘었다 — 가로(X)만 판정 폭까지 늘린다. 판정은 그대로(10-03 개선 1-1)
+        float s     = Data.FlameBreathScale;
+        float widen = Mathf.Max(1f, _halfLaneWidth / Mathf.Max(0.1f, Data.FlameBreathVisualHalfWidth * s));
+        _flameBreathGo.transform.localScale = new Vector3(s * widen, s, s);
     }
 
     private void UpdateFlameBreath(MonsterContext ctx)
     {
         if (_flameBreathGo == null) return;
         _flameBreathGo.transform.SetPositionAndRotation(
-            ctx.Transform.position, GetBreathRotation());
+            ctx.Transform.position, GetBreathRotation(ctx));
     }
 
     private void CleanupFlameBreath()
@@ -702,33 +767,34 @@ internal sealed class DragonBreathSweepState : FullLockState<DragonBreathSweepPa
         Managers.Sound?.StopEffect(_flameBreathAudioSource, Data.BreathSfx);
 
         if (_flameBreathGo == null) return;
+        _flameBreathGo.transform.localScale = Vector3.one;   // 가로만 늘린 배율을 풀에 남기지 않는다 — 등장 브레스가 같은 프리팹을 배율 없이 꺼낸다(10-03)
         BossEffectPool.Release(_flameBreathGo);
         _flameBreathGo = null;
     }
 
-    private Quaternion GetBreathRotation()
+    // 불줄기 끝 = 가상 경로 앞 _horizontalReach 지점의 바닥 — 몸이 벽 안에 머물러 있어도 판정이 지나는 줄을 겨눈다(10-03 개선 1-3).
+    // 몸이 가둬지지 않았을 땐 예전과 같은 방향이다(BreathHorizReach가 0이면 _horizontalReach · HideHeight가 BreathDownAngle 비율).
+    private Quaternion GetBreathRotation(MonsterContext ctx)
     {
-        Vector3 dir;
-        if (Data.BreathHorizReach > 0f)
-            dir = (_sweepDir * _horizontalReach + Vector3.down * Data.HideHeight).normalized;
-        else
-        {
-            float downRad = Data.BreathDownAngle * Mathf.Deg2Rad;
-            dir = (_sweepDir * Mathf.Cos(downRad) + Vector3.down * Mathf.Sin(downRad)).normalized;
-        }
-        return Quaternion.LookRotation(dir, Vector3.up);
+        Vector3 dir = _sweepRootPos + _sweepDir * _horizontalReach + Vector3.down * Data.HideHeight - ctx.Transform.position;
+        if (dir.sqrMagnitude < 0.0001f) dir = Vector3.down;
+        return Quaternion.LookRotation(dir.normalized, Vector3.up);
     }
 
     private void CreateFollowLight(MonsterContext ctx)
     {
-        var go = new GameObject("DragonSweepSpotlight");
-        _followLight = go.AddComponent<Light>();
-        _followLight.type = LightType.Spot;
-        _followLight.color = Data.LightColor;
-        _followLight.intensity = Data.LightIntensity;
-        _followLight.range = Data.LightRange;
-        _followLight.spotAngle = Data.LightSpotAngle;
-        _followLight.shadows = LightShadows.Hard;
+        if (_followLightGo == null)
+        {
+            _followLightGo = new GameObject("DragonSweepSpotlight");
+            _followLight   = _followLightGo.AddComponent<Light>();
+            _followLight.type      = LightType.Spot;
+            _followLight.color     = Data.LightColor;
+            _followLight.intensity = Data.LightIntensity;
+            _followLight.range     = Data.LightRange;
+            _followLight.spotAngle = Data.LightSpotAngle;
+            _followLight.shadows   = LightShadows.Hard;
+        }
+        _followLightGo.SetActive(true);
         UpdateFollowLight(ctx);
     }
 
@@ -741,9 +807,8 @@ internal sealed class DragonBreathSweepState : FullLockState<DragonBreathSweepPa
 
     private void CleanupFollowLight()
     {
-        if (_followLight == null) return;
-        Object.Destroy(_followLight.gameObject);
-        _followLight = null;
+        if (_followLightGo != null)
+            _followLightGo.SetActive(false);
     }
 
     private static int s_groundLayerMask = -1;
@@ -768,10 +833,20 @@ internal sealed class DragonBreathSweepState : FullLockState<DragonBreathSweepPa
         pos.y = GetFloorY(pos, ctx) + 0.05f;
         Quaternion rot = Quaternion.LookRotation(_sweepDir, Vector3.up);
         var go = BossEffectPool.Spawn(Data.FlameTsunamiPrefab, pos, rot);
-        go.transform.localScale = Vector3.one * Data.TsunamiScale;
+        // 잔불 띠 가로를 판정 반폭(7.5 m)까지 — 0.2배면 가운데 5 m만 타 보여 빈 바닥에서 맞았다(10-03 개선 1-1). 판정은 그대로
+        float across = Mathf.Max(Data.TsunamiScale, _halfLaneWidth / Mathf.Max(0.1f, Data.TsunamiVisualRadius));
+        go.transform.localScale = new Vector3(across, Data.TsunamiScale, Data.TsunamiScale);
 
         foreach (var mb in go.GetComponentsInChildren<VariousTranslateMove>(true))
             mb.enabled = false;
+
+        // 잔불 판정 사각형(진행 ±반길이 · 가로 ±HalfWidth) 그대로 바닥에 깐다 — 불길 이펙트는 앞으로 부푼 반타원 고리라 어디까지 타는지 안 보였다(10-08 점검).
+        // 화살표 데칼(PatternGuideHelper.Beam)은 꼬리 30%가 투명해 사각형을 다 못 덮는다 — 레인 예고와 같은 평면 칸을 쓴다
+        var (guideGo, guideMr, guideMat) = QuadTilePool.Rent();
+        guideGo.name = "BreathSweepTsunamiGuide";
+        guideGo.transform.SetPositionAndRotation(pos + Vector3.up * 0.02f, Quaternion.LookRotation(Vector3.down, _sweepDir));
+        guideGo.transform.localScale = new Vector3(_halfLaneWidth * 2f, TsunamiHalfLength() * 2f, 1f);
+        guideMat.color = TsunamiGuideColor;
 
         _tsunamis.Add(new TsunamiEntry
         {
@@ -781,6 +856,9 @@ internal sealed class DragonBreathSweepState : FullLockState<DragonBreathSweepPa
             Right = _sweepRight,
             HalfWidth = _halfLaneWidth,
             SweepIndex = _sweepIndex,
+            GuideGo  = guideGo,
+            GuideMr  = guideMr,
+            GuideMat = guideMat,
         });
 
         // 이 라인(sweep)의 첫 화염 패치일 때만 루프 사운드 1개 시작 — 패치마다 개별 재생하지 않음
@@ -831,13 +909,14 @@ internal sealed class DragonBreathSweepState : FullLockState<DragonBreathSweepPa
 
             if (entry.TickTimer >= Data.TsunamiTickInterval)
             {
-                entry.TickTimer = 0f;
+                entry.TickTimer -= Data.TsunamiTickInterval;   // 나머지는 넘긴다 — 0으로 되돌리면 틱 간격이 프레임만큼 늘어 피해가 프레임률을 탔다(10-08 점검)
                 ApplyTsunamiDamage(ctx, entry);
             }
 
             if (entry.Timer >= Data.TsunamiDuration)
             {
                 if (entry.Go != null) BossEffectPool.Release(entry.Go);
+                QuadTilePool.Return(entry.GuideGo, entry.GuideMr, entry.GuideMat);
                 ReleaseLineFireSlot(entry.SweepIndex);
                 _tsunamis.RemoveAt(i);
                 continue;
@@ -856,7 +935,7 @@ internal sealed class DragonBreathSweepState : FullLockState<DragonBreathSweepPa
         float playerProj = Vector3.Dot(delta, _sweepDir);
         float playerPerp = Mathf.Abs(Vector3.Dot(delta, _sweepRight));
         if (Mathf.Abs(playerProj - projection) > DragonBossRoomContext.CellSize * 0.5f) return;
-        if (playerPerp > _halfLaneWidth) return;
+        if (playerPerp > _halfLaneWidth + DragonBossRoomContext.CellSize * 0.5f) return;   // 그린 칸 끝까지 = 판정
 
         Vector3 origin = ctx.Transform.position;
         if (Data.BreathBlockMask != 0)
@@ -868,9 +947,12 @@ internal sealed class DragonBreathSweepState : FullLockState<DragonBreathSweepPa
         }
 
         var player = ctx.Runtime.PlayerTarget.GetComponent<PlayerController>();
-        if (player == null) return;
+        if (player == null || _breathHit) return;
 
-        player.TakeDamage(Data.BreathDamage);
+        _breathHit = true;
+        // 한 번 지날 때 한 번 맞는 큰 한 방(1.5배) — 연출 등급은 피해량대로(약으로 두면 잔불 틱 묶기가 이 한 방의 피격 연출을 삼켰다 · 10-08 점검)
+        player.TakeDamage(Mathf.RoundToInt(ctx.Config.stat.attackPower * Data.BreathDamageMultiplier), ctx.Monster.gameObject,
+                          false, HitWeight.Auto);
         PlayerStatusEffectVisuals.ApplyScreenEffectTimed(Data.ScreenFireEffectPrefab, 1f, Data.ScreenFireGraceDuration, "StatusEffectScreen_" + StatusEffectType.Slow);
     }
 
@@ -881,15 +963,20 @@ internal sealed class DragonBreathSweepState : FullLockState<DragonBreathSweepPa
         Vector3 delta = ctx.Runtime.PlayerTarget.position - entry.Center;
         float along = Mathf.Abs(Vector3.Dot(delta, entry.Direction));
         float perp = Mathf.Abs(Vector3.Dot(delta, entry.Right));
-        float halfLength = Mathf.Max(1, Data.TsunamiColInterval / 2) * DragonBossRoomContext.CellSize;
+        float halfLength = TsunamiHalfLength();
         if (along > halfLength || perp > entry.HalfWidth) return;
 
         var player = ctx.Runtime.PlayerTarget.GetComponent<PlayerController>();
         if (player == null) return;
 
-        player.TakeDamage(Data.TsunamiDamage);
+        // 화염 해일(잔불) — 0.25초 틱이라 약. 강으로 두면 틱마다 날아감 → 같은 줄에서 재피격이 되풀이됐다(10-01 감사: 받은 피해의 81%)
+        player.TakeDamage(Mathf.RoundToInt(ctx.Config.stat.attackPower * Data.TsunamiDamageMultiplier), ctx.Monster.gameObject,
+                          false, HitWeight.Light);
         PlayerStatusEffectVisuals.ApplyScreenEffectTimed(Data.ScreenFireEffectPrefab, 1f, Data.ScreenFireGraceDuration, "StatusEffectScreen_" + StatusEffectType.Slow);
     }
+
+    /// <summary>잔불 판정 반길이(진행 방향) — 판정과 바닥 표시가 같은 값을 쓴다(10-08 점검).</summary>
+    private float TsunamiHalfLength() => Mathf.Max(1, Data.TsunamiColInterval / 2) * DragonBossRoomContext.CellSize;
 
     private void ApplyDragonSlow(MonsterContext ctx)
     {
@@ -929,10 +1016,26 @@ internal sealed class DragonBreathSweepState : FullLockState<DragonBreathSweepPa
 
     private void CleanupWarn()
     {
-        foreach (var go in _warnTiles) if (go != null) Object.Destroy(go);
-        foreach (var mat in _warnMats) if (mat != null) Object.Destroy(mat);
+        for (int i = _passedWarnCount; i < _warnTiles.Count; i++)   // 앞쪽은 이미 걷어 풀에 돌려줬다
+            QuadTilePool.Return(_warnTiles[i], _warnMrs[i], _warnMats[i]);
         _warnTiles.Clear();
         _warnMats.Clear();
+        _warnMrs.Clear();
+        _passedWarnCount = 0;
+    }
+
+    // 불줄기가 다 지나간 칸만 걷는다(칸은 진행 방향 순으로 깔려 있다) — 지난 자리는 잔불 판정 칸이 이어받는다(10-08 점검)
+    private void ClearPassedWarnTiles(float colProj)
+    {
+        float cell   = DragonBossRoomContext.CellSize;
+        // 판정 열 앞끝(colProj + 반 칸) − 칸이 진행 방향으로 뻗은 반폭(사선이면 대각선 쪽으로 길다)
+        float passed = colProj + cell * 0.5f - cell * 0.5f * (Mathf.Abs(_sweepDir.x) + Mathf.Abs(_sweepDir.z));
+        while (_passedWarnCount < _warnTiles.Count
+               && Vector3.Dot(_warnTiles[_passedWarnCount].transform.position - _laneCenter, _sweepDir) <= passed)
+        {
+            QuadTilePool.Return(_warnTiles[_passedWarnCount], _warnMrs[_passedWarnCount], _warnMats[_passedWarnCount]);
+            _passedWarnCount++;
+        }
     }
 
     // ─── Scorch marks ────────────────────────────────────────────────────────
@@ -981,18 +1084,14 @@ internal sealed class DragonBreathSweepState : FullLockState<DragonBreathSweepPa
                 length * Random.Range(1.5f, 2.0f),
                 2f * laneHalf * 0.92f);  // 경고장판 전체 너비를 넘지 않도록 클램프
 
-            var go  = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            var (go, mr, ownedMat) = QuadTilePool.Rent();
             go.name = "ScorchMark";
-            Object.Destroy(go.GetComponent<MeshCollider>());
             go.transform.SetPositionAndRotation(pos, rot);
             go.transform.localScale = new Vector3(length, width, 1f);
+            mr.sharedMaterial = mat;
+            mr.sortingOrder   = 0;   // 그을음은 장식 — 예고 순서(QuadTilePool.Rent)로 플레이어 이펙트를 덮지 않게(10-30)
 
-            var mr = go.GetComponent<MeshRenderer>();
-            mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            mr.receiveShadows    = false;
-            mr.material          = mat;
-
-            _scorches.Add(new ScorchEntry { Go = go, Timer = 0f, MaxTimer = Data.ScorchDuration });
+            _scorches.Add(new ScorchEntry { Go = go, Mr = mr, OwnedMat = ownedMat, Timer = 0f, MaxTimer = Data.ScorchDuration });
         }
     }
 
@@ -1022,7 +1121,7 @@ internal sealed class DragonBreathSweepState : FullLockState<DragonBreathSweepPa
             foreach (var mb in go.GetComponentsInChildren<VariousTranslateMove>(true))
                 mb.enabled = false;
 
-            _scorches.Add(new ScorchEntry { Go = go, Timer = 0f, MaxTimer = Data.TsunamiDuration });
+            _scorches.Add(new ScorchEntry { Go = go, Mr = null, OwnedMat = null, Timer = 0f, MaxTimer = Data.TsunamiDuration });
         }
     }
 
@@ -1034,7 +1133,11 @@ internal sealed class DragonBreathSweepState : FullLockState<DragonBreathSweepPa
             e.Timer += Time.deltaTime;
             if (e.Timer >= e.MaxTimer)
             {
-                if (e.Go != null) BossEffectPool.Release(e.Go);
+                if (e.Go != null)
+                {
+                    if (e.OwnedMat != null) QuadTilePool.Return(e.Go, e.Mr, e.OwnedMat);
+                    else BossEffectPool.Release(e.Go);
+                }
                 _scorches.RemoveAt(i);
                 continue;
             }
@@ -1044,7 +1147,12 @@ internal sealed class DragonBreathSweepState : FullLockState<DragonBreathSweepPa
 
     private void CleanupAllScorches()
     {
-        foreach (var e in _scorches) if (e.Go != null) BossEffectPool.Release(e.Go);
+        foreach (var e in _scorches)
+        {
+            if (e.Go == null) continue;
+            if (e.OwnedMat != null) QuadTilePool.Return(e.Go, e.Mr, e.OwnedMat);
+            else BossEffectPool.Release(e.Go);
+        }
         _scorches.Clear();
     }
 
@@ -1128,7 +1236,11 @@ internal sealed class DragonBreathSweepState : FullLockState<DragonBreathSweepPa
 
     private void CleanupAllTsunamis()
     {
-        foreach (var entry in _tsunamis) if (entry.Go != null) BossEffectPool.Release(entry.Go);
+        foreach (var entry in _tsunamis)
+        {
+            if (entry.Go != null) BossEffectPool.Release(entry.Go);
+            QuadTilePool.Return(entry.GuideGo, entry.GuideMr, entry.GuideMat);
+        }
         _tsunamis.Clear();
         StopAllLineFireAudio();
     }
@@ -1146,7 +1258,8 @@ internal sealed class DragonBreathSweepState : FullLockState<DragonBreathSweepPa
 
         Vector3 landBase = DragonBossRoomContext.CellToWorld(cx, cz, 0f);
         Vector3 landPos;
-        if (Physics.Raycast(new Vector3(landBase.x, landBase.y + 50f, landBase.z), Vector3.down, out RaycastHit hit, 100f))
+        if (Physics.Raycast(new Vector3(landBase.x, landBase.y + 50f, landBase.z), Vector3.down, out RaycastHit hit, 100f,
+                            DragonPatternFloorUtils.GroundMask, QueryTriggerInteraction.Ignore))   // 바닥만(10-01 감사 — 화룡 몸 · 트리거 위 착지)
             landPos = hit.point + Vector3.up * 0.05f;
         else
         {
@@ -1154,45 +1267,18 @@ internal sealed class DragonBreathSweepState : FullLockState<DragonBreathSweepPa
             landPos.y = ctx.Runtime.SpawnPosition.y + 0.05f;
         }
 
-        int halfR = Random.Range(1, 3); // 1=3×3, 2=5×5
+        int halfR = Random.Range(1, 3); // 반경 1 · 2칸 원
 
         var entry = new MeteorEntry
         {
-            WarnTiles     = new List<GameObject>(),
-            WarnMats      = new List<Material>(),
             LandPos       = landPos,
             WarnTimer     = 0f,
             Falling       = false,
             ImpactApplied = false,
             Landed        = false,
             HalfR         = halfR,
+            WarnCircle    = DragonThreat.WarnCircle(landPos, halfR),
         };
-
-        var shader = Shader.Find("Sprites/Default") ?? Shader.Find("Universal Render Pipeline/Particles/Unlit");
-        for (int dx = -halfR; dx <= halfR; dx++)
-        for (int dz = -halfR; dz <= halfR; dz++)
-        {
-            int tx = cx + dx, tz = cz + dz;
-            if (!DragonBossRoomContext.IsInterior(tx, tz)) continue;
-
-            Vector3 tilePos = DragonBossRoomContext.CellToWorld(tx, tz, 0.1f);
-            var go = GameObject.CreatePrimitive(PrimitiveType.Quad);
-            go.name = "MeteorWarn";
-            Object.Destroy(go.GetComponent<MeshCollider>());
-            go.transform.position  = tilePos;
-            go.transform.rotation  = Quaternion.Euler(90f, 0f, 0f);
-            go.transform.localScale = Vector3.one;
-
-            var mr = go.GetComponent<MeshRenderer>();
-            mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            mr.receiveShadows    = false;
-            Color fireBase = DragonBossVisualHelper.GetElementColor(DragonBossBlackboard.DragonElement.Fire);
-            var mat = new Material(shader);
-            mat.color = new Color(fireBase.r, fireBase.g, fireBase.b, 0f);
-            mr.material = mat;
-            entry.WarnTiles.Add(go);
-            entry.WarnMats.Add(mat);
-        }
 
         _meteors.Add(entry);
     }
@@ -1219,26 +1305,16 @@ internal sealed class DragonBreathSweepState : FullLockState<DragonBreathSweepPa
             if (!e.Falling)
             {
                 e.WarnTimer += Time.deltaTime;
-                float t = Mathf.Clamp01(e.WarnTimer / Data.MeteorPattern.WarningDuration);
-                foreach (var mat in e.WarnMats)
-                {
-                    if (mat == null) continue;
-                    Color c = mat.color;
-                    c.a = Mathf.Lerp(0f, Data.MeteorPattern.WarningColor.a, t);
-                    mat.color = c;
-                }
+                DragonThreat.WarnProgress(e.WarnCircle, Mathf.Clamp01(e.WarnTimer / Data.MeteorPattern.WarningDuration));
 
                 if (e.WarnTimer >= Data.MeteorPattern.WarningDuration)
                 {
                     e.Falling  = true;
-                    e.FallTimer = 0f;
-                    DestroyMeteorWarnTiles(ref e);
-                    if (Data.MeteorPattern.FireballPrefab != null)
-                    {
-                        e.Projectile = BossEffectPool.Spawn(Data.MeteorPattern.FireballPrefab, e.LandPos, Quaternion.identity);
-                        e.Projectile.transform.localScale = Vector3.one * Data.MeteorPattern.FireballScale;
-                    }
-                    Managers.Sound?.PlayEffectAt(Data.MeteorPattern.FireRainSfx, e.LandPos);
+                    e.FallTimer = 0f;   // 예고 칸은 착탄 때 걷는다(10-08 점검 — 걷힌 뒤 0.6초에 맞았다)
+                    // 불덩이는 크게(더 높은 곳에서) · 땅 효과는 판정 반폭(10-19 · 화염구 비와 같은 운석)
+                    e.Projectile = DragonThreat.SpawnMeteor(Data.MeteorPattern.FireballPrefab, e.LandPos,
+                        Data.MeteorPattern.FireballScale * DragonThreat.BodyScale, Data.MeteorPattern.FireballScale * DragonThreat.MeteorScale(e.HalfR), Data.MeteorPattern.ImpactDelay);
+                    DragonThreat.PlayLaunchSfx(Data.MeteorPattern.FireRainSfx, e.LandPos);   // 10-23 B4 — 0.6초에 한 번 · 볼륨 0.6
                 }
                 _meteors[i] = e;
             }
@@ -1249,6 +1325,7 @@ internal sealed class DragonBreathSweepState : FullLockState<DragonBreathSweepPa
                 if (!e.ImpactApplied && e.FallTimer >= Data.MeteorPattern.ImpactDelay)
                 {
                     e.ImpactApplied = true;
+                    DragonThreat.ImpactCircle(ref e.WarnCircle);   // 판정 색으로 번쩍 → 0.2초 뒤 걷힌다
                     ApplyMeteorImpact(ctx, ref e);
                     if (e.Projectile != null)
                         foreach (var ps in e.Projectile.GetComponentsInChildren<ParticleSystem>(true))
@@ -1271,25 +1348,16 @@ internal sealed class DragonBreathSweepState : FullLockState<DragonBreathSweepPa
         if (Data.MeteorPattern.ExplosionPrefab != null)
         {
             var exp = BossEffectPool.SpawnOneShot(Data.MeteorPattern.ExplosionPrefab, e.LandPos, Quaternion.identity, fallbackLifetime: 3f);
-            if (exp != null) exp.transform.localScale = Vector3.one * Data.MeteorPattern.ExplosionScale;
+            if (exp != null) exp.transform.localScale = Vector3.one * Data.MeteorPattern.ExplosionScale * DragonThreat.MeteorScale(e.HalfR);   // 착탄 폭발 = 판정 반폭(10-18)
         }
+        DragonThreat.PlayImpactSfx(Data.MeteorPattern.ImpactSfx, Data.MeteorPattern.ImpactSfxVolume, e.LandPos, ctx?.Runtime?.PlayerTarget,
+            (e.HalfR + 0.5f) * DragonBossRoomContext.CellSize, heavy: false);   // 10-23 B4 착탄 소리(화염구 비 · 수동 운석과 같은 규칙)
 
         if (ctx?.Runtime?.PlayerTarget != null)
         {
-            Vector3 playerPos = ctx.Runtime.PlayerTarget.position;
-            float halfExtent = (e.HalfR + 0.5f) * DragonBossRoomContext.CellSize;
-            Vector3 d = playerPos - e.LandPos;
-            if (Mathf.Abs(d.x) <= halfExtent && Mathf.Abs(d.z) <= halfExtent)
-                ctx.Runtime.PlayerTarget.GetComponent<PlayerController>()?.TakeDamage(Data.MeteorPattern.AttackDamage);
+            if (DragonThreat.InCircle(e.LandPos, ctx.Runtime.PlayerTarget.position, e.HalfR))
+                ctx.Runtime.PlayerTarget.GetComponent<PlayerController>()?.TakeDamage(Mathf.RoundToInt(ctx.Config.stat.attackPower * Data.MeteorPattern.DamageMultiplier), ctx.Monster.gameObject);   // 공격자 = 화룡(10-08 점검)
         }
-    }
-
-    private static void DestroyMeteorWarnTiles(ref MeteorEntry e)
-    {
-        foreach (var go in e.WarnTiles) if (go != null) Object.Destroy(go);
-        foreach (var mat in e.WarnMats) if (mat != null) Object.Destroy(mat);
-        e.WarnTiles.Clear();
-        e.WarnMats.Clear();
     }
 
     private void CleanupAllMeteors()
@@ -1297,7 +1365,7 @@ internal sealed class DragonBreathSweepState : FullLockState<DragonBreathSweepPa
         for (int i = 0; i < _meteors.Count; i++)
         {
             var e = _meteors[i];
-            DestroyMeteorWarnTiles(ref e);
+            DragonThreat.DropCircle(ref e.WarnCircle);
             if (e.Projectile != null) BossEffectPool.Release(e.Projectile);
         }
         _meteors.Clear();
@@ -1320,11 +1388,11 @@ internal sealed class DragonBreathSweepState : FullLockState<DragonBreathSweepPa
     {
         if (Data.PlayerAuraPrefab == null || ctx?.Runtime?.PlayerTarget == null) return;
         RemovePlayerAura();
-        _playerAuraInstance = Object.Instantiate(
+        _playerAuraInstance = BossEffectPool.Spawn(
             Data.PlayerAuraPrefab,
             ctx.Runtime.PlayerTarget.position,
-            Quaternion.identity,
-            ctx.Runtime.PlayerTarget);
+            Quaternion.identity);
+        _playerAuraInstance.transform.SetParent(ctx.Runtime.PlayerTarget, worldPositionStays: true);
         _playerAuraInstance.name                    = "PlayerAura_BreathSweep";
         _playerAuraInstance.transform.localPosition = Vector3.zero;
         _playerAuraInstance.transform.localScale    = Vector3.one * Data.PlayerAuraScale;
@@ -1333,7 +1401,8 @@ internal sealed class DragonBreathSweepState : FullLockState<DragonBreathSweepPa
     private void RemovePlayerAura()
     {
         if (_playerAuraInstance == null) return;
-        Object.Destroy(_playerAuraInstance);
+        _playerAuraInstance.transform.SetParent(null);
+        BossEffectPool.Release(_playerAuraInstance);
         _playerAuraInstance = null;
     }
 
